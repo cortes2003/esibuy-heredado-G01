@@ -1,0 +1,39 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Infra (Mongo + Mailpit)",
+      "type": "shell",
+      "command": "docker compose up -d",
+      "problemMatcher": []
+    },
+    {
+      "label": "2. Backend (Spring Boot :8080)",
+      "type": "shell",
+      "command": ".\mvnw.cmd spring-boot:run",
+      "options": {
+        "cwd": "${workspaceFolder}/backend",
+        "env": {
+          "ESIBUY_PEPPER": "un-secreto-de-desarrollo",
+          "MONGODB_URI": "mongodb://localhost:27018/ESIBuy"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "3. Frontend (Angular :43127)",
+      "type": "shell",
+      "command": "npm start",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Arrancar todo",
+      "dependsOn": ["1. Infra (Mongo + Mailpit)", "2. Backend (Spring Boot :8080)", "3. Frontend (Angular :43127)"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    }
+  ]
+}
