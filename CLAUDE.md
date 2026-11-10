@@ -43,6 +43,8 @@ Cargarlo en PowerShell antes de arrancar el backend (Spring Boot no lee `.env` p
 Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+?)\s*=\s*(.*)$') { Set-Item -Path "env:$($matches[1])" -Value $matches[2] } }
 ```
 
+Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker y abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados.
+
 Manual (PowerShell, raíz del repo):
 ```powershell
 docker compose up -d                  # MongoDB local (27018) y Mailpit (8025)

@@ -1,0 +1,97 @@
+# ScriptLanzamiento.ps1
+# Lanza todo el entorno de desarrollo de ESIBuy desde la raiz del repositorio:
+#   1. Carga el .env de la raiz como variables de entorno de esta terminal.
+#   2. Arranca Docker (MongoDB 27018 y Mailpit 8025).
+#   3. Arranca el backend (8080) en una ventana nueva.
+#   4. Arranca el frontend (43127) en otra ventana nueva.
+#
+# Uso (PowerShell, desde la raiz):
+#   .\ScriptLanzamiento.ps1
+# Si PowerShell bloquea la ejecucion de scripts:
+#   powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1
+#
+# Para parar: cierra las ventanas del backend y del frontend y ejecuta "docker compose down".
+# El script no imprime nunca los valores del .env (son secretos).
+# Nota: el texto del script va sin tildes a proposito, para que PowerShell 5.1 lo lea bien.
+
+$raiz = $PSScriptRoot
+Set-Location $raiz
+
+function Puerto-Ocupado([int]$puerto) {
+    return [bool](Get-NetTCPConnection -LocalPort $puerto -State Listen -ErrorAction SilentlyContinue)
+}
+
+# ---------- 1. .env ----------
+$archivoEnv = Join-Path $raiz '.env'
+if (-not (Test-Path $archivoEnv)) {
+    Write-Host "[ERROR] No existe $archivoEnv. Crealo con ESIBUY_PEPPER y MONGODB_URI (ver CLAUDE.md)." -ForegroundColor Red
+    exit 1
+}
+Write-Host '[1/4] Cargando .env ...' -ForegroundColor Cyan
+Get-Content $archivoEnv | ForEach-Object {
+    if ($_ -match '^\s*([^#=]+?)\s*=\s*(.*)$') {
+        Set-Item -Path "env:$($matches[1])" -Value $matches[2]
+        Write-Host "      variable cargada: $($matches[1])"
+    }
+}
+if (-not $env:ESIBUY_PEPPER) {
+    Write-Host '[ERROR] ESIBUY_PEPPER no esta definido en el .env: el backend no arrancaria.' -ForegroundColor Red
+    exit 1
+}
+
+# ---------- 2. Docker ----------
+Write-Host '[2/4] Arrancando Docker (MongoDB y Mailpit) ...' -ForegroundColor Cyan
+docker info *> $null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host '[ERROR] Docker no responde. Abre Docker Desktop, espera a que arranque y vuelve a ejecutar el script.' -ForegroundColor Red
+    exit 1
+}
+docker compose up -d
+if ($LASTEXITCODE -ne 0) {
+    Write-Host '[ERROR] docker compose fallo. Revisa que el .env no tenga comillas, espacios alrededor de "=" ni comandos pegados.' -ForegroundColor Red
+    exit 1
+}
+
+# Espera a que MongoDB acepte conexiones (maximo 30 s)
+$listo = $false
+for ($i = 0; $i -lt 30 -and -not $listo; $i++) {
+    try {
+        $cliente = New-Object System.Net.Sockets.TcpClient
+        $cliente.Connect('localhost', 27018)
+        $cliente.Close()
+        $listo = $true
+    } catch {
+        Start-Sleep -Seconds 1
+    }
+}
+if (-not $listo) {
+    Write-Host '[AVISO] MongoDB no responde en el puerto 27018 tras 30 s; se continua igualmente.' -ForegroundColor Yellow
+}
+
+# ---------- 3. Backend ----------
+Write-Host '[3/4] Arrancando backend ...' -ForegroundColor Cyan
+if (Puerto-Ocupado 8080) {
+    Write-Host '[AVISO] El puerto 8080 ya esta ocupado (probablemente hay un backend en marcha). No se arranca otro.' -ForegroundColor Yellow
+    Write-Host '        Para ver quien lo usa: netstat -ano | findstr :8080'
+} else {
+    $ordenBackend = "`$Host.UI.RawUI.WindowTitle = 'ESIBuy Backend'; Set-Location '$raiz\backend'; .\mvnw.cmd spring-boot:run"
+    # La ventana nueva hereda las variables de entorno cargadas arriba
+    Start-Process powershell -ArgumentList '-NoExit', '-Command', $ordenBackend
+}
+
+# ---------- 4. Frontend ----------
+Write-Host '[4/4] Arrancando frontend ...' -ForegroundColor Cyan
+if (Puerto-Ocupado 43127) {
+    Write-Host '[AVISO] El puerto 43127 ya esta ocupado (probablemente hay un frontend en marcha). No se arranca otro.' -ForegroundColor Yellow
+} else {
+    # npm ci solo si aun no se han instalado los paquetes
+    $ordenFrontend = "`$Host.UI.RawUI.WindowTitle = 'ESIBuy Frontend'; Set-Location '$raiz\frontend'; if (-not (Test-Path node_modules)) { npm ci }; npm start"
+    Start-Process powershell -ArgumentList '-NoExit', '-Command', $ordenFrontend
+}
+
+Write-Host ''
+Write-Host 'Lanzado. El backend y el frontend tardan un poco en estar listos.' -ForegroundColor Green
+Write-Host '  Frontend : http://localhost:43127'
+Write-Host '  Backend  : http://localhost:8080'
+Write-Host '  Mailpit  : http://localhost:8025'
+Write-Host '  MongoDB  : mongodb://localhost:27018/ESIBuy'
