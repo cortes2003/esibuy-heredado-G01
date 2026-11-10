@@ -1,0 +1,146 @@
+<section class="admin-page">
+  <div class="bar">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Panel de administración</p>
+        <h1>Usuarios</h1>
+        <p class="sub">{{ totalElementos() }} usuarios encontrados</p>
+      </div>
+    </header>
+
+    <div class="filtros">
+       <label class="campo campo-busqueda">
+        Buscar
+        <input type="search" [ngModel]="busqueda" (ngModelChange)="buscar($event)"
+               placeholder="Nombre, apellidos o correo" maxlength="100" autocomplete="off">
+      </label>
+      <label class="campo">
+        Rol
+        <select [ngModel]="filtroRol" (ngModelChange)="filtroRol = $event; aplicarFiltros()">
+          <option value="">Todos los roles</option>
+          @for (r of roles; track r) {
+            <option [value]="r">{{ etiquetaRol[r] }}</option>
+          }
+        </select>
+      </label>
+      <label class="campo">
+        Estado
+        <select [ngModel]="filtroEstado" (ngModelChange)="filtroEstado = $event; aplicarFiltros()">
+          <option value="">Todos los estados</option>
+          @for (e of estados; track e) {
+            <option [value]="e">{{ etiquetaEstado[e] }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @if (error()) {
+      <div class="aviso aviso-error" role="alert">{{ error() }}</div>
+    }
+    @if (exito()) {
+      <div class="aviso aviso-ok" role="status">{{ exito() }}</div>
+    }
+
+    <div class="card">
+      <div class="tabla-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Email</th>
+              <th>Rol</th>
+              <th>Estado</th>
+              <th class="col-acciones derecha">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (cargando()) {
+              <tr><td colspan="5" class="vacio">Cargando usuarios…</td></tr>
+            } @else {
+              @for (u of usuarios(); track u.id) {
+                <tr>
+                  <td>
+                    <div class="persona">
+                      <div>
+                        <strong>{{ u.nombre }} {{ u.apellidos }}</strong>
+                        @if (u.nombreComercial) {
+                          <small>{{ u.nombreComercial }}</small>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                  <td class="col-email">{{ u.email }}</td>
+                  <td>
+                    @for (r of u.roles; track r) {
+                      <span class="chip">{{ etiquetaRol[r] }}</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="estado" [attr.data-estado]="u.estado">{{ etiquetaEstado[u.estado] }}</span>
+                  </td>
+                  <td class="col-acciones">
+                    <div class="acciones">
+                      @if (u.estado !== 'ELIMINADO') {
+                        <button type="button" class="btn-icono" (click)="editar(u)" title="Editar" aria-label="Editar">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>
+                        </button>
+                        @if (u.estado === 'DESACTIVADO') {
+                          <button type="button" class="btn-icono btn-icono-ok" (click)="activar(u)" title="Activar" aria-label="Activar">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+                          </button>
+                        }
+                        @if (u.estado === 'BLOQUEADO') {
+                          <button type="button" class="btn-icono" (click)="toggleBloqueo(u)" title="Desbloquear" aria-label="Desbloquear">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
+                          </button>
+                        } @else {
+                          <button type="button" class="btn-icono" (click)="toggleBloqueo(u)" title="Bloquear" aria-label="Bloquear">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                          </button>
+                        }
+                        <!-- Solo se puede eliminar a otros administradores: en clientes y vendedores el botón sale bloqueado -->
+                        @let eliminable = u.roles.includes('ADMIN');
+                        <button type="button" class="btn-icono btn-icono-peligro" (click)="eliminar(u)" [disabled]="!eliminable"
+                                [attr.title]="eliminable ? 'Eliminar' : 'Solo se puede eliminar a administradores'"
+                                [attr.aria-label]="eliminable ? 'Eliminar' : 'Eliminar no disponible: solo se puede eliminar a administradores'">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="vacio">No hay usuarios con estos filtros.</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (totalPaginas() > 1) {
+        <div class="paginacion">
+          <button type="button" class="btn btn-ghost btn-sm" [disabled]="pagina() === 0" (click)="irAPagina(pagina() - 1)">Anterior</button>
+          <span>Página {{ pagina() + 1 }} de {{ totalPaginas() }}</span>
+          <button type="button" class="btn btn-ghost btn-sm" [disabled]="pagina() + 1 >= totalPaginas()" (click)="irAPagina(pagina() + 1)">Siguiente</button>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+@if (usuarioAEliminar(); as usuario) {
+  <app-dialogo-confirmacion
+    titulo="Eliminar usuario"
+    [mensaje]="'¿Seguro que quieres eliminar a ' + usuario.nombre + ' ' + usuario.apellidos + ' (' + usuario.email + ')? Se borrará definitivamente y esta acción no se puede deshacer.'"
+    textoConfirmar="Eliminar"
+    textoProcesando="Eliminando…"
+    [procesando]="eliminando()"
+    (cancelar)="cancelarEliminacion()"
+    (confirmar)="confirmarEliminacion()" />
+}
+
+<app-user-edit
+  [usuario]="usuarioEditando()"
+  [errorServidor]="errorEdicion()"
+  (guardar)="guardarEdicion($event)"
+  (cancelar)="cancelarEdicion()" />

@@ -1,0 +1,19 @@
+# Infraestructura local de desarrollo: MongoDB y Mailpit (correo de pruebas).
+# Backend y frontend se arrancan aparte (ver README).
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: mongo-esibuy
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+      - ./db:/dump:ro
+  mailpit:
+    image: axllent/mailpit
+    container_name: mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+volumes:
+  mongo-data:

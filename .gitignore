@@ -1,0 +1,13 @@
+# Material original recibido (zips, credenciales): no se versiona
+_original/
+Credenciales.txt
+.env
+*.env
+node_modules/
+target/
+dist/
+.angular/
+.scannerwork/
+.idea/
+*.log
+db/*.gz
