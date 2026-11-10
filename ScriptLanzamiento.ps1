@@ -30,8 +30,12 @@ if (-not (Test-Path $archivoEnv)) {
 Write-Host '[1/4] Cargando .env ...' -ForegroundColor Cyan
 Get-Content $archivoEnv | ForEach-Object {
     if ($_ -match '^\s*([^#=]+?)\s*=\s*(.*)$') {
-        Set-Item -Path "env:$($matches[1])" -Value $matches[2]
-        Write-Host "      variable cargada: $($matches[1])"
+        $nombre = $matches[1]
+        $valor = $matches[2].Trim()
+        # Quita un par de comillas (simples o dobles) que envuelva todo el valor, como hace docker compose
+        if ($valor -match '^"(.*)"$' -or $valor -match "^'(.*)'$") { $valor = $matches[1] }
+        Set-Item -Path "env:$nombre" -Value $valor
+        Write-Host "      variable cargada: $nombre"
     }
 }
 if (-not $env:ESIBUY_PEPPER) {
