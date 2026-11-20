@@ -134,7 +134,7 @@ Rutas del frontend: `/` `/login` `/registro` `/recuperar-contrasena` `/restablec
 
 ## Mantenimiento (Sprint 3): historias de usuario y tareas
 
-Documentos en `docs/` (.docx): `HistoriasUsuario_Mantenimiento.docx` (HU-01 a HU-19, con prioridad, estimación, valor, dependencias y criterios) y `ESIBuy_Tareas_por_HU_Mantenimiento.docx` (127 tareas por HU, con área backend/frontend/test/seguridad y CP). Si cambia una HU, actualizar también sus tareas.
+Documentos en `docs/` (.docx): `HistoriasUsuario_Mantenimiento.docx` (HU-01 a HU-19, con prioridad, estimación, valor, dependencias y criterios) y `ESIBuy_Tareas_por_HU_Mantenimiento.docx` (127 tareas definitivas, agrupadas en mantenimiento evolutivo HU-01 a HU-11 y correctivo HU-12 a HU-19). Si cambia una HU, actualizar también sus tareas.
 
 - Referencia de tarea `TX.Y`: X es el número de la HU e Y el orden de la tarea dentro de esa HU (T1.1 es la primera tarea de la HU-01).
 - La antigua HU-12 (valoraciones) está descartada y eliminada; la numeración actual va de HU-01 a HU-19.
