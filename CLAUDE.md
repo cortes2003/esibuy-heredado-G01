@@ -20,7 +20,7 @@ Roles: `CLIENTE`, `PREMIUM` (hereda de CLIENTE), `VENDEDOR`, `ADMIN`. Cada usuar
 - `backend/`: API REST en Spring Boot 4.1.1, Java 21, Maven (`mvnw`). Código en `com.esibuy.esibuy_backend`.
 - `frontend/`: SPA Angular 21.2 (standalone, señales, zoneless), TypeScript 5.9, RxJS 7.8, tests con Vitest + jsdom.
 - `db/esibuy.gz`: volcado de MongoDB.
-- `docs/`: guía de traspaso, plan de 2FA, plan de recuperación de contraseña y guía de pipeline CI (en .docx).
+- `docs/`: guía de traspaso, plan de 2FA, plan de recuperación de contraseña, guía de pipeline CI y, para el Sprint 3 de mantenimiento, historias de usuario y tareas por HU (en .docx). Ver la sección «Mantenimiento (Sprint 3)».
 - `_original/`: material original recibido del equipo anterior. No modificar. Contiene credenciales: no volcar su contenido en el chat ni en commits.
 - `docker-compose.yml`: MongoDB 8.0 (puerto 27018) y Mailpit (SMTP 1025, web 8025).
 - `.vscode/tasks.json`: tareas "1. Infra", "2. Backend", "3. Frontend" y "Arrancar todo".
@@ -69,7 +69,7 @@ Los secretos (pepper, clave 2FA, credenciales) no van al repositorio ni a los lo
   **Borra las colecciones existentes.** Solo sobre bases nuevas o de prueba.
 - Para bases existentes usar las migraciones idempotentes de `backend/scripts_auxiliares/` (`migracion-2fa.js`, `migracion-recuperacion-contrasena.js`, `migracion-pedidos-estado-finalizado.js`, `migracion-pedidos-estados-envio.js`). Utilidades: `ver-usuarios.mongodb.js`, `generador_secret.py`.
 - Colecciones principales: `usuarios`, `categorias`, `productos`, `carritos`, `pedidos`, `valoraciones`, `direcciones`, `metodosPago`, `pagos`, `pagosSuscripcion`, `listas`, `favoritos` (formato antiguo, se migra a `listas`), `tokens_recuperacion`, `incidencias`. El esquema se valida con `$jsonSchema`.
-- Regla de datos: las tarjetas solo guardan los 4 últimos dígitos (pago ficticio); los tokens de recuperación y los códigos de respaldo solo como hash; los secretos TOTP cifrados.
+- Regla de datos: el número completo de la tarjeta se guarda protegido (cifrado) en la base de datos, nunca en texto plano. Se trabaja con el número enmascarado (xxxx xxxx xxxx xxxx) y el cliente solo ve los 4 últimos dígitos (**** **** **** xxxx). Cada tarjeta tiene un identificador único que usan pagos y pedidos; un pedido nunca se asocia a una tarjeta por sus 4 últimos dígitos (pueden coincidir). Pago ficticio. Los tokens de recuperación y los códigos de respaldo solo como hash; los secretos TOTP cifrados.
 - Estados de pedido: `PAGADO → EN_PREPARACION → ENVIADO → EN_REPARTO → ENTREGADO → FINALIZADO` (FINALIZADO lo marca el cliente). `CANCELADO` solo desde `PAGADO` o `EN_PREPARACION`.
 
 ## Pruebas y calidad
@@ -132,6 +132,25 @@ Mapa de API (prefijo `/api`):
 
 Rutas del frontend: `/` `/login` `/registro` `/recuperar-contrasena` `/restablecer-contrasena` (públicas); `/cliente` `/favoritos` `/listas` `/carrito` `/pagar` `/pedidos` `/direcciones` (cliente/premium); `/perfil` `/cuenta/seguridad` (cualquier sesión); `/perfil/premium` (cliente); `/vendedor/...` (vendedor); `/admin/...` (admin).
 
+## Mantenimiento (Sprint 3): historias de usuario y tareas
+
+Documentos en `docs/` (.docx): `HistoriasUsuario_Mantenimiento.docx` (HU-01 a HU-19, con prioridad, estimación, valor, dependencias y criterios) y `ESIBuy_Tareas_por_HU_Mantenimiento.docx` (127 tareas por HU, con área backend/frontend/test/seguridad y CP). Si cambia una HU, actualizar también sus tareas.
+
+- Referencia de tarea `TX.Y`: X es el número de la HU e Y el orden de la tarea dentro de esa HU (T1.1 es la primera tarea de la HU-01).
+- La antigua HU-12 (valoraciones) está descartada y eliminada; la numeración actual va de HU-01 a HU-19.
+- Prioridades (1 = la más alta): 1 seguridad (HU-13 login y 2FA, HU-14 registro y 2FA/3FA, HU-16 HTTPS y rendimiento); 2 (HU-05 cajón de notificaciones, HU-12 perfil y DNI, HU-15 dirección, HU-18 tarjetas); 3 (HU-01, HU-02, HU-04, HU-06, HU-07, HU-08, HU-11 APK, HU-17 PayPal y Bizum); 4 (HU-03, HU-09, HU-10, HU-19 recomendaciones).
+
+Decisiones del PO que el código debe respetar:
+- Tercer factor (3FA): código de un solo uso enviado por correo (`EnviadorCorreo`), caducidad corta, guardado con hash o cifrado.
+- 2FA obligatorio para ADMIN y VENDEDOR; opcional para CLIENTE.
+- Si se agotan los intentos del código 2FA, el usuario vuelve al inicio del login. Un código incorrecto mantiene el paso.
+- Se añade el estado `EN_REVISION` a `EstadoUsuario` para la cuenta en revisión. Con contraseña correcta muestra un aviso descriptivo; con contraseña incorrecta, la respuesta sigue siendo genérica.
+- El número completo de la tarjeta se guarda cifrado (AES-256-GCM, clave versionada), nunca en texto plano. Pagos y pedidos referencian el id del método de pago, nunca los 4 últimos dígitos.
+- El historial de búsquedas (recomendaciones) se conserva 2 días (índice TTL).
+- Rendimiento: sin tiempo objetivo numérico; la aplicación y la web deben ser funcionales y rápidas en catálogo, ficha y carrito.
+
+Prefijos de CP: los nuevos son `CP-EST`, `CP-FAV`, `CP-ALE`, `CP-NOT`, `CP-APK`, `CP-PER`, `CP-RCM`, `CP-PAG`, `CP-TAR`, `CP-DIR`, `CP-INF`. Las series existentes continúan: `CP-LOG` desde 29, `CP-REG` desde 53 y `CP-SEG` desde 14. Ya existían `CP-REC` (recuperación de contraseña), así que las recomendaciones usan `CP-RCM`.
+
 ## Integración continua
 
 Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia `main` y con push a `release`. Etapas: compilar, pruebas con JaCoCo y análisis Sonar. La etapa de Sonar corre en el agente local `agente-equipo4`, que necesita Docker, VPN UCLM y estar encendido. Guía: `docs/ESIBuy_Guia_Pipeline_CI.docx`.
@@ -148,3 +167,12 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
   - `npm ci` puede fallar con EPERM si hay un `ng serve` en marcha que bloquea `node_modules`: parar el servidor antes.
   - Si el puerto 8080 está ocupado, ya hay un backend en marcha: identificarlo con `netstat -ano | findstr :8080` antes de arrancar otro.
 - Los documentos `.docx` de `docs/` no están convertidos a Markdown; consultarlos directamente si hace falta el detalle de diseño.
+- Brechas detectadas en el código frente a las HU de mantenimiento (pendientes de implementar):
+  - `PerfilDTO` devuelve el DNI completo y el DNI se guarda en texto plano sin validar el formato (HU-12).
+  - No existe el 3FA. El login no exige 2FA a ADMIN ni VENDEDOR, y el registro exige 2FA también a CLIENTE, cuando debe ser opcional (HU-14).
+  - Una cuenta desactivada recibe el mismo error genérico; no hay estado `EN_REVISION` (HU-13).
+  - `PATRON_TEXTO_SEGURO` (`util/Constantes.java`) acepta direcciones como «223» o «mm» (HU-15).
+  - `Pago`, `PagoSuscripcion` y `Pedido` asocian la tarjeta por `ultimosDigitos`, y el pedido no guarda método de pago. `MetodoPago` no guarda el número completo cifrado (HU-18).
+  - `frontend/src/app/api.config.ts` y varios servicios tienen `http://localhost:8080` fijo, lo que bloquea la app móvil y HTTPS (HU-11, HU-16). `app.cors.allowed-origin` admite un solo origen.
+  - `Producto` no tiene fecha de alta; las recomendaciones usarán la fecha del ObjectId (HU-19).
+  - Cuando se implemente una de estas brechas, retirarla de esta lista.
