@@ -28,6 +28,10 @@ export interface CambiosPerfil {
   nombreComercial: string | null;
 }
 
+export interface CategoriasFavoritas {
+  categoriasFavoritas: string[];
+}
+
 export interface RespuestaPremium {
   perfil: DatosPerfil;
   importe: number;
@@ -55,6 +59,16 @@ export class PerfilService {
 
   avatares(): Observable<string[]> {
     return this.http.get<string[]>(`${this.api}/api/registro/avatares`);
+  }
+
+  obtenerCategoriasFavoritas(): Observable<CategoriasFavoritas> {
+    return this.http.get<CategoriasFavoritas>(`${this.api}/api/cliente/categorias-favoritas`);
+  }
+
+  guardarCategoriasFavoritas(categoriasFavoritas: readonly string[]): Observable<CategoriasFavoritas> {
+    return this.http.put<CategoriasFavoritas>(`${this.api}/api/cliente/categorias-favoritas`, {
+      categoriasFavoritas: [...categoriasFavoritas],
+    });
   }
 
   precioPremium(): Observable<{ importe: number }> {
