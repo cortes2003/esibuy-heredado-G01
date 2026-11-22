@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -43,7 +45,7 @@ import com.mongodb.client.MongoCollection;
 /**
  * Limites de la recuperacion de contrasena de punta a punta, con la configuracion real (5 al dia por cuenta, 60 s
  * entre solicitudes, 10 por hora por IP), MongoDB real y reloj manual (HdU recuperacion de contrasena, fase 3).
- * Casos: CP-LIM-50 a CP-LIM-59.
+ * Casos: CP-LIM-50 a CP-LIM-60.
  *
  * Lo que fijan, visto desde fuera:
  *  - Superado un limite el cliente recibe EXACTAMENTE la misma respuesta (estado, cuerpo y cabeceras) que en una
@@ -66,7 +68,7 @@ class RecuperacionLimitesIntegracionMongoTest extends IntegracionLoginBase {
     private static final Duration COOLDOWN = Duration.ofSeconds(60);
 
     private static final RelojMutable RELOJ =
-            new RelojMutable(Instant.parse("2026-10-17T10:00:00Z"), ZoneId.of("Europe/Madrid"));
+            new RelojMutable(Instant.now().truncatedTo(ChronoUnit.MILLIS), ZoneId.of("Europe/Madrid"));
     private static final AtomicInteger CONTADOR = new AtomicInteger();
 
     static class GrabadorDeCorreos implements EnviadorCorreo {
@@ -378,5 +380,23 @@ class RecuperacionLimitesIntegracionMongoTest extends IntegracionLoginBase {
                     .anySatisfy(evento -> assertThat(evento.getFormattedMessage())
                             .contains("RECUPERACION_LIMITADA", "motivo=COOLDOWN").doesNotContain(email));
         }
+    }
+
+    @Test
+    void cpLim60_losTokensDePrueba_noSeCreanYaVencidosParaMongoDb() throws Exception {
+        String email = correoNuevo();
+        crearUsuario(email, "ACTIVO");
+        solicitarYEsperarCorreo(email, ipNueva(), 1);
+        Document token = tokens.find().first();
+        assertThat(token).isNotNull();
+        Document indiceTtl = tokens.listIndexes().into(new ArrayList<>()).stream()
+                .filter(indice -> indice.get("key", Document.class).containsKey("caducaEn"))
+                .findFirst().orElseThrow();
+        long retencion = indiceTtl.get("expireAfterSeconds", Number.class).longValue();
+        Instant horaMongo = mongo.executeCommand(new Document("hello", 1)).getDate("localTime").toInstant();
+
+        assertThat(token.getDate("caducaEn").toInstant().plusSeconds(retencion))
+                .as("El token de prueba debe seguir retenido segun la hora de MongoDB")
+                .isAfter(horaMongo);
     }
 }

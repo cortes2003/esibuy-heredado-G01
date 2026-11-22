@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -85,7 +86,7 @@ class RestablecimientoIntegracionMongoTest extends IntegracionLoginBase {
     private static final Pattern ENLACE = Pattern.compile("restablecer-contrasena#token=([A-Za-z0-9_-]{43})");
 
     private static final RelojMutable RELOJ =
-            new RelojMutable(Instant.parse("2026-10-19T10:00:00Z"), ZoneId.of("Europe/Madrid"));
+            new RelojMutable(Instant.now().truncatedTo(ChronoUnit.MILLIS), ZoneId.of("Europe/Madrid"));
     private static final AtomicInteger CONTADOR = new AtomicInteger();
 
     static class GrabadorDeCorreos implements EnviadorCorreo {
