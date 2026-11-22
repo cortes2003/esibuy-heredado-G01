@@ -65,6 +65,9 @@ class CategoriasFavoritasApiIntegracionMongoTest extends IntegracionLoginBase {
     private record Cuenta(ObjectId id, String email, Rol rol) {
     }
 
+    private record TokenCsrf(String cabecera, String valor) {
+    }
+
     @BeforeEach
     void crearCategoriasExistentes() {
         categoriaA = new ObjectId();
@@ -117,6 +120,26 @@ class CategoriasFavoritasApiIntegracionMongoTest extends IntegracionLoginBase {
     private ResultActions guardar(Cuenta cuenta, List<String> ids) throws Exception {
         return mvc.perform(put(RUTA).session(sesion(cuenta)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(cuerpo(ids)));
+    }
+
+    private TokenCsrf solicitarToken(MockHttpSession sesion) throws Exception {
+        String respuesta = mvc.perform(get("/api/auth/csrf").session(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.headerName").isNotEmpty())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        var datos = json.readTree(respuesta);
+        return new TokenCsrf(datos.get("headerName").asText(), datos.get("token").asText());
+    }
+
+    private ResultActions guardarConToken(MockHttpSession sesion, TokenCsrf token, List<String> ids) throws Exception {
+        return mvc.perform(put(RUTA).session(sesion).header(token.cabecera(), token.valor())
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo(ids)));
+    }
+
+    private void prepararSeleccion(Cuenta cuenta, ObjectId categoria) {
+        mongo.getCollection("usuarios").updateOne(Filters.eq("_id", cuenta.id()),
+                new Document("$set", new Document("categoriasFavoritas", List.of(categoria))));
     }
 
     @ParameterizedTest
@@ -237,6 +260,108 @@ class CategoriasFavoritasApiIntegracionMongoTest extends IntegracionLoginBase {
         mvc.perform(get(RUTA)).andExpect(status().isUnauthorized());
         mvc.perform(put(RUTA).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(cuerpo(List.of(categoriaA.toHexString())))).andExpect(status().isUnauthorized());
+
+        assertThat(documento(cuenta)).isEqualTo(original);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rol.class, names = {"CLIENTE", "PREMIUM"})
+    void cpFav06_tokenRealDeLaSesion_permiteGestionarSoloLasFavoritasPropias(Rol rol) throws Exception {
+        Cuenta propia = crearCuenta(rol);
+        Cuenta ajena = crearCuenta(Rol.CLIENTE);
+        prepararSeleccion(propia, categoriaA);
+        prepararSeleccion(ajena, categoriaB);
+        Document ajenoOriginal = documento(ajena);
+        MockHttpSession sesion = sesion(propia);
+        TokenCsrf token = solicitarToken(sesion);
+
+        mvc.perform(get(RUTA).session(sesion).param("idUsuario", ajena.id().toHexString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoriasFavoritas[0]").value(categoriaA.toHexString()));
+        mvc.perform(put(RUTA).session(sesion).header(token.cabecera(), token.valor())
+                .param("idUsuario", ajena.id().toHexString()).contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpo(List.of(categoriaB.toHexString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoriasFavoritas[0]").value(categoriaB.toHexString()));
+
+        assertThat(documento(propia).getList("categoriasFavoritas", ObjectId.class)).containsExactly(categoriaB);
+        assertThat(documento(ajena)).isEqualTo(ajenoOriginal);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rol.class, names = {"CLIENTE", "PREMIUM"})
+    void cpFav06_tokenAusenteIncorrectoODeOtraSesion_devuelve403SinCambiarFavoritas(Rol rol) throws Exception {
+        Cuenta cuenta = crearCuenta(rol);
+        prepararSeleccion(cuenta, categoriaA);
+        Document original = documento(cuenta);
+        MockHttpSession sesion = sesion(cuenta);
+        TokenCsrf valido = solicitarToken(sesion);
+        TokenCsrf otraSesion = solicitarToken(sesion(cuenta));
+        List<String> seleccion = List.of(categoriaB.toHexString());
+
+        mvc.perform(put(RUTA).session(sesion).contentType(MediaType.APPLICATION_JSON).content(cuerpo(seleccion)))
+                .andExpect(status().isForbidden());
+        assertThat(documento(cuenta)).isEqualTo(original);
+        guardarConToken(sesion, new TokenCsrf(valido.cabecera(), "incorrecto"), seleccion)
+                .andExpect(status().isForbidden());
+        assertThat(documento(cuenta)).isEqualTo(original);
+        guardarConToken(sesion, otraSesion, seleccion).andExpect(status().isForbidden());
+        assertThat(documento(cuenta)).isEqualTo(original);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rol.class, names = {"VENDEDOR", "ADMIN"})
+    void cpFav06_unTokenRealNoDaPermisosDeClienteAOtrosRoles(Rol rol) throws Exception {
+        Cuenta cuenta = crearCuenta(rol);
+        Document original = documento(cuenta);
+        MockHttpSession sesion = sesion(cuenta);
+        TokenCsrf token = solicitarToken(sesion);
+
+        mvc.perform(get(RUTA).session(sesion)).andExpect(status().isForbidden());
+        guardarConToken(sesion, token, List.of(categoriaA.toHexString())).andExpect(status().isForbidden());
+
+        assertThat(documento(cuenta)).isEqualTo(original);
+    }
+
+    @Test
+    void cpFav06_unTokenRealSinAutenticacion_noPermiteLeerNiGuardar() throws Exception {
+        Cuenta cuenta = crearCuenta(Rol.CLIENTE);
+        prepararSeleccion(cuenta, categoriaA);
+        Document original = documento(cuenta);
+        MockHttpSession anonima = new MockHttpSession();
+        TokenCsrf token = solicitarToken(anonima);
+
+        mvc.perform(get(RUTA).session(anonima)).andExpect(status().isUnauthorized());
+        guardarConToken(anonima, token, List.of(categoriaB.toHexString())).andExpect(status().isUnauthorized());
+
+        assertThat(documento(cuenta)).isEqualTo(original);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"$ne\":null}", "64b7f0c2a1b2c3d4e5f60718\n", " 64b7f0c2a1b2c3d4e5f60718"})
+    void cpFav06_idMalformadoConTokenReal_rechazaTodaLaSeleccion(String id) throws Exception {
+        Cuenta cuenta = crearCuenta(Rol.CLIENTE);
+        prepararSeleccion(cuenta, categoriaA);
+        Document original = documento(cuenta);
+        MockHttpSession sesion = sesion(cuenta);
+        TokenCsrf token = solicitarToken(sesion);
+
+        guardarConToken(sesion, token, List.of(categoriaB.toHexString(), id)).andExpect(status().isBadRequest());
+
+        assertThat(documento(cuenta)).isEqualTo(original);
+    }
+
+    @Test
+    void cpFav06_categoriaInexistenteConTokenReal_rechazaTodaLaSeleccion() throws Exception {
+        Cuenta cuenta = crearCuenta(Rol.PREMIUM);
+        prepararSeleccion(cuenta, categoriaA);
+        Document original = documento(cuenta);
+        MockHttpSession sesion = sesion(cuenta);
+        TokenCsrf token = solicitarToken(sesion);
+
+        guardarConToken(sesion, token, List.of(categoriaB.toHexString(), new ObjectId().toHexString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.categoriasFavoritas[0]").value("CATEGORIA_INEXISTENTE"));
 
         assertThat(documento(cuenta)).isEqualTo(original);
     }
