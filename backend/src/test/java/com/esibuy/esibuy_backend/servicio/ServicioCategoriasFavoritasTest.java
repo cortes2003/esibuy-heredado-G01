@@ -26,6 +26,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -205,5 +206,33 @@ class ServicioCategoriasFavoritasTest {
         escritura(0, 0);
 
         assertThatThrownBy(() -> servicio.actualizar(USUARIO, List.of())).isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    @Test
+    void cpFav05_falloAlConsultarCategorias_noEscribeNiCambiaLaSeleccionAnterior() {
+        Usuario usuario = existeUsuario(Rol.CLIENTE);
+        usuario.actualizarCategoriasFavoritas(List.of(CATEGORIA_A));
+        DataAccessResourceFailureException fallo = new DataAccessResourceFailureException("MongoDB no disponible");
+        when(categorias.findAllById(List.of(CATEGORIA_B))).thenThrow(fallo);
+
+        assertThatThrownBy(() -> servicio.actualizar(USUARIO, List.of(CATEGORIA_B))).isSameAs(fallo);
+
+        assertThat(usuario.getCategoriasFavoritas()).containsExactly(CATEGORIA_A);
+        verifyNoInteractions(mongo);
+        verify(usuarios, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void cpFav05_falloAlPersistir_noDevuelveExitoNiCambiaElUsuarioCargado() {
+        Usuario usuario = existeUsuario(Rol.PREMIUM);
+        usuario.actualizarCategoriasFavoritas(List.of(CATEGORIA_A));
+        when(categorias.findAllById(List.of(CATEGORIA_B))).thenReturn(List.of(categoria(CATEGORIA_B)));
+        DataAccessResourceFailureException fallo = new DataAccessResourceFailureException("MongoDB no disponible");
+        when(mongo.updateFirst(any(Query.class), any(Update.class), eq(Usuario.class))).thenThrow(fallo);
+
+        assertThatThrownBy(() -> servicio.actualizar(USUARIO, List.of(CATEGORIA_B))).isSameAs(fallo);
+
+        assertThat(usuario.getCategoriasFavoritas()).containsExactly(CATEGORIA_A);
+        verify(usuarios, never()).save(any(Usuario.class));
     }
 }

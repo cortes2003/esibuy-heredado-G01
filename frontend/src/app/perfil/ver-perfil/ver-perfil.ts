@@ -1,8 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
 
-import { mensajeDeError } from '../../core/mensaje-error';
+import { Categoria } from '../../registro/registro-api';
+import { RegistroApiService } from '../../registro/registro-api.service';
+
+import { erroresDeCampo, mensajeDeError } from '../../core/mensaje-error';
 import { DatosPerfil, PerfilService, imagenDeAvatar } from '../perfil.service';
 import { AuthService } from '../../core/auth.service';
 import { Direccion, DireccionService, lineaCalle } from '../../direcciones/direccion.service';
@@ -18,6 +23,8 @@ import { MetodosPago } from '../../cliente/metodos-pago/metodos-pago';
 })
 export class VerPerfil {
   protected readonly perfilService = inject(PerfilService);
+  private readonly registroApi = inject(RegistroApiService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly perfil = signal<DatosPerfil | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -41,16 +48,103 @@ export class VerPerfil {
     }
   });
 
+  protected readonly categorias = signal<Categoria[]>([]);
+  protected readonly seleccionCategorias = signal<ReadonlySet<string>>(new Set());
+  private readonly categoriasConfirmadas = signal<ReadonlySet<string>>(new Set());
+  protected readonly estadoCategorias = signal<'cargando' | 'listo' | 'error'>('cargando');
+  protected readonly guardandoCategorias = signal(false);
+  protected readonly errorCategorias = signal<string | null>(null);
+  protected readonly mensajeCategorias = signal<string | null>(null);
+  protected readonly cambiosCategorias = computed(() => {
+    const seleccion = this.seleccionCategorias();
+    const confirmadas = this.categoriasConfirmadas();
+    return seleccion.size !== confirmadas.size || [...seleccion].some((id) => !confirmadas.has(id));
+  });
+
   constructor() {
     this.perfilService.obtener().subscribe({
       next: (perfil) => {
         this.perfil.set(perfil);
         if (this.esCliente()) {
           this.cargarDirecciones();
+          this.cargarCategoriasFavoritas();
         }
       },
       error: (e) => this.error.set(mensajeDeError(e)),
     });
+  }
+
+  protected cargarCategoriasFavoritas(): void {
+    if (!this.esCliente() || this.guardandoCategorias()) {
+      return;
+    }
+    this.estadoCategorias.set('cargando');
+    this.errorCategorias.set(null);
+    this.mensajeCategorias.set(null);
+    forkJoin({
+      categorias: this.registroApi.categorias(),
+      favoritas: this.perfilService.obtenerCategoriasFavoritas(),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ categorias, favoritas }) => {
+          this.categorias.set(categorias);
+          this.confirmarCategorias(favoritas.categoriasFavoritas);
+          this.estadoCategorias.set('listo');
+        },
+        error: (e) => {
+          this.estadoCategorias.set('error');
+          this.errorCategorias.set(mensajeDeError(e, 'No se han podido cargar las categorías. Inténtalo de nuevo.'));
+        },
+      });
+  }
+
+  protected cambiarCategoria(id: string, seleccionada: boolean): void {
+    if (this.estadoCategorias() !== 'listo' || this.guardandoCategorias()
+        || !this.categorias().some((categoria) => categoria.id === id)) {
+      return;
+    }
+    const seleccion = new Set(this.seleccionCategorias());
+    if (seleccionada) seleccion.add(id);
+    else seleccion.delete(id);
+    this.seleccionCategorias.set(seleccion);
+    this.errorCategorias.set(null);
+    this.mensajeCategorias.set(null);
+  }
+
+  protected guardarCategoriasFavoritas(): void {
+    if (!this.esCliente() || this.estadoCategorias() !== 'listo' || this.guardandoCategorias()
+        || !this.cambiosCategorias()) {
+      return;
+    }
+    const ids = this.categorias().filter((categoria) => this.seleccionCategorias().has(categoria.id))
+      .map((categoria) => categoria.id);
+    this.guardandoCategorias.set(true);
+    this.errorCategorias.set(null);
+    this.mensajeCategorias.set(null);
+    this.perfilService.guardarCategoriasFavoritas(ids)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          this.confirmarCategorias(respuesta.categoriasFavoritas);
+          this.guardandoCategorias.set(false);
+          this.mensajeCategorias.set('Categorías favoritas guardadas.');
+        },
+        error: (e) => {
+          this.guardandoCategorias.set(false);
+          const inexistente = erroresDeCampo(e)['categoriasFavoritas']?.includes('CATEGORIA_INEXISTENTE');
+          this.errorCategorias.set(inexistente
+            ? 'Una de las categorías ya no está disponible. Vuelve a cargar la lista y revisa tu selección.'
+            : mensajeDeError(e, 'No se han podido guardar las categorías. Inténtalo de nuevo.'));
+        },
+      });
+  }
+
+  private confirmarCategorias(ids: readonly string[]): void {
+    const existentes = new Set(this.categorias().map((categoria) => categoria.id));
+    const seleccion = new Set(ids.filter((id) => existentes.has(id)));
+    this.seleccionCategorias.set(seleccion);
+    this.categoriasConfirmadas.set(new Set(seleccion));
   }
 
   private readonly direccionService = inject(DireccionService);

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,15 +19,18 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.esibuy.esibuy_backend.modelo.Rol;
@@ -97,6 +101,13 @@ class CategoriaEliminacionFavoritasIntegracionMongoTest extends IntegracionLogin
 
     private Document documento(Cuenta cuenta) {
         return mongo.getCollection("usuarios").find(Filters.eq("_id", cuenta.id())).first();
+    }
+
+    private ResultActions guardarFavoritas(Cuenta cuenta, List<ObjectId> categorias) throws Exception {
+        String cuerpo = new Document("categoriasFavoritas", categorias.stream().map(ObjectId::toHexString).toList())
+                .toJson();
+        return mvc.perform(put(RUTA_FAVORITAS).session(sesion(cuenta)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo));
     }
 
     private static Document sinFavoritas(Document documento) {
@@ -209,5 +220,34 @@ class CategoriaEliminacionFavoritasIntegracionMongoTest extends IntegracionLogin
 
         assertThat(documento(cuenta)).isEqualTo(original);
         assertThat(mongo.getCollection("categorias").find(Filters.eq("_id", eliminada)).first()).isNotNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rol.class, names = {"CLIENTE", "PREMIUM"})
+    void cpFav05_guardarBorrarYVolverASeleccionar_conservaLaSeleccionEntreSesiones(Rol rol) throws Exception {
+        Cuenta cuenta = crearCuenta(rol, null);
+        Document original = documento(cuenta);
+        guardarFavoritas(cuenta, List.of(conservadaA, eliminada)).andExpect(status().isOk());
+        assertThat(documento(cuenta).getList("categoriasFavoritas", ObjectId.class))
+                .containsExactly(conservadaA, eliminada);
+
+        mvc.perform(delete(RUTA_CATEGORIAS + eliminada.toHexString()).session(sesion(admin)).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get(RUTA_FAVORITAS).session(sesion(cuenta))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoriasFavoritas.length()").value(1))
+                .andExpect(jsonPath("$.categoriasFavoritas[0]").value(conservadaA.toHexString()));
+        Document trasBorrar = documento(cuenta);
+
+        guardarFavoritas(cuenta, List.of(conservadaB, eliminada)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.categoriasFavoritas[0]").value("CATEGORIA_INEXISTENTE"));
+        assertThat(documento(cuenta)).isEqualTo(trasBorrar);
+
+        guardarFavoritas(cuenta, List.of(conservadaB)).andExpect(status().isOk());
+        mvc.perform(get(RUTA_FAVORITAS).session(sesion(cuenta))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoriasFavoritas.length()").value(1))
+                .andExpect(jsonPath("$.categoriasFavoritas[0]").value(conservadaB.toHexString()));
+        assertThat(documento(cuenta).getList("categoriasFavoritas", ObjectId.class)).containsExactly(conservadaB);
+        assertThat(sinFavoritas(documento(cuenta))).isEqualTo(original);
     }
 }
