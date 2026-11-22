@@ -8,6 +8,7 @@ import java.util.Objects;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 
 @Document(collection = "usuarios")
@@ -24,6 +25,8 @@ public class Usuario {
     private EstadoUsuario estado;
     @Field("perfil")
     private PerfilUsuario perfil;
+    @Field(name = "categoriasFavoritas", targetType = FieldType.OBJECT_ID)
+    private List<String> categoriasFavoritas;
     @Field("contrasenaCambiadaEn")
     private Instant contrasenaCambiadaEn;
     // Segundo factor (TOTP); null en las cuentas que no lo han activado, que son todas las anteriores a la HdU del 2FA
@@ -41,6 +44,7 @@ public class Usuario {
         this.roles = List.of(Objects.requireNonNull(rol, "rol"));
         this.perfil = Objects.requireNonNull(perfil, "perfil");
         this.estado = EstadoUsuario.DESACTIVADO;
+        this.categoriasFavoritas = List.of();
     }
 
     // Crea un usuario nuevo con id ya asignado y el segundo factor activo desde el primer momento (registro con 2FA).
@@ -73,6 +77,14 @@ public class Usuario {
     public PerfilUsuario getPerfil() {
         return perfil;
     } 
+
+    public List<String> getCategoriasFavoritas() {
+        return categoriasFavoritas == null ? List.of() : List.copyOf(categoriasFavoritas);
+    }
+
+    public void actualizarCategoriasFavoritas(List<String> categoriasFavoritas) {
+        this.categoriasFavoritas = List.copyOf(categoriasFavoritas);
+    }
 
     // Instante del ultimo cambio de contrasena por recuperacion; null si nunca ha cambiado. Las sesiones iniciadas antes quedan invalidas.
     public Instant getContrasenaCambiadaEn() {
