@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 
 import { AuthService } from './core/auth.service';
 import { CarritoService } from './cliente/carrito.service';
+import { IndicadorAlertas } from './cliente/indicador-alertas/indicador-alertas';
 import { VentanaInfo } from './compartido/ventana-info/ventana-info';
 import { Ventana, VentanaInfoService } from './compartido/ventana-info/ventana-info.service';
 import { imagenDeAvatar } from './perfil/perfil.service';
@@ -11,7 +12,7 @@ import { imagenDeAvatar } from './perfil/perfil.service';
 // Cáscara de la app: cabecera compartida (con el usuario y el cierre de sesión) y salida de rutas.
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, VentanaInfo],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, VentanaInfo, IndicadorAlertas],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

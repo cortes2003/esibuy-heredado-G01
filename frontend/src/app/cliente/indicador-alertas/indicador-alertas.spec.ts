@@ -1,0 +1,403 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Component, signal } from '@angular/core';
+import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { App } from '../../app';
+import { AuthService, Usuario, Rol } from '../../core/auth.service';
+import { CarritoService } from '../carrito.service';
+import { AlertasService } from '../alertas.service';
+
+const URL = 'http://localhost:8080/api/cliente/alertas';
+const AVISO = {
+  id: 'aviso',
+  idProducto: 'producto',
+  tipo: 'NUEVO_PRODUCTO',
+  mensaje: 'Nuevo producto',
+  fecha: '2026-11-23T10:00:00Z',
+  leida: false,
+};
+
+@Component({ template: '<h1>Ficha del producto</h1>' })
+class FichaProductoPrueba {}
+
+describe('CP-NOT-03: indicador de alertas en la cabecera', () => {
+  const usuario = signal<Usuario | null>(null);
+  let http: HttpTestingController;
+  let fixture: ReturnType<typeof TestBed.createComponent<App>>;
+  let servicio: AlertasService;
+
+  function cuenta(id: string, rol: Rol = 'CLIENTE'): Usuario {
+    return { id, rol, nombre: 'Ana', email: 'ana@ejemplo.es' };
+  }
+
+  function actualizar() {
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+
+  function boton(): HTMLButtonElement | null {
+    return fixture.nativeElement.querySelector('app-indicador-alertas .campana');
+  }
+
+  beforeEach(() => {
+    usuario.set(null);
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter([{ path: 'cliente/productos/:id', component: FichaProductoPrueba }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { usuario, logout: vi.fn() } },
+        {
+          provide: CarritoService,
+          useValue: { numeroArticulos: signal(0), obtener: vi.fn(() => of({})) },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    servicio = TestBed.inject(AlertasService);
+    fixture = TestBed.createComponent(App);
+  });
+
+  afterEach(() => http.verify());
+
+  it.each(['CLIENTE', 'PREMIUM'] as const)(
+    'carga las alertas al entrar %s y muestra un contador accesible',
+    (rol) => {
+      usuario.set(cuenta('A', rol));
+      actualizar();
+      expect(boton()?.getAttribute('aria-label')).toContain('cargando');
+      http.expectOne({ method: 'GET', url: URL }).flush({ alertas: [AVISO], noLeidas: 1 });
+      actualizar();
+      expect(boton()?.getAttribute('aria-label')).toBe('Notificaciones, 1 sin leer');
+      expect(boton()?.textContent).toContain('1');
+      boton()?.click();
+      actualizar();
+      expect(fixture.nativeElement.querySelector('#resumen-alertas').textContent).toContain(
+        '1 notificación sin leer',
+      );
+      fixture.nativeElement.querySelector('[aria-label="Cerrar notificaciones"]').click();
+      actualizar();
+      expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
+    },
+  );
+
+  it.each(['ADMIN', 'VENDEDOR', null] as const)(
+    'no muestra el indicador ni consulta alertas para %s',
+    (rol) => {
+      usuario.set(rol ? cuenta('A', rol) : null);
+      actualizar();
+      expect(boton()).toBeNull();
+      http.expectNone(URL);
+    },
+  );
+
+  it('oculta el contador con cero y muestra el estado vacío', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [], noLeidas: 0 });
+    actualizar();
+    expect(fixture.nativeElement.querySelector('.contador')).toBeNull();
+    boton()?.click();
+    actualizar();
+    expect(fixture.nativeElement.querySelector('#resumen-alertas').textContent).toContain(
+      'No tienes notificaciones',
+    );
+  });
+
+  it('permite reintentar cuando falla la carga sin presentar un contador antiguo', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    actualizar();
+    expect(boton()?.getAttribute('aria-label')).toContain('no se han podido cargar');
+    boton()?.click();
+    actualizar();
+    fixture.nativeElement.querySelector('#resumen-alertas [role="status"] button').click();
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 3 });
+    actualizar();
+    expect(servicio.noLeidas()).toBe(3);
+    expect(boton()?.getAttribute('aria-label')).toBe('Notificaciones, 3 sin leer');
+  });
+
+  it('limpia inmediatamente el contador al cerrar sesión y descarta peticiones de otra cuenta', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    const pendiente = http.expectOne(URL);
+    usuario.set(cuenta('B'));
+    actualizar();
+    expect(pendiente.cancelled).toBe(true);
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 5 });
+    actualizar();
+    expect(servicio.noLeidas()).toBe(5);
+    usuario.set(null);
+    expect(servicio.noLeidas()).toBe(0);
+    expect(servicio.alertas()).toEqual([]);
+    actualizar();
+    expect(boton()).toBeNull();
+  });
+
+  it('no vuelve a cargar por cambiar solo los datos públicos del mismo cliente', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [], noLeidas: 0 });
+    actualizar();
+    usuario.set({ ...cuenta('A'), nombre: 'Otro nombre' });
+    actualizar();
+    http.expectNone(URL);
+  });
+
+  it('muestra nuevas y leídas en el orden del servidor con fecha y enlace al producto', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({
+      alertas: [
+        AVISO,
+        {
+          ...AVISO,
+          id: 'anterior',
+          idProducto: 'otro',
+          mensaje: 'Ha bajado de precio',
+          fecha: '2026-11-22T10:00:00Z',
+          leida: true,
+        },
+      ],
+      noLeidas: 1,
+    });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    const filas: NodeListOf<HTMLLIElement> =
+      fixture.nativeElement.querySelectorAll('.lista-alertas li');
+    expect(filas).toHaveLength(2);
+    expect(filas[0].classList.contains('nueva')).toBe(true);
+    expect(filas[0].querySelector('.estado')?.textContent).toBe('Nueva');
+    expect(filas[0].querySelector('.mensaje')?.textContent).toBe('Nuevo producto');
+    expect(filas[0].querySelector('time')?.getAttribute('datetime')).toBe(AVISO.fecha);
+    expect(filas[0].querySelector('time')?.textContent).toContain('23/11/2026');
+    expect(filas[0].querySelector('a')?.getAttribute('href')).toBe('/cliente/productos/producto');
+    expect(filas[1].classList.contains('nueva')).toBe(false);
+    expect(filas[1].querySelector('.estado')?.textContent).toBe('Leída');
+    expect(filas[1].querySelector('.mensaje')?.textContent).toBe('Ha bajado de precio');
+    expect(filas[1].querySelector('a')?.getAttribute('href')).toBe('/cliente/productos/otro');
+    http.expectNone(URL);
+    expect(servicio.noLeidas()).toBe(1);
+  });
+
+  it('cierra al pulsar Escape y devuelve el foco a la campana', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    fixture.nativeElement.querySelector('[aria-label="Cerrar notificaciones"]').focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    actualizar();
+    expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
+    expect(document.activeElement).toBe(boton());
+  });
+
+  it('navega a la ficha y cierra el cajón sin modificar el estado de lectura', async () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    fixture.nativeElement.querySelector('.lista-alertas a').click();
+    await fixture.whenStable();
+    actualizar();
+    expect(TestBed.inject(Router).url).toBe('/cliente/productos/producto');
+    expect(fixture.nativeElement.textContent).toContain('Ficha del producto');
+    expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
+    expect(servicio.alertas()[0].leida).toBe(false);
+    expect(servicio.noLeidas()).toBe(1);
+    http.expectNone(URL);
+  });
+
+  it('cierra con un clic fuera del cajón', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [], noLeidas: 0 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    document.body.click();
+    actualizar();
+    expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
+  });
+
+  it('muestra la carga en el cajón y sustituye ese estado por la lista al recibir la respuesta', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    const peticion = http.expectOne(URL);
+    boton()?.click();
+    actualizar();
+    const cajon = () => fixture.nativeElement.querySelector('#resumen-alertas');
+    expect(cajon().getAttribute('aria-busy')).toBe('true');
+    expect(cajon().textContent).toContain('Cargando notificaciones');
+    expect(cajon().textContent).not.toContain('No tienes notificaciones');
+    expect(cajon().querySelector('.lista-alertas')).toBeNull();
+    peticion.flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    expect(cajon().getAttribute('aria-busy')).toBe('false');
+    expect(cajon().querySelectorAll('.lista-alertas li')).toHaveLength(1);
+    expect(cajon().textContent).not.toContain('Cargando notificaciones');
+  });
+
+  it('mantiene visibles los avisos leídos aunque el contador sea cero', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [{ ...AVISO, leida: true }], noLeidas: 0 });
+    actualizar();
+    expect(fixture.nativeElement.querySelector('.contador')).toBeNull();
+    boton()?.click();
+    actualizar();
+    const cajon: HTMLElement = fixture.nativeElement.querySelector('#resumen-alertas');
+    expect(cajon.textContent).toContain('Tienes todas las notificaciones leídas');
+    expect(cajon.querySelectorAll('.lista-alertas li')).toHaveLength(1);
+    expect(cajon.querySelector('.estado')?.textContent).toBe('Leída');
+    expect(cajon.querySelector('.nueva')).toBeNull();
+    expect(cajon.textContent).not.toContain('No tienes notificaciones');
+  });
+
+  it('abrevia visualmente el contador y conserva el número completo en la etiqueta accesible', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    const alertas = Array.from({ length: 100 }, (_, indice) => ({
+      ...AVISO,
+      id: `aviso-${indice}`,
+    }));
+    http.expectOne(URL).flush({ alertas, noLeidas: 100 });
+    actualizar();
+    expect(fixture.nativeElement.querySelector('.contador').textContent.trim()).toBe('99+');
+    expect(boton()?.getAttribute('aria-label')).toBe('Notificaciones, 100 sin leer');
+    boton()?.click();
+    actualizar();
+    expect(fixture.nativeElement.querySelectorAll('.lista-alertas li')).toHaveLength(100);
+  });
+
+  it('presenta los mensajes como texto sin interpretar contenido HTML', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    const mensaje = '<img src=x onerror="alert(1)"> Oferta <script>alert(1)</script>';
+    http.expectOne(URL).flush({ alertas: [{ ...AVISO, mensaje }], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    const texto: HTMLElement = fixture.nativeElement.querySelector('.lista-alertas .mensaje');
+    expect(texto.textContent).toBe(mensaje);
+    expect(texto.querySelector('img, script')).toBeNull();
+  });
+
+  it('conserva la lista y no repite la consulta al cerrar y reabrir el cajón', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    fixture.nativeElement.querySelector('[aria-label="Cerrar notificaciones"]').click();
+    actualizar();
+    boton()?.click();
+    actualizar();
+    expect(fixture.nativeElement.querySelector('.lista-alertas .mensaje').textContent).toBe(
+      AVISO.mensaje,
+    );
+    expect(servicio.noLeidas()).toBe(1);
+    expect(servicio.alertas()[0].leida).toBe(false);
+    http.expectNone(URL);
+  });
+
+  it('relaciona el botón con el cajón abierto y permite cerrarlo recuperando el foco', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    expect(boton()?.getAttribute('aria-expanded')).toBe('false');
+    expect(boton()?.hasAttribute('aria-controls')).toBe(false);
+    boton()?.click();
+    actualizar();
+    expect(boton()?.getAttribute('aria-expanded')).toBe('true');
+    const id = boton()?.getAttribute('aria-controls');
+    const cajon = document.getElementById(id!);
+    expect(cajon).not.toBeNull();
+    expect(document.getElementById(cajon!.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'Notificaciones',
+    );
+    const cerrar: HTMLButtonElement = cajon!.querySelector('[aria-label="Cerrar notificaciones"]')!;
+    cerrar.focus();
+    cerrar.click();
+    actualizar();
+    expect(document.activeElement).toBe(boton());
+    expect(boton()?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.getElementById(id!)).toBeNull();
+  });
+
+  it('cierra al mover el foco fuera sin devolvérselo a la campana', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    const enlace: HTMLAnchorElement = fixture.nativeElement.querySelector('.lista-alertas a');
+    enlace.focus();
+    actualizar();
+    expect(fixture.nativeElement.querySelector('#resumen-alertas')).not.toBeNull();
+    const perfil: HTMLAnchorElement = fixture.nativeElement.querySelector(
+      '.actions a[href="/perfil"]',
+    );
+    perfil.focus();
+    actualizar();
+    expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
+    expect(document.activeElement).toBe(perfil);
+  });
+
+  it('retira el contenido de la cuenta anterior y cierra el cajón al cambiar de usuario', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [{ ...AVISO, mensaje: 'Privado de A' }], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    expect(fixture.nativeElement.textContent).toContain('Privado de A');
+    usuario.set(cuenta('B'));
+    expect(servicio.alertas()).toEqual([]);
+    expect(servicio.noLeidas()).toBe(0);
+    actualizar();
+    expect(fixture.nativeElement.textContent).not.toContain('Privado de A');
+    expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
+    expect(boton()?.getAttribute('aria-expanded')).toBe('false');
+    http.expectOne(URL).flush({ alertas: [{ ...AVISO, mensaje: 'Privado de B' }], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+    expect(fixture.nativeElement.textContent).toContain('Privado de B');
+    expect(fixture.nativeElement.textContent).not.toContain('Privado de A');
+    usuario.set(null);
+    actualizar();
+    expect(fixture.nativeElement.textContent).not.toContain('Privado de B');
+    expect(boton()).toBeNull();
+  });
+
+  it('cancela la carga y retira el indicador si la cuenta deja de tener rol de cliente', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    const pendiente = http.expectOne(URL);
+    boton()?.click();
+    actualizar();
+    usuario.set(cuenta('A', 'VENDEDOR'));
+    actualizar();
+    expect(pendiente.cancelled).toBe(true);
+    expect(servicio.alertas()).toEqual([]);
+    expect(servicio.noLeidas()).toBe(0);
+    expect(boton()).toBeNull();
+    expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
+  });
+});

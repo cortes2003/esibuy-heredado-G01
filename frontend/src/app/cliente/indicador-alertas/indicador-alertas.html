@@ -1,0 +1,67 @@
+<button
+  #campana
+  type="button"
+  class="campana"
+  [attr.aria-label]="etiqueta()"
+  [attr.aria-expanded]="abierto()"
+  [attr.aria-controls]="abierto() ? 'resumen-alertas' : null"
+  (click)="abierto.set(!abierto())"
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" />
+    <path d="M10 21h4" />
+  </svg>
+  @if (servicio.noLeidas() > 0) {
+    <span class="contador" aria-hidden="true">{{
+      servicio.noLeidas() > 99 ? '99+' : servicio.noLeidas()
+    }}</span>
+  }
+</button>
+@if (abierto()) {
+  <section
+    id="resumen-alertas"
+    class="resumen"
+    aria-labelledby="titulo-resumen-alertas"
+    [attr.aria-busy]="servicio.cargando()"
+  >
+    <div class="cabecera">
+      <h2 id="titulo-resumen-alertas">Notificaciones</h2>
+      <button type="button" (click)="cerrar()" aria-label="Cerrar notificaciones">Cerrar</button>
+    </div>
+    <div role="status" aria-live="polite">
+      @if (servicio.cargando()) {
+        <p>Cargando notificaciones…</p>
+      } @else if (servicio.error()) {
+        <p>No se han podido cargar las notificaciones.</p>
+        <button type="button" (click)="servicio.recargar()">Reintentar</button>
+      } @else if (servicio.alertas().length === 0) {
+        <p>No tienes notificaciones.</p>
+      } @else if (servicio.noLeidas() === 0) {
+        <p>Tienes todas las notificaciones leídas.</p>
+      } @else {
+        <p>
+          {{ servicio.noLeidas() }}
+          {{ servicio.noLeidas() === 1 ? 'notificación sin leer' : 'notificaciones sin leer' }}.
+        </p>
+      }
+    </div>
+    @if (!servicio.cargando() && !servicio.error() && servicio.alertas().length > 0) {
+      <ul class="lista-alertas" aria-label="Lista de notificaciones">
+        @for (alerta of servicio.alertas(); track alerta.id) {
+          <li [class.nueva]="!alerta.leida">
+            <a [routerLink]="['/cliente/productos', alerta.idProducto]" (click)="cerrar(false)">
+              <span class="estado" [class.estado-nueva]="!alerta.leida">{{
+                alerta.leida ? 'Leída' : 'Nueva'
+              }}</span>
+              <span class="mensaje">{{ alerta.mensaje }}</span>
+              <time [attr.datetime]="alerta.fecha">{{
+                alerta.fecha | date: 'dd/MM/yyyy HH:mm'
+              }}</time>
+              <span class="ver-producto">Ver producto <span aria-hidden="true">→</span></span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}
