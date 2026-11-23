@@ -19,7 +19,7 @@
 }
 .campana:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--coral);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 .contador {
@@ -29,12 +29,13 @@ button:focus-visible {
   min-width: 1.25rem;
   padding: 0.1rem 0.25rem;
   border-radius: 1rem;
-  background: var(--coral);
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
   font-size: 0.72rem;
   font-weight: 800;
 }
 .resumen {
+  box-sizing: border-box;
   position: absolute;
   right: 1rem;
   top: 100%;
@@ -64,6 +65,7 @@ p {
   margin: 0.8rem 0 0;
 }
 .resumen button {
+  min-height: 2.75rem;
   padding: 0.5rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
@@ -99,7 +101,7 @@ p {
   text-decoration: underline;
 }
 .lista-alertas a:focus-visible {
-  outline: 2px solid var(--coral);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 .estado {

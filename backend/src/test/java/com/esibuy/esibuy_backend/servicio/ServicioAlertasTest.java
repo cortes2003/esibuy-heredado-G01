@@ -76,4 +76,45 @@ class ServicioAlertasTest {
         assertThatThrownBy(() -> servicio.consultar(CLIENTE)).isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(alertas);
     }
+
+    @ParameterizedTest
+    @EnumSource(value = Rol.class, names = {"CLIENTE", "PREMIUM"})
+    void cpNot06_buscaUnaAlertaPorIdYPropietarioEnLaMismaConsulta(Rol rol) {
+        usuario(rol);
+        ObjectId id = new ObjectId();
+        Alerta alerta = new Alerta(CLIENTE, "64b7f0c2a1b2c3d4e5f60718", TipoAlerta.DISPONIBILIDAD,
+                "Disponible", Instant.EPOCH);
+        when(alertas.buscarPropia(id, new ObjectId(CLIENTE))).thenReturn(Optional.of(alerta));
+        var respuesta = servicio.consultarPropia(CLIENTE, id.toHexString());
+        assertThat(respuesta.mensaje()).isEqualTo("Disponible");
+        verify(alertas).buscarPropia(id, new ObjectId(CLIENTE));
+    }
+
+    @Test
+    void cpNot06_alertaAjenaOInexistenteDevuelveElMismoError() {
+        usuario(Rol.CLIENTE);
+        ObjectId id = new ObjectId();
+        when(alertas.buscarPropia(id, new ObjectId(CLIENTE))).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> servicio.consultarPropia(CLIENTE, id.toHexString()))
+                .isInstanceOf(RecursoNoEncontradoException.class).hasMessage("La alerta no existe");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"invalido"})
+    void cpNot06_idAlertaInvalidoNoConsultaAlertas(String id) {
+        usuario(Rol.CLIENTE);
+        assertThatThrownBy(() -> servicio.consultarPropia(CLIENTE, id))
+                .isInstanceOf(RecursoNoEncontradoException.class).hasMessage("La alerta no existe");
+        verifyNoInteractions(alertas);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rol.class, names = {"VENDEDOR", "ADMIN"})
+    void cpNot06_otrosRolesNoConsultanUnaAlerta(Rol rol) {
+        usuario(rol);
+        assertThatThrownBy(() -> servicio.consultarPropia(CLIENTE, new ObjectId().toHexString()))
+                .isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(alertas);
+    }
 }

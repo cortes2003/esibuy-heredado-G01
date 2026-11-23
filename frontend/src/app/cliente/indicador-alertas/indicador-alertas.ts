@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { AlertasService } from '../alertas.service';
 
 @Component({
@@ -11,13 +12,20 @@ import { AlertasService } from '../alertas.service';
   host: {
     '(document:keydown.escape)': 'cerrar()',
     '(document:click)': 'cerrarFuera($event)',
+    '(document:focusin)': 'cerrarFuera($event)',
   },
 })
 export class IndicadorAlertas {
   readonly servicio = inject(AlertasService);
   private readonly elemento = inject(ElementRef<HTMLElement>);
   private readonly campana = viewChild<ElementRef<HTMLButtonElement>>('campana');
+  private readonly auth = inject(AuthService);
+  private readonly propietario = computed(() => this.auth.usuario()?.id);
   readonly abierto = signal(false);
+  private readonly cerrarAlCambiarCuenta = effect(() => {
+    this.propietario();
+    this.abierto.set(false);
+  });
   readonly etiqueta = computed(() => {
     if (this.servicio.cargando()) return 'Notificaciones, cargando';
     if (this.servicio.error()) return 'Notificaciones, no se han podido cargar';
@@ -31,7 +39,7 @@ export class IndicadorAlertas {
     if (devolverFoco) this.campana()?.nativeElement.focus();
   }
 
-  cerrarFuera(evento: MouseEvent): void {
+  cerrarFuera(evento: Event): void {
     if (!this.elemento.nativeElement.contains(evento.target as Node)) this.cerrar(false);
   }
 }

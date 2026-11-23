@@ -21,6 +21,22 @@ public class ServicioAlertas {
     }
 
     public AlertasDTO consultar(String idCliente) {
+        validarCliente(idCliente);
+        var lista = alertas.buscarPorCliente(new ObjectId(idCliente)).stream().map(AlertaDTO::desde).toList();
+        return new AlertasDTO(lista, lista.stream().filter(alerta -> !alerta.leida()).count());
+    }
+
+    public AlertaDTO consultarPropia(String idCliente, String idAlerta) {
+        validarCliente(idCliente);
+        if (idAlerta == null || !ObjectId.isValid(idAlerta)) {
+            throw new RecursoNoEncontradoException("La alerta no existe");
+        }
+        return alertas.buscarPropia(new ObjectId(idAlerta), new ObjectId(idCliente))
+                .map(AlertaDTO::desde)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La alerta no existe"));
+    }
+
+    private void validarCliente(String idCliente) {
         if (idCliente == null || !ObjectId.isValid(idCliente)) {
             throw new RecursoNoEncontradoException("El usuario no existe");
         }
@@ -29,7 +45,5 @@ public class ServicioAlertas {
         if (usuario.getRoles().stream().noneMatch(rol -> rol == Rol.CLIENTE || rol == Rol.PREMIUM)) {
             throw new AccessDeniedException("Solo los clientes pueden consultar alertas");
         }
-        var lista = alertas.buscarPorCliente(new ObjectId(idCliente)).stream().map(AlertaDTO::desde).toList();
-        return new AlertasDTO(lista, lista.stream().filter(alerta -> !alerta.leida()).count());
     }
 }
