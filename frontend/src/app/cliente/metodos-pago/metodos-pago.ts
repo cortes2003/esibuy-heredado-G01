@@ -90,6 +90,8 @@ export class MetodosPago implements OnInit {
         this.aviso.set(`Tarjeta acabada en ${metodo.ultimosDigitos} añadida.`);
       },
       error: (e) => {
+        this.formulario.controls.numeroTarjeta.reset();
+        this.formulario.controls.cvv.reset();
         this.mostrarError(e);
         this.enviando.set(false);
       },

@@ -124,6 +124,45 @@ describe('AuthService', () => {
       const error = await fallar(0, new ProgressEvent('error'));
       expect(error.tipo).toBe('red');
     });
+
+    // HU-13, CP-LOG-38: el 403 de una cuenta en revisión no es un token CSRF caducado: no se reintenta
+    it('403 CUENTA_EN_REVISION: aviso de cuenta en revisión, sin reintentar como si fuera el token CSRF', async () => {
+      const error = await fallar(403, { codigo: 'CUENTA_EN_REVISION', mensaje: 'Tu cuenta esta en proceso de revision.' });
+      expect(error.tipo).toBe('revision');
+      expect(error.message).toContain('revision');
+      // http.verify() (afterEach) falla si hubiera una segunda petición de login o de token pendiente
+    });
+
+    it('403 sin código (token CSRF caducado) sigue siendo un fallo del servidor tras el reintento', async () => {
+      const promesa = servicio.login(USUARIO.email, 'x').catch((error) => error);
+      await servirToken('token-1');
+      http.expectOne(`${API}/api/auth/login`).flush({}, { status: 403, statusText: 'Forbidden' });
+      await servirToken('token-2');
+      http.expectOne(`${API}/api/auth/login`).flush({}, { status: 403, statusText: 'Forbidden' });
+      expect(((await promesa) as ErrorAutenticacion).tipo).toBe('servidor');
+    });
+  });
+
+  describe('verificarSegundoFactor', () => {
+    async function fallarCodigo(estado: number, cuerpo: object) {
+      const promesa = servicio.verificarSegundoFactor('123456').catch((error) => error);
+      await servirToken('token-1');
+      http.expectOne(`${API}/api/auth/2fa/verificar`).flush(cuerpo, { status: estado, statusText: 'Error' });
+      return (await promesa) as ErrorAutenticacion;
+    }
+
+    it('400 con código incorrecto: error de validación del campo (se mantiene el paso)', async () => {
+      const error = await fallarCodigo(400, { errores: { codigo: ['CODIGO_INCORRECTO'] } });
+      expect(error.tipo).toBe('validacion');
+      expect(error.detalle.errores).toEqual({ codigo: ['CODIGO_INCORRECTO'] });
+    });
+
+    it('401 (intentos agotados o desafío caducado): hay que volver al inicio del login', async () => {
+      const error = await fallarCodigo(401, { mensaje: 'La verificacion en dos pasos no es valida o ha caducado' });
+      expect(error.tipo).toBe('desafio');
+      expect(error.message).toContain('intentos');
+      expect(servicio.usuario()).toBeNull();
+    });
   });
 
   describe('restaurarSesion', () => {

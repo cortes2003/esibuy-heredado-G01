@@ -1,0 +1,105 @@
+<section class="admin-page">
+  <div class="bar">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Panel de vendedor</p>
+        <h1>Estadísticas de mis productos</h1>
+        <p class="sub">Consulta qué productos de tu catálogo se venden más y menos.</p>
+      </div>
+      <a class="btn btn-ghost" routerLink="/vendedor/productos">Mis productos</a>
+    </header>
+
+    @if (error()) {
+      <div class="card estado-pantalla">
+        <div class="aviso aviso-error" role="alert">{{ error() }}</div>
+        <button class="btn btn-ghost" type="button" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else if (estadisticas(); as datos) {
+      @if (datos.masVendidos.length === 0 && datos.menosVendidos.length === 0) {
+        <p class="card estado-pantalla" role="status">Todavía no tienes ventas registradas.</p>
+      } @else {
+        @if (datos.masVendidos.length === 0) {
+          <p class="aviso aviso-ok" role="status">Todavía no tienes ventas registradas.</p>
+        }
+        <dl class="resumen">
+          <div class="card dato">
+            <dt>Unidades vendidas en el Top 10</dt>
+            <dd>{{ unidadesTop() | number }}</dd>
+          </div>
+          <div class="card dato">
+            <dt>Productos en el Top de más vendidos</dt>
+            <dd>{{ datos.masVendidos.length }}</dd>
+          </div>
+          @if (datos.masVendidos[0]; as lider) {
+            <div class="card dato dato-lider">
+              <dt>Producto más vendido</dt>
+              <dd>{{ lider.nombre }} <small>{{ lider.unidadesVendidas | number }} unidades</small></dd>
+            </div>
+          }
+        </dl>
+
+        <section class="card grafico" aria-labelledby="titulo-grafico">
+          <header class="cabecera-grafico">
+            <div>
+              <h2 id="titulo-grafico">Comparativa de unidades vendidas</h2>
+              <p class="sub">Top 10 por unidades vendidas</p>
+            </div>
+            <div class="selector" role="group" aria-label="Clasificación del gráfico">
+              <button type="button" [disabled]="datos.masVendidos.length === 0" [attr.aria-pressed]="seleccion() === 'masVendidos'"
+                (click)="seleccion.set('masVendidos')">Más vendidos</button>
+              <button type="button" [attr.aria-pressed]="seleccion() === 'menosVendidos'"
+                (click)="seleccion.set('menosVendidos')">Menos vendidos</button>
+            </div>
+          </header>
+          <ul class="barras" [class.menos]="seleccion() === 'menosVendidos'">
+            @for (producto of comparativa(); track producto.idProducto) {
+              <li>
+                <span class="nombre-barra">{{ producto.nombre }}</span>
+                <span class="pista" aria-hidden="true">
+                  <span [style.width.%]="100 * producto.unidadesVendidas / escalaUnidades()"></span>
+                </span>
+                <strong class="valor-barra">{{ producto.unidadesVendidas | number }}</strong>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <div class="clasificaciones">
+          <ng-container *ngTemplateOutlet="tabla; context: { titulo: 'Productos más vendidos', productos: datos.masVendidos, destacados: true }" />
+          <ng-container *ngTemplateOutlet="tabla; context: { titulo: 'Productos menos vendidos', productos: datos.menosVendidos }" />
+        </div>
+        <p class="sub nota">Las cifras excluyen los pedidos cancelados.</p>
+      }
+    } @else {
+      <p class="card estado-pantalla" role="status">Cargando estadísticas…</p>
+    }
+  </div>
+</section>
+
+<ng-template #tabla let-titulo="titulo" let-productos="productos" let-destacados="destacados">
+  <div class="card clasificacion" [class.destacados]="destacados">
+    <div class="tabla-scroll">
+      <table>
+        <caption>{{ titulo }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Puesto</th>
+            <th scope="col">Producto</th>
+            <th scope="col" class="derecha">Unidades vendidas</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (producto of productos; track producto.idProducto) {
+            <tr>
+              <td>{{ $index + 1 }}</td>
+              <th scope="row">{{ producto.nombre }}</th>
+              <td class="derecha"><strong class="unidades">{{ producto.unidadesVendidas }}</strong></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="3" class="vacio">Todavía no hay productos vendidos.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ng-template>

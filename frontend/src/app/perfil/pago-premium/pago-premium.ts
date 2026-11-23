@@ -48,7 +48,8 @@ export class PagoPremium {
       next: ({ precio, tarjetas }) => {
         this.precio.set(precio.importe);
         this.tarjetas.set(tarjetas);
-        this.tarjetaElegida.set(tarjetas.length === 1 ? tarjetas[0].id : null);
+        const disponibles = tarjetas.filter(t => !t.pendienteRegistro);
+        this.tarjetaElegida.set(disponibles.length === 1 ? disponibles[0].id : null);
         this.anadiendo.set(tarjetas.length === 0);
         this.estado.set('formulario');
       },
@@ -79,6 +80,7 @@ export class PagoPremium {
         this.anadiendo.set(false);
       },
       error: (e) => {
+        this.nuevaTarjeta.controls.numeroTarjeta.reset();
         this.nuevaTarjeta.controls.cvv.reset();
         this.error.set(mensaje(e, 'No se ha podido guardar la tarjeta.'));
       },
@@ -87,7 +89,7 @@ export class PagoPremium {
 
   protected pagar(): void {
     const idMetodoPago = this.tarjetaElegida();
-    if (!idMetodoPago) {
+    if (!idMetodoPago || !this.tarjetas().some(t => t.id === idMetodoPago && !t.pendienteRegistro)) {
       this.error.set('Elige con qué tarjeta quieres pagar.');
       return;
     }

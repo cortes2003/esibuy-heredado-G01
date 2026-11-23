@@ -6,10 +6,11 @@ import { AuthService, ErrorAutenticacion } from '../core/auth.service';
 import { Login } from './login';
 
 describe('Login', () => {
-  const auth = { login: vi.fn() };
+  const auth = { login: vi.fn(), verificarSegundoFactor: vi.fn() };
 
   beforeEach(async () => {
     auth.login.mockReset();
+    auth.verificarSegundoFactor.mockReset();
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
@@ -99,6 +100,91 @@ describe('Login', () => {
     expect(componente.segundosRestantes()).toBe(30);
     expect(html.querySelector('.error')?.textContent).toContain('Vuelve a intentarlo en 30 s');
     expect(html.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  });
+
+  // HU-13 (CP-LOG-39): errores en el momento en que se cometen y estado de la cuenta
+  it('credenciales incorrectas: el error se muestra en el primer paso y no se pasa al código 2FA', async () => {
+    auth.login.mockRejectedValue(new ErrorAutenticacion('credenciales', 'Correo o contraseña incorrectos.'));
+
+    const { componente, html } = await enviar();
+
+    expect(componente.pideCodigo()).toBe(false);
+    expect(html.querySelector('input[name="contrasena"]')).not.toBeNull();
+    expect(html.querySelector('input[name="codigo"]')).toBeNull();
+    expect(html.querySelector('.error')?.textContent).toContain('Correo o contraseña incorrectos.');
+    expect(html.querySelector('.aviso-revision')).toBeNull();
+  });
+
+  it('cuenta en revisión: aviso descriptivo con los siguientes pasos, sin error genérico y sin pasar al 2FA', async () => {
+    auth.login.mockRejectedValue(new ErrorAutenticacion('revision', 'Tu cuenta esta en proceso de revision.'));
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    const { componente, html } = await enviar();
+
+    const aviso = html.querySelector('.aviso-revision');
+    expect(aviso?.getAttribute('role')).toBe('status');
+    expect(aviso?.textContent).toContain('en proceso de revisión');
+    expect(aviso?.textContent).toContain('soporte');
+    expect(html.querySelector('.error')).toBeNull();
+    expect(componente.pideCodigo()).toBe(false);
+    expect(html.querySelector('input[name="contrasena"]')).not.toBeNull();
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('el aviso de cuenta en revisión desaparece al volver a intentarlo', async () => {
+    auth.login.mockRejectedValueOnce(new ErrorAutenticacion('revision', 'x'));
+    const { componente, fixture, html } = await enviar();
+    expect(html.querySelector('.aviso-revision')).not.toBeNull();
+
+    auth.login.mockRejectedValueOnce(new ErrorAutenticacion('credenciales', 'Correo o contraseña incorrectos.'));
+    await componente.enviar(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(html.querySelector('.aviso-revision')).toBeNull();
+    expect(html.querySelector('.error')).not.toBeNull();
+  });
+
+  describe('segundo paso (2FA)', () => {
+    async function enPasoDelCodigo() {
+      auth.login.mockResolvedValue(null);
+      const vista = await enviar();
+      expect(vista.componente.pideCodigo()).toBe(true);
+      return vista;
+    }
+
+    it('un código incorrecto mantiene al usuario en el paso del código y muestra el error junto al campo', async () => {
+      auth.verificarSegundoFactor.mockRejectedValue(
+        new ErrorAutenticacion('validacion', 'Revisa los datos introducidos.', {
+          errores: { codigo: ['CODIGO_INCORRECTO'] },
+        }),
+      );
+      const { componente, fixture, html } = await enPasoDelCodigo();
+      componente.codigo = '000000';
+
+      await componente.enviarCodigo(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(componente.pideCodigo()).toBe(true);
+      expect(html.querySelector('input[name="codigo"]')).not.toBeNull();
+      expect(html.querySelector('.error-campo')?.textContent).toContain('El código no es correcto');
+    });
+
+    it('al agotar los intentos vuelve al inicio del login con el aviso', async () => {
+      auth.verificarSegundoFactor.mockRejectedValue(
+        new ErrorAutenticacion('desafio', 'Se han agotado los intentos o la verificación ha caducado. Vuelve a iniciar sesión.'),
+      );
+      const { componente, fixture, html } = await enPasoDelCodigo();
+      componente.codigo = '000000';
+
+      await componente.enviarCodigo(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(componente.pideCodigo()).toBe(false);
+      expect(html.querySelector('input[name="contrasena"]')).not.toBeNull();
+      expect(html.querySelector('input[name="codigo"]')).toBeNull();
+      expect(html.querySelector('.error')?.textContent).toContain('intentos');
+      expect(componente.codigo).toBe('');
+    });
   });
 
   it('ante un fallo del servidor muestra el código para el soporte', async () => {

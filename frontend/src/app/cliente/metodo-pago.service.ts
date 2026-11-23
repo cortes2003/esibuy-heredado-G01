@@ -9,9 +9,10 @@ export interface MetodoPago {
   titular: string;
   ultimosDigitos: string;
   caducidad: string; // MM/AA
+  pendienteRegistro: boolean;
 }
 
-// Lo que se envía al añadir. El número y el CVV no se guardan en el servidor (solo los 4 últimos dígitos).
+// Entrada transitoria: el backend cifra el número y nunca almacena el CVV.
 export interface NuevoMetodoPago {
   titular: string;
   numeroTarjeta: string;

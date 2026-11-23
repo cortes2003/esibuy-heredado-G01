@@ -76,6 +76,9 @@ public class ServicioSuscripcion {
 
         // 1. La tarjeta se comprueba antes de tocar nada: suya y no caducada 
         MetodoPago tarjeta = tarjetaDelCliente(idCliente, idMetodoPago);
+        if (tarjeta.isPendienteRegistro()) {
+            throw new MetodoPagoInvalidoException("Debes volver a registrar esta tarjeta antes de pagar");
+        }
         if (estaCaducada(tarjeta.getCaducidad())) {
             throw new MetodoPagoInvalidoException(MENSAJE_CADUCADA);
         }
@@ -84,7 +87,7 @@ public class ServicioSuscripcion {
         usuario.cambiarTipoCliente(Rol.PREMIUM);
         Usuario guardado = repositorioUsuario.save(usuario);
         PagoSuscripcion pago = repositorioPago.save(
-                new PagoSuscripcion(idCliente, tarjeta.getUltimosDigitos(), precio, reloj.instant()));
+                new PagoSuscripcion(idCliente, tarjeta.getId(), tarjeta.getUltimosDigitos(), precio, reloj.instant()));
         log.info("Cliente pasa a Premium: cliente={} importe={} ultimosDigitos={}", idCliente, precio,
                 tarjeta.getUltimosDigitos());
         return new ResultadoPremium(guardado, pago);

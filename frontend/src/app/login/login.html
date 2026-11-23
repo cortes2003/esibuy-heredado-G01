@@ -61,6 +61,17 @@
         <button type="button" class="olvido" (click)="volverALaContrasena()">Volver</button>
       </form>
     } @else {
+    @if (cuentaEnRevision()) {
+      <!-- La contraseña era correcta, pero la cuenta está en revisión (HU-13). Solo se muestra tras comprobarla. -->
+      <div class="aviso-revision" role="status">
+        <strong>Tu cuenta está en proceso de revisión</strong>
+        <p>Todavía no puedes iniciar sesión: el equipo de ESIBuy está revisando tu cuenta.</p>
+        <p>
+          Cuando termine la revisión podrás acceder con normalidad. Mientras tanto no hace falta que hagas nada más;
+          si tienes dudas, ponte en contacto con el soporte de ESIBuy.
+        </p>
+      </div>
+    }
     <form (submit)="enviar($event)">
       <label class="campo">
         Correo electrónico

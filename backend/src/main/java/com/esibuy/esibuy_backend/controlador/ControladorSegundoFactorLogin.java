@@ -36,6 +36,9 @@ import jakarta.servlet.http.HttpServletRequest;
  *
  * <p>Sin desafio vigente (no lo hay, caduco, o la cuenta cambio entre los dos pasos): 401 siempre con el mismo mensaje. Cada
  * codigo incorrecto cuenta contra el desafio, que se descarta al llegar al maximo; un codigo vacio o un 429 no cuentan.
+ *
+ * <p>Un codigo incorrecto mantiene al usuario en el paso del codigo (400 con el campo "codigo"); el que agota los intentos
+ * responde 401 como un desafio no vigente, para que vuelva al inicio del login (HU-13).
  */
 @RestController
 @RequestMapping("/api/auth/2fa")
@@ -80,6 +83,9 @@ public class ControladorSegundoFactorLogin {
         } catch (DatosDosFactoresInvalidosException e) {
             if (esCodigoIncorrecto(e) && gestorDesafio.registrarFallo(peticion)) {
                 auditoria.registrarLoginSegundoFactorAgotado(contexto, usuario.email(), usuario.id());
+                // Intentos agotados (HU-13): el desafio ya esta descartado y el usuario vuelve al inicio del login, asi
+                // que el ultimo codigo incorrecto responde igual que un desafio no vigente (401), no con el 400 del campo.
+                throw new SegundoFactorNoVigenteException();
             }
             throw e;
         }

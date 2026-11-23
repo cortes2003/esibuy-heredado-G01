@@ -43,9 +43,13 @@
             @for (t of tarjetas(); track t.id) {
               <li>
                 <label class="opcion-tarjeta" [class.elegida]="tarjetaElegida() === t.id">
-                  <input type="radio" name="tarjeta" [checked]="tarjetaElegida() === t.id" (change)="tarjetaElegida.set(t.id)" />
-                  <span class="tarjeta-numero">•••• {{ t.ultimosDigitos }}</span>
+                  <input type="radio" name="tarjeta" [disabled]="!!t.pendienteRegistro" [checked]="tarjetaElegida() === t.id" (change)="tarjetaElegida.set(t.id)" />
+                  <span class="tarjeta-numero">**** **** **** {{ t.ultimosDigitos }}</span>
                   <span class="tarjeta-detalle">{{ t.titular }} · Caduca {{ t.caducidad }}</span>
+              <span class="detalle">Referencia: {{ t.id }}</span>
+              @if (t.pendienteRegistro) {
+                <span class="campo-error">Pendiente de volver a registrar. Añade de nuevo esta tarjeta.</span>
+              }
                 </label>
               </li>
             }
@@ -68,7 +72,7 @@
             <div class="campo-grupo">
               <label class="campo" for="numeroTarjeta">Número de tarjeta</label>
               <span class="entrada">
-                <input id="numeroTarjeta" formControlName="numeroTarjeta" inputmode="numeric" autocomplete="cc-number" maxlength="23"
+                <input id="numeroTarjeta" formControlName="numeroTarjeta" inputmode="numeric" autocomplete="off" maxlength="23"
                        [attr.aria-invalid]="invalido('numeroTarjeta')" aria-describedby="error-numero" />
               </span>
               @if (invalido('numeroTarjeta')) {
@@ -137,7 +141,7 @@
         </div>
         <div class="dato">
           <dt>Tarjeta</dt>
-          <dd>•••• {{ j.ultimosDigitos }}</dd>
+          <dd>**** **** **** {{ j.ultimosDigitos }}</dd>
         </div>
       </dl>
 
