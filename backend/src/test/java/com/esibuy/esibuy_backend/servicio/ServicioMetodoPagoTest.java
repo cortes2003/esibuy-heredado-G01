@@ -50,8 +50,51 @@ class ServicioMetodoPagoTest {
 
     @BeforeEach
     void crearServicio() {
-        servicio = new ServicioMetodoPago(repositorio, RELOJ);
+        servicio = new ServicioMetodoPago(repositorio, RELOJ, new com.esibuy.esibuy_backend.seguridad.CifradorTarjetas(
+                java.util.Base64.getEncoder().encodeToString(new byte[32])));
     }
+    @Test
+    void cpTar04_dosTarjetasConIgualTerminacionTienenIdDistintoYCifrado() {
+        when(repositorio.save(any(MetodoPago.class))).thenAnswer(inv -> inv.getArgument(0));
+        var primera = servicio.anadir(ID_CLIENTE, TARJETA_VALIDA);
+        var segunda = servicio.anadir(ID_CLIENTE,
+                new MetodoPagoAltaDTO("Carlos Ruiz", "5555555555554242", "12/28", "123"));
+        assertThat(primera.id()).isNotEqualTo(segunda.id());
+        assertThat(primera.ultimosDigitos()).isEqualTo(segunda.ultimosDigitos());
+        assertThat(primera.pendienteRegistro()).isFalse();
+        var captor = ArgumentCaptor.forClass(MetodoPago.class);
+        verify(repositorio, org.mockito.Mockito.times(2)).save(captor.capture());
+        var cifrador = new com.esibuy.esibuy_backend.seguridad.CifradorTarjetas(
+                java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        MetodoPago guardada = captor.getAllValues().get(1);
+        assertThat(cifrador.descifrar(guardada.getNumeroCifrado(), guardada.getId())).isEqualTo("5555555555554242");
+        String json = new tools.jackson.databind.json.JsonMapper().writeValueAsString(guardada);
+        assertThat(json).doesNotContain("5555555555554242", "numeroCifrado", guardada.getNumeroCifrado(), "cvv");
+        assertThat(guardada.toString()).doesNotContain(guardada.getNumeroCifrado());
+    }
+
+    @Test
+    void cpTar05_lecturaHeredadaIndicaRegistroPendiente() {
+        when(repositorio.buscarPorCliente(new ObjectId(ID_CLIENTE))).thenReturn(List.of(
+                new MetodoPago(ID_CLIENTE, "Carlos", "4242", "12/28", Instant.EPOCH)));
+        assertThat(servicio.listar(ID_CLIENTE).getFirst().pendienteRegistro()).isTrue();
+    }
+
+    @Test
+    void cpTar06_dtoEntradaNoSerializaNumeroNiCvv() {
+        String json = new tools.jackson.databind.json.JsonMapper().writeValueAsString(TARJETA_VALIDA);
+        assertThat(json).doesNotContain("numeroTarjeta", "cvv", TARJETA_VALIDA.numeroTarjeta());
+    }
+
+    @Test
+    void cpTar15_errorDePersistenciaNoPropagaMaterialCifrado() {
+        when(repositorio.save(any(MetodoPago.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("documento-con-material-cifrado"));
+        assertThatThrownBy(() -> servicio.anadir(ID_CLIENTE, TARJETA_VALIDA))
+                .isInstanceOf(com.esibuy.esibuy_backend.excepcion.ServicioNoDisponibleException.class)
+                .hasCause(null).hasMessageNotContaining("material-cifrado");
+    }
+
     // ---------- HU-24.1 Ver ----------
 
     @Test
@@ -75,7 +118,7 @@ class ServicioMetodoPagoTest {
     // ---------- HU-24.2 Anadir ----------
 
     @Test
-    void anadirGuardaSoloLosCuatroUltimosDigitosYNuncaElNumeroNiElCvv() {
+    void anadirGuardaNumeroCifradoYCuatroUltimosDigitosSinCvv() {
         // Given
         when(repositorio.contarPorCliente(new ObjectId(ID_CLIENTE))).thenReturn(0L);
         when(repositorio.save(any(MetodoPago.class))).thenAnswer(inv -> inv.getArgument(0));

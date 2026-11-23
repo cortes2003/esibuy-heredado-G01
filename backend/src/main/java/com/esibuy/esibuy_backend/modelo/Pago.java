@@ -9,10 +9,14 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 
 /**
  * Justificante del pago de un pedido (coleccion "pagos", HU-23). El pago es ficticio: solo se anota con que tarjeta
- * (sus 4 ultimos digitos) y cuanto se pago. Nunca se guarda el numero completo ni el CVV.
+ * (idMetodoPago estable y terminacion para presentar el historico) y cuanto se pago. Nunca numero ni CVV.
+ * En justificantes heredados idMetodoPago puede ser null: no se deduce por la terminacion.
  */
 @Document(collection = "pagos")
 public class Pago {
+
+    @Field(name = "idMetodoPago", targetType = FieldType.OBJECT_ID)
+    private String idMetodoPago;
 
     @Id
     private String id;
@@ -38,6 +42,13 @@ public class Pago {
         this.importe = importe;
         this.fecha = fecha;
     }
+
+    public Pago(String idPedido, String idCliente, String idMetodoPago, String ultimosDigitos, double importe, Instant fecha) {
+        this(idPedido, idCliente, ultimosDigitos, importe, fecha);
+        this.idMetodoPago = idMetodoPago;
+    }
+
+    public String getIdMetodoPago() { return idMetodoPago; }
 
     public String getId() {
         return id;

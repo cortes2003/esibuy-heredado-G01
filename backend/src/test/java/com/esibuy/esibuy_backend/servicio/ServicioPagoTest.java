@@ -77,6 +77,7 @@ class ServicioPagoTest {
         verify(repositorioPago).save(captor.capture());
         Pago pago = captor.getValue();
         assertThat(pago.getIdPedido()).isEqualTo(ID_PEDIDO);
+        assertThat(pago.getIdMetodoPago()).isEqualTo(ID_TARJETA);
         assertThat(pago.getIdCliente()).isEqualTo(ID_CLIENTE);
         assertThat(pago.getUltimosDigitos()).isEqualTo("4242");
         assertThat(pago.getImporte()).isEqualTo(52.5);
@@ -163,10 +164,43 @@ class ServicioPagoTest {
         verify(repositorioPago, never()).save(any());
     }
 
+    @Test
+    void cpTar07_tarjetaHeredadaNoCreaPedidoNiPago() {
+        when(repositorioMetodoPago.buscarDelCliente(new ObjectId(ID_TARJETA), new ObjectId(ID_CLIENTE)))
+                .thenReturn(Optional.of(new MetodoPago(ID_CLIENTE, "Carlos", "4242", "12/28", AHORA)));
+        assertThatThrownBy(() -> servicio.pagar(ID_CLIENTE, false, new PagarDTO(ID_TARJETA, DIRECCION)))
+                .isInstanceOf(MetodoPagoInvalidoException.class).hasMessageContaining("volver a registrar");
+        verifyNoInteractions(servicioPedido, repositorioPago);
+    }
+
+    @Test
+    void cpTar08_igualTerminacionAsociaElPedidoAlIdElegido() {
+        String otroId = "64b000000000000000000051";
+        when(repositorioMetodoPago.buscarDelCliente(new ObjectId(otroId), new ObjectId(ID_CLIENTE)))
+                .thenReturn(Optional.of(new MetodoPago(otroId, ID_CLIENTE, "Carlos", "4242", "12/28", AHORA, "cifrado")));
+        when(servicioPedido.realizar(ID_CLIENTE, false, DIRECCION, null)).thenReturn(PEDIDO);
+        servicio.pagar(ID_CLIENTE, false, new PagarDTO(otroId, DIRECCION));
+        var captor = ArgumentCaptor.forClass(Pago.class);
+        verify(repositorioPago).save(captor.capture());
+        assertThat(captor.getValue().getIdMetodoPago()).isEqualTo(otroId).isNotEqualTo(ID_TARJETA);
+        assertThat(captor.getValue().getIdPedido()).isEqualTo(ID_PEDIDO);
+    }
+
+    @Test
+    void cpTar17_marcaPendienteBloqueaInclusoConCifradoPresente() {
+        var tarjeta = new MetodoPago(ID_TARJETA, ID_CLIENTE, "Prueba", "4242", "12/28", AHORA, "cifrado");
+        org.springframework.test.util.ReflectionTestUtils.setField(tarjeta, "pendienteRegistro", true);
+        when(repositorioMetodoPago.buscarDelCliente(new ObjectId(ID_TARJETA), new ObjectId(ID_CLIENTE)))
+                .thenReturn(Optional.of(tarjeta));
+        assertThatThrownBy(() -> servicio.pagar(ID_CLIENTE, false, new PagarDTO(ID_TARJETA, DIRECCION)))
+                .isInstanceOf(MetodoPagoInvalidoException.class);
+        verifyNoInteractions(servicioPedido, repositorioPago);
+    }
+
     // ---------- Ayudas ----------
 
     private void tarjetaDelCliente(String caducidad) {
-        MetodoPago tarjeta = new MetodoPago(ID_CLIENTE, "Carlos Ruiz", "4242", caducidad, AHORA);
+        MetodoPago tarjeta = new MetodoPago(ID_TARJETA, ID_CLIENTE, "Carlos Ruiz", "4242", caducidad, AHORA, "cifrado-de-prueba");
         when(repositorioMetodoPago.buscarDelCliente(new ObjectId(ID_TARJETA), new ObjectId(ID_CLIENTE)))
                 .thenReturn(Optional.of(tarjeta));
     }

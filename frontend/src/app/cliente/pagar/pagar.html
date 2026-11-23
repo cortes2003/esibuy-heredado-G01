@@ -8,7 +8,7 @@
       <dl class="datos-pedido">
         <dt>Pedido</dt><dd>{{ r.pedido.id }}</dd>
         <dt>Total</dt><dd>{{ precio(r.pedido.precioTotal) }}</dd>
-        <dt>Tarjeta</dt><dd>•••• {{ r.ultimosDigitos }}</dd>
+        <dt>Tarjeta</dt><dd>**** **** **** {{ r.ultimosDigitos }}</dd>
         <dt>Envío a</dt>
         <dd>{{ r.pedido.direccionEnvio.calle }}, {{ r.pedido.direccionEnvio.codigoPostal }} {{ r.pedido.direccionEnvio.ciudad }}</dd>
       </dl>
@@ -153,6 +153,7 @@
           <!-- Tarjeta -->
           <div class="bloque">
             <h2>Método de pago</h2>
+            <a routerLink="/metodos-pago">Gestionar o volver a registrar tarjetas</a>
             @if (tarjetas().length === 0) {
               <p class="estado">No tienes ninguna tarjeta guardada.</p>
               <a routerLink="/metodos-pago" class="btn-secundario">Añadir una tarjeta</a>
@@ -161,12 +162,16 @@
                 @for (t of tarjetas(); track t.id) {
                   <li>
                     <label class="tarjeta" [class.elegida]="tarjetaElegida() === t.id">
-                      <input type="radio" name="tarjeta" [checked]="tarjetaElegida() === t.id"
+                      <input type="radio" name="tarjeta" [disabled]="!!t.pendienteRegistro" [checked]="tarjetaElegida() === t.id"
                              (change)="elegirTarjeta(t.id)" />
                       <span class="icono" aria-hidden="true">💳</span>
                       <span class="datos">
-                        <span class="numero">•••• {{ t.ultimosDigitos }}</span>
+                        <span class="numero">**** **** **** {{ t.ultimosDigitos }}</span>
                         <span class="detalle">{{ t.titular }} · Caduca {{ t.caducidad }}</span>
+              <span class="detalle">Referencia: {{ t.id }}</span>
+              @if (t.pendienteRegistro) {
+                <span class="campo-error">Pendiente de volver a registrar. Añade de nuevo esta tarjeta.</span>
+              }
                       </span>
                     </label>
                   </li>

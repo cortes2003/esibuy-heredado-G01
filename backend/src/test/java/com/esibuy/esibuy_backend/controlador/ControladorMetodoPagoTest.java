@@ -87,7 +87,10 @@ class ControladorMetodoPagoTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.ultimosDigitos").value("4242"))
                 .andExpect(jsonPath("$.numeroTarjeta").doesNotExist())
-                .andExpect(jsonPath("$.cvv").doesNotExist());
+                .andExpect(jsonPath("$.cvv").doesNotExist())
+                .andExpect(jsonPath("$.numeroCifrado").doesNotExist())
+                .andExpect(jsonPath("$.clave").doesNotExist())
+                .andExpect(jsonPath("$.pendienteRegistro").value(false));
         verify(servicio).anadir(eq(ID_CLIENTE), any(MetodoPagoAltaDTO.class));
     }
 

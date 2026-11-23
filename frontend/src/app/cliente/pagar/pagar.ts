@@ -112,7 +112,8 @@ export class Pagar implements OnInit {
         this.carrito.set(carrito);
         this.tarjetas.set(tarjetas);
         // Si solo tiene una tarjeta, ya viene elegida
-        this.tarjetaElegida.set(tarjetas.length === 1 ? tarjetas[0].id : null);
+        const disponibles = tarjetas.filter(t => !t.pendienteRegistro);
+        this.tarjetaElegida.set(disponibles.length === 1 ? disponibles[0].id : null);
         this.elegirVendedorInicial();
         this.cargando.set(false);
       
@@ -171,6 +172,7 @@ export class Pagar implements OnInit {
   }
 
   elegirTarjeta(id: string): void {
+    if (!this.tarjetas().some(t => t.id === id && !t.pendienteRegistro)) return;
     this.tarjetaElegida.set(id);
     this.error.set(null);
   }
@@ -192,7 +194,7 @@ export class Pagar implements OnInit {
       return;
     }
     const idMetodoPago = this.tarjetaElegida();
-    if (!idMetodoPago) {
+    if (!idMetodoPago || !this.tarjetas().some(t => t.id === idMetodoPago && !t.pendienteRegistro)) {
       this.error.set('Elige con qué tarjeta quieres pagar.');
       return;
     }

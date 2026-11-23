@@ -1,6 +1,7 @@
 package com.esibuy.esibuy_backend.modelo;
 
 import java.time.Instant;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -8,11 +9,17 @@ import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.FieldType;
 
 /**
- * Metodo de pago de un cliente (coleccion "metodosPago"). El pago es ficticio: solo se guardan el titular, los 4
- * ultimos digitos y la caducidad. Nunca el numero completo ni el CVV.
+ * HU-18: tarjeta de pago simulado con numero cifrado. Nunca almacena CVV.
+ * Los documentos sin cifrado se consideran pendientes, incluso antes de migrar.
  */
 @Document(collection = "metodosPago")
 public class MetodoPago {
+
+    @JsonIgnore
+    @Field("numeroCifrado")
+    private String numeroCifrado;
+    @Field("pendienteRegistro")
+    private Boolean pendienteRegistro;
 
     @Id
     private String id;
@@ -37,6 +44,21 @@ public class MetodoPago {
         this.ultimosDigitos = ultimosDigitos;
         this.caducidad = caducidad;
         this.creadoEn = creadoEn;
+    }
+
+    public MetodoPago(String id, String idCliente, String titular, String ultimosDigitos,
+                      String caducidad, Instant creadoEn, String numeroCifrado) {
+        this(idCliente, titular, ultimosDigitos, caducidad, creadoEn);
+        this.id = id;
+        this.numeroCifrado = numeroCifrado;
+        this.pendienteRegistro = false;
+    }
+
+    @JsonIgnore
+    public String getNumeroCifrado() { return numeroCifrado; }
+
+    public boolean isPendienteRegistro() {
+        return Boolean.TRUE.equals(pendienteRegistro) || numeroCifrado == null || numeroCifrado.isBlank();
     }
 
     public String getId() {
