@@ -1,0 +1,79 @@
+package com.esibuy.esibuy_backend.servicio;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import com.esibuy.esibuy_backend.excepcion.RecursoNoEncontradoException;
+import com.esibuy.esibuy_backend.modelo.Alerta;
+import com.esibuy.esibuy_backend.modelo.PerfilUsuario;
+import com.esibuy.esibuy_backend.modelo.Rol;
+import com.esibuy.esibuy_backend.modelo.TipoAlerta;
+import com.esibuy.esibuy_backend.modelo.Usuario;
+import com.esibuy.esibuy_backend.repositorio.RepositorioAlerta;
+import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
+
+@ExtendWith(MockitoExtension.class)
+class ServicioAlertasTest {
+    private static final String CLIENTE = "64b7f0c2a1b2c3d4e5f60001";
+    @Mock private RepositorioAlerta alertas;
+    @Mock private RepositorioUsuario usuarios;
+    @InjectMocks private ServicioAlertas servicio;
+
+    private void usuario(Rol rol) {
+        when(usuarios.findById(CLIENTE)).thenReturn(Optional.of(new Usuario("ana@ejemplo.es", "hash", rol,
+                PerfilUsuario.builder().nombre("Ana").apellidos("Garcia").build())));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rol.class, names = {"CLIENTE", "PREMIUM"})
+    void cpNot02_consultaPorIdentidadYDevuelveUnaListaInmutable(Rol rol) {
+        usuario(rol);
+        when(alertas.buscarPorCliente(new ObjectId(CLIENTE))).thenReturn(List.of(new Alerta(CLIENTE,
+                "64b7f0c2a1b2c3d4e5f60718", TipoAlerta.DISPONIBILIDAD, "Disponible", Instant.EPOCH)));
+        var respuesta = servicio.consultar(CLIENTE);
+        assertThat(respuesta.noLeidas()).isEqualTo(1);
+        assertThat(respuesta.alertas()).hasSize(1);
+        assertThatThrownBy(() -> respuesta.alertas().clear()).isInstanceOf(UnsupportedOperationException.class);
+        verify(alertas).buscarPorCliente(new ObjectId(CLIENTE));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"invalido"})
+    void cpNot02_identidadInvalidaNoConsultaLaBase(String id) {
+        assertThatThrownBy(() -> servicio.consultar(id)).isInstanceOf(RecursoNoEncontradoException.class);
+        verifyNoInteractions(usuarios, alertas);
+    }
+
+    @Test
+    void cpNot02_usuarioInexistenteNoConsultaAlertas() {
+        when(usuarios.findById(CLIENTE)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> servicio.consultar(CLIENTE)).isInstanceOf(RecursoNoEncontradoException.class);
+        verifyNoInteractions(alertas);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rol.class, names = {"VENDEDOR", "ADMIN"})
+    void cpNot02_otrosRolesNoConsultanAlertas(Rol rol) {
+        usuario(rol);
+        assertThatThrownBy(() -> servicio.consultar(CLIENTE)).isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(alertas);
+    }
+}
