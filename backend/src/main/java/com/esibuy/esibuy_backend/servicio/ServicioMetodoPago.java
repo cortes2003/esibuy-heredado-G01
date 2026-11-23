@@ -10,6 +10,9 @@ import org.bson.types.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataAccessException;
+import com.esibuy.esibuy_backend.seguridad.CifradorTarjetas;
+import com.esibuy.esibuy_backend.excepcion.ServicioNoDisponibleException;
 
 import com.esibuy.esibuy_backend.dto.MetodoPagoAltaDTO;
 import com.esibuy.esibuy_backend.dto.MetodoPagoDTO;
@@ -20,8 +23,7 @@ import com.esibuy.esibuy_backend.repositorio.RepositorioMetodoPago;
 
 /**
  * Metodos de pago del cliente (HU-24.x). Son "de juguete": no se comprueba que la tarjeta exista, solo que los datos
- * tengan un formato razonable y que no este caducada. Se guardan los 4 ultimos digitos; el numero completo y el CVV
- * no se guardan ni se escriben en logs.
+ * tengan un formato razonable y que no este caducada. HU-18 cifra el numero completo; nunca guarda CVV.
  */
 @Service
 public class ServicioMetodoPago {
@@ -36,8 +38,11 @@ public class ServicioMetodoPago {
 
     private final RepositorioMetodoPago repositorio;
     private final Clock reloj;
+    private final CifradorTarjetas cifrador;
 
-    public ServicioMetodoPago(RepositorioMetodoPago repositorio, Clock reloj) {
+    public ServicioMetodoPago(RepositorioMetodoPago repositorio, Clock reloj,
+            CifradorTarjetas cifrador) {
+        this.cifrador = cifrador;
         this.repositorio = repositorio;
         this.reloj = reloj;
     }
@@ -80,8 +85,16 @@ public class ServicioMetodoPago {
             throw new MetodoPagoInvalidoException("Como maximo puedes guardar " + MAXIMO_POR_CLIENTE + " metodos de pago");
         }
         String ultimosDigitos = numero.substring(numero.length() - 4);
-        MetodoPago guardado = repositorio.save(
-                new MetodoPago(idCliente, titular, ultimosDigitos, caducidad, Instant.now(reloj)));
+        String id = new ObjectId().toHexString();
+        MetodoPago nueva = new MetodoPago(id, idCliente, titular, ultimosDigitos, caducidad, Instant.now(reloj),
+                cifrador.cifrar(numero, id));
+        MetodoPago guardado;
+        try {
+            guardado = repositorio.save(nueva);
+        } catch (DataAccessException e) {
+            // Mongo puede incluir el documento rechazado en la causa: no enviarlo a logs ni a la API.
+            throw new ServicioNoDisponibleException(null);
+        }
         log.info("Metodo de pago anadido: cliente={} ultimosDigitos={}", idCliente, ultimosDigitos);
         return aDTO(guardado);
     }
@@ -105,6 +118,6 @@ public class ServicioMetodoPago {
     }
 
     private static MetodoPagoDTO aDTO(MetodoPago metodo) {
-        return new MetodoPagoDTO(metodo.getId(), metodo.getTitular(), metodo.getUltimosDigitos(), metodo.getCaducidad());
+        return new MetodoPagoDTO(metodo.getId(), metodo.getTitular(), metodo.getUltimosDigitos(), metodo.getCaducidad(), metodo.isPendienteRegistro());
     }
 }

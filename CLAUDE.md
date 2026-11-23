@@ -182,3 +182,7 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
   - Nada pone una cuenta en `EN_REVISION` (ni el alta ni la administración): el estado y su aviso en el login existen, pero falta el flujo que lo asigna.
   - `Producto` no tiene fecha de alta; las recomendaciones usarán la fecha del ObjectId (HU-19).
   - Cuando se implemente una de estas brechas, retirarla de esta lista.
+
+## HU-18: tarjetas cifradas
+
+Las nuevas tarjetas requieren `ESIBUY_TARJETAS_ENCRYPTION_KEY` (32 bytes aleatorios en Base64, conservados entre arranques e independientes del pepper). No hay clave predeterminada; sin ella las altas fallan sin persistir. Las tarjetas heredadas requieren volver a registrarse. Configuración, migración manual con simulación, pruebas y límites en [docs/HU-18-tarjetas.md](docs/HU-18-tarjetas.md). No ejecutar la migración sobre Atlas compartido.

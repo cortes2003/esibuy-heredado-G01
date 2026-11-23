@@ -1,5 +1,9 @@
 package com.esibuy.esibuy_backend.dto;
 
-/** Metodo de pago tal como lo ve el cliente: el frontend lo muestra como "•••• 1234". */
-public record MetodoPagoDTO(String id, String titular, String ultimosDigitos, String caducidad) {
+/** HU-18: proyeccion segura, sin numero completo ni material criptografico. */
+public record MetodoPagoDTO(String id, String titular, String ultimosDigitos, String caducidad,
+                            boolean pendienteRegistro) {
+    public MetodoPagoDTO(String id, String titular, String ultimosDigitos, String caducidad) {
+        this(id, titular, ultimosDigitos, caducidad, false);
+    }
 }
