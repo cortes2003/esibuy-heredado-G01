@@ -1,7 +1,8 @@
 # ScriptLanzamiento.ps1
 # Lanza todo el entorno de desarrollo de ESIBuy desde la raiz del repositorio:
 #   1. Carga el .env de la raiz como variables de entorno de esta terminal.
-#   2. Arranca Docker (MongoDB 27018 y Mailpit 8025).
+#   2. Arranca Docker (MongoDB 27018 y Mailpit 8025) y, aplica a la base local (dentro del contenedor) la
+#      migracion idempotente del estado EN_REVISION (nunca toca Atlas).
 #   3. Arranca el backend (8080) en una ventana nueva.
 #   4. Arranca el frontend (43127) en otra ventana nueva.
 #
@@ -70,6 +71,20 @@ for ($i = 0; $i -lt 30 -and -not $listo; $i++) {
 }
 if (-not $listo) {
     Write-Host '[AVISO] MongoDB no responde en el puerto 27018 tras 30 s; se continua igualmente.' -ForegroundColor Yellow
+} else {
+    # Migracion del validador de usuarios (HU-13: estado EN_REVISION). Es idempotente y solo toca la base LOCAL: se
+    # ejecuta DENTRO del contenedor mongo-esibuy (que ya trae mongosh), asi que no hace falta instalar nada y nunca usa
+    # MONGODB_URI ni puede llegar a Atlas. Si falla (p. ej. la base aun esta vacia), avisa y sigue.
+    $migracion = Join-Path $raiz 'backend\scripts_auxiliares\migracion-estado-en-revision.js'
+    docker cp $migracion mongo-esibuy:/tmp/migracion-estado-en-revision.js *> $null
+    if ($LASTEXITCODE -eq 0) {
+        docker exec mongo-esibuy mongosh --quiet mongodb://localhost:27017/ESIBuy --file /tmp/migracion-estado-en-revision.js *> $null
+    }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host '      validador de usuarios al dia (EN_REVISION)'
+    } else {
+        Write-Host '[AVISO] No se pudo aplicar la migracion del estado EN_REVISION en la base local (puede que aun este vacia). Se continua.' -ForegroundColor Yellow
+    }
 }
 
 # ---------- 3. Backend ----------
