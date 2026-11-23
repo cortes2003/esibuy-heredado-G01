@@ -1,4 +1,4 @@
-<header class="topbar">
+<header class="topbar" [class.con-alertas]="esCliente()">
   <div class="bar">
     <!-- Solo los visitantes tienen portada: con sesión, el logo lleva a la página de cada rol -->
     <a class="brand" [routerLink]="rutaLogo()" aria-label="ESIBuy, inicio">
@@ -44,6 +44,9 @@
     </nav>
 
     <div class="actions">
+      @if (esCliente()) {
+        <app-indicador-alertas />
+      }
       @if (auth.usuario(); as usuario) {
         <span class="usuario" [attr.title]="usuario.email">
           <ng-container *ngTemplateOutlet="avatarUsuario" />
