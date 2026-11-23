@@ -26,6 +26,7 @@ import com.esibuy.esibuy_backend.excepcion.CategoriaNoEncontradaException;
 import com.esibuy.esibuy_backend.excepcion.CodigoError;
 import com.esibuy.esibuy_backend.excepcion.ConflictoNegocioException;
 import com.esibuy.esibuy_backend.excepcion.CredencialesInvalidasException;
+import com.esibuy.esibuy_backend.excepcion.CuentaEnRevisionException;
 import com.esibuy.esibuy_backend.excepcion.CuerpoDemasiadoGrandeException;
 import com.esibuy.esibuy_backend.excepcion.DemasiadosIntentosDosFactoresException;
 import com.esibuy.esibuy_backend.excepcion.DemasiadosIntentosRestablecimientoException;
@@ -95,6 +96,7 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
 
     private static final String CLAVE_ERRORES = "errores";
     private static final String CLAVE_MENSAJE = "mensaje";
+    private static final String CLAVE_CODIGO = "codigo";
     static final String CLAVE_STOCK_ACTUAL = "stockActual";
 
     private static final Logger log = LoggerFactory.getLogger(ManejadorExcepciones.class);
@@ -109,6 +111,13 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CredencialesInvalidasException.class)
     public ResponseEntity<Map<String, Object>> credencialesInvalidas(CredencialesInvalidasException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(CLAVE_MENSAJE, ex.getMessage()));
+    }
+
+    /** Contrasena correcta de una cuenta en revision (HU-13): 403 con codigo y aviso descriptivo, sin datos del usuario. */
+    @ExceptionHandler(CuentaEnRevisionException.class)
+    public ResponseEntity<Map<String, Object>> cuentaEnRevision(CuentaEnRevisionException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of(CLAVE_CODIGO, CuentaEnRevisionException.CODIGO, CLAVE_MENSAJE, ex.getMessage()));
     }
 
     // Siempre el mismo 401 y el mismo mensaje, sea cual sea el motivo: no hay desafio, caduco o la cuenta cambio.

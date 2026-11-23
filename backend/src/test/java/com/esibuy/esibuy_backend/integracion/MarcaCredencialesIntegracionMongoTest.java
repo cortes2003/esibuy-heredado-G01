@@ -123,6 +123,20 @@ class MarcaCredencialesIntegracionMongoTest extends IntegracionLoginBase {
     }
 
     @Test
+    void sigueVigente_leeElEstadoActualDeMongo_yNoValeSiLaCuentaSeDesactiva() { // CP-SEG-18 (HU-13)
+        ObjectId id = crearUsuario(null);
+        assertThat(validadorSesion.sigueVigente(id.toHexString(), AHORA)).isTrue();
+
+        // El administrador desactiva la cuenta: la sesion ya abierta deja de valer en la siguiente peticion
+        usuarios.updateOne(Filters.eq("_id", id), new Document("$set", new Document("estado", "DESACTIVADO")));
+        assertThat(validadorSesion.sigueVigente(id.toHexString(), AHORA)).isFalse();
+
+        // Si se reactiva, vuelve a valer
+        usuarios.updateOne(Filters.eq("_id", id), new Document("$set", new Document("estado", "ACTIVO")));
+        assertThat(validadorSesion.sigueVigente(id.toHexString(), AHORA)).isTrue();
+    }
+
+    @Test
     void laMarcaInvalidaLasSesionesAnterioresPeroNoUnaIniciadaUnMilisegundoDespues() { // CP-2FA-270
         ObjectId id = crearUsuario(null);
         // La marca va un milisegundo antes del cambio, como la pone el servicio

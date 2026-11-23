@@ -390,6 +390,15 @@ describe('Registro', () => {
       expect(buscar('.confirmacion a[href="/"]')).not.toBeNull();
     });
 
+    it('la confirmación avisa de que la cuenta queda pendiente de ser activada por un administrador', () => { // CP-REG-53
+      rellenarCliente();
+      enviarYCapturar().flush(RESPUESTA_CREADA, { status: 201, statusText: 'Created' });
+      fixture.detectChanges();
+      terminarConLosCodigos();
+
+      expect(texto('.confirmacion .ceja')).toBe('Cuenta creada pendiente de ser activada por un administrador');
+    });
+
     it('lleva el foco al título de la confirmación para que se vea aunque el formulario fuera largo', () => {
       rellenarCliente();
       enviarYCapturar().flush(RESPUESTA_CREADA, { status: 201, statusText: 'Created' });

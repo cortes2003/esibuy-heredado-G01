@@ -18,7 +18,11 @@ export interface Usuario {
 }
 
 // 'desafio': el segundo paso del login ya no es válido (caducó o se agotaron los intentos): hay que volver a escribir la contraseña.
-export type TipoError = 'credenciales' | 'validacion' | 'bloqueado' | 'servidor' | 'red' | 'desafio';
+// 'revision': la contraseña era correcta pero la cuenta está en revisión y todavía no puede entrar (HU-13).
+export type TipoError = 'credenciales' | 'validacion' | 'bloqueado' | 'servidor' | 'red' | 'desafio' | 'revision';
+
+// Código con el que el backend avisa de una cuenta en revisión (403 del login).
+const CODIGO_CUENTA_EN_REVISION = 'CUENTA_EN_REVISION';
 
 // Error de autenticación ya traducido a algo que la pantalla puede mostrar.
 export class ErrorAutenticacion extends Error {
@@ -116,7 +120,11 @@ export class AuthService {
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) {
         // Aquí un 401 no es "credenciales incorrectas": el desafío caducó o se agotó
-        throw new ErrorAutenticacion('desafio', 'La verificación ha caducado. Vuelve a iniciar sesión.');
+        // Con el 401 el backend no distingue entre caducado y agotado: el mensaje cubre los dos casos
+        throw new ErrorAutenticacion(
+          'desafio',
+          'Se han agotado los intentos o la verificación ha caducado. Vuelve a iniciar sesión.',
+        );
       }
       throw this.traducirError(error);
     }
@@ -190,7 +198,7 @@ export class AuthService {
       try {
         return await firstValueFrom(peticion(new HttpHeaders({ [csrf.headerName]: csrf.token })));
       } catch (error) {
-        if (error instanceof HttpErrorResponse && error.status === 403 && intento === 0) {
+        if (error instanceof HttpErrorResponse && error.status === 403 && intento === 0 && !esCuentaEnRevision(error)) {
           this.csrf = null;
           continue;
         }
@@ -222,6 +230,9 @@ export class AuthService {
           reintentarEnSegundos: Number(error.headers.get('Retry-After')) || 0,
         });
       case 403:
+        if (esCuentaEnRevision(error)) {
+          return new ErrorAutenticacion('revision', error.error?.mensaje ?? 'Tu cuenta está en proceso de revisión.');
+        }
         return new ErrorAutenticacion(
           'servidor',
           'No se ha podido verificar la petición. Recarga la página e inténtalo de nuevo.',
@@ -235,4 +246,9 @@ export class AuthService {
         );
     }
   }
+}
+
+// El 403 de una cuenta en revisión no es un token CSRF caducado: no se reintenta y se muestra como aviso.
+function esCuentaEnRevision(error: HttpErrorResponse): boolean {
+  return error.status === 403 && error.error?.codigo === CODIGO_CUENTA_EN_REVISION;
 }

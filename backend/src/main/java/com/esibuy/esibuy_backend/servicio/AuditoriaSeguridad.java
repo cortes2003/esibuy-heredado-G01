@@ -44,6 +44,18 @@ public class AuditoriaSeguridad implements AlertasSeguridad {
     }
 
     /*
+     * Contrasena correcta de una cuenta EN_REVISION (HU-13). No es un login correcto ni uno fallido: el cliente recibe el
+     * aviso descriptivo y este evento deja constancia del intento. Solo correo enmascarado e id; nunca la contrasena.
+     * Tests: CP-LOG-44.
+     */
+    public void registrarLoginCuentaEnRevision(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("LOGIN_CUENTA_EN_REVISION {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    /*
      * Un correo no pudo entregarse. Solo se escribe el NOMBRE de la clase del fallo: su mensaje puede traer
      * direcciones, servidores o credenciales, y el cuerpo del correo lleva el token de recuperacion.
      */

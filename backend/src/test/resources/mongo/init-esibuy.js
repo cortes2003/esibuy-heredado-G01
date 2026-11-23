@@ -28,7 +28,7 @@ db.createCollection("usuarios", {
                bsonType: "array",
                items: { bsonType: "objectId" }
             },
-            estado: { enum: [ "ACTIVO", "BLOQUEADO", "DESACTIVADO" ] },
+            estado: { enum: [ "ACTIVO", "BLOQUEADO", "DESACTIVADO", "EN_REVISION" ] },
             rol: {
                bsonType: "array",
                items: { bsonType: "string", enum: [ "ADMIN", "VENDEDOR", "CLIENTE", "PREMIUM" ] },

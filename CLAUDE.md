@@ -43,7 +43,7 @@ Cargarlo en PowerShell antes de arrancar el backend (Spring Boot no lee `.env` p
 Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+?)\s*=\s*(.*)$') { Set-Item -Path "env:$($matches[1])" -Value $matches[2] } }
 ```
 
-Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker y abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados.
+Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker, aplica a la base local (dentro del contenedor, nunca a Atlas) la migración idempotente de `EN_REVISION` y abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados.
 
 Manual (PowerShell, raíz del repo):
 ```powershell
@@ -67,20 +67,21 @@ Los secretos (pepper, clave 2FA, credenciales) no van al repositorio ni a los lo
 - Restaurar en Atlas: `mongorestore --uri="$env:MONGODB_URI" --archive=db\esibuy.gz --gzip` (requiere MongoDB Database Tools, instalado en `C:\Program Files\MongoDB\Tools\100\bin`; hay que añadirlo al `PATH` de la terminal o abrir una nueva). Atlas ya tiene la base `ESIBuy` con 14 colecciones y 155 documentos tras la restauración de prueba.
 - Base limpia (esquema, validadores e índices, sin usuarios): `mongosh "mongodb://localhost:27018/ESIBuy" --file backend/src/test/resources/mongo/init-esibuy.js`.
   **Borra las colecciones existentes.** Solo sobre bases nuevas o de prueba.
-- Para bases existentes usar las migraciones idempotentes de `backend/scripts_auxiliares/` (`migracion-2fa.js`, `migracion-recuperacion-contrasena.js`, `migracion-pedidos-estado-finalizado.js`, `migracion-pedidos-estados-envio.js`). Utilidades: `ver-usuarios.mongodb.js`, `generador_secret.py`.
+- Para bases existentes usar las migraciones idempotentes de `backend/scripts_auxiliares/` (`migracion-2fa.js`, `migracion-recuperacion-contrasena.js`, `migracion-pedidos-estado-finalizado.js`, `migracion-pedidos-estados-envio.js`, `migracion-categorias-favoritas.js`, `migracion-estado-en-revision.js`). Cada script se lanza con `mongosh` sobre la base indicada y solo amplía validadores o datos de forma idempotente. Utilidades: `ver-usuarios.mongodb.js`, `generador_secret.py`.
 - Colecciones principales: `usuarios`, `categorias`, `productos`, `carritos`, `pedidos`, `valoraciones`, `direcciones`, `metodosPago`, `pagos`, `pagosSuscripcion`, `listas`, `favoritos` (formato antiguo, se migra a `listas`), `tokens_recuperacion`, `incidencias`. El esquema se valida con `$jsonSchema`.
 - Regla de datos: el número completo de la tarjeta se guarda protegido (cifrado) en la base de datos, nunca en texto plano. Se trabaja con el número enmascarado (xxxx xxxx xxxx xxxx) y el cliente solo ve los 4 últimos dígitos (**** **** **** xxxx). Cada tarjeta tiene un identificador único que usan pagos y pedidos; un pedido nunca se asocia a una tarjeta por sus 4 últimos dígitos (pueden coincidir). Pago ficticio. Los tokens de recuperación y los códigos de respaldo solo como hash; los secretos TOTP cifrados.
+- Estados de usuario (`EstadoUsuario`): `ACTIVO`, `DESACTIVADO` (alta pendiente de activar), `BLOQUEADO` y `EN_REVISION` (HU-13). El validador de `usuarios` los admite los cuatro; en una base existente sin `EN_REVISION` hay que ejecutar `migracion-estado-en-revision.js` (no toca documentos). Ninguna acción de la aplicación pasa una cuenta a `EN_REVISION` todavía: se fija a mano (mongosh) o en una HU futura. La gestión de usuarios del admin no la bloquea ni desbloquea.
 - Estados de pedido: `PAGADO → EN_PREPARACION → ENVIADO → EN_REPARTO → ENTREGADO → FINALIZADO` (FINALIZADO lo marca el cliente). `CANCELADO` solo desde `PAGADO` o `EN_PREPARACION`.
 
 ## Pruebas y calidad
 
 Backend (requiere Docker en marcha, si no los tests de integración se omiten en silencio):
 ```bash
-cd backend && ./mvnw -B clean verify    # ~2507 pruebas, JaCoCo en target/site/jacoco
+cd backend && ./mvnw -B clean verify    # ~2700 pruebas, JaCoCo en target/site/jacoco
 ```
 Frontend:
 ```bash
-cd frontend && npm test -- --watch=false && npm run build    # ~251 pruebas
+cd frontend && npm test -- --watch=false && npm run build    # ~363 pruebas (el build avisa de que el bundle inicial supera el presupuesto de 500 kB: ya ocurría antes, es de HU-16)
 ```
 Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backend/` y de `frontend/` (requiere VPN UCLM). Proyectos `2026-g04-backend` y `2026-g04-frontend`.
 
@@ -103,7 +104,7 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
 ## Seguridad: decisiones que no se deben romper
 
 - Sesión por cookie `HttpOnly`, `Secure`, `SameSite=Lax`, `path=/api`. Nunca identificador de sesión en la URL. Se regenera al iniciar sesión.
-- Caducidad: inactividad de 20 min (clientes) o 15 min (vendedores y admins); absoluta 8 h o 6 h. Tras cambiar la contraseña se invalidan sesiones anteriores.
+- Caducidad: inactividad de 20 min (clientes) o 15 min (vendedores y admins); absoluta 8 h o 6 h. Tras cambiar la contraseña se invalidan sesiones anteriores. Una sesión abierta también deja de valer en cuanto la cuenta ya no está `ACTIVO` (la desactiva o bloquea un admin, o pasa a revisión): `ValidadorSesionUsuario` lo comprueba en cada petición autenticada (401 y sesión invalidada).
 - Contraseñas: Argon2id + pepper (HMAC-SHA256). Política de 12 a 128 caracteres con mayúscula, minúscula, número y especial, normalización NFC, listas de contraseñas comunes y filtradas, consulta a Pwned Passwords (k-anonimato).
 - 2FA TOTP obligatorio al crear cuenta (RFC 6238, compatible con Google Authenticator), AES-256-GCM con claves versionadas, un código no reutilizable.
 - Límites de fuerza bruta en login, registro, recuperación, restablecimiento y 2FA (`Limitador*`).
@@ -114,18 +115,23 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
 ## Funcionalidades (dónde mirar)
 
 - Registro en dos pasos (secreto TOTP en sesión, luego alta): `ControladorRegistroDosFactores`, `ServicioRegistro`, `AltaDosFactores`.
-- Login y 2FA: `ControladorLogin`, `ServicioAutenticacion`, `ControladorSegundoFactorLogin`, `EstablecedorSesion`, `PoliticaSesion`.
+- Login y 2FA: `ControladorLogin`, `ServicioAutenticacion`, `ControladorSegundoFactorLogin`, `EstablecedorSesion`, `PoliticaSesion`. Reglas de la HU-13 ya implementadas:
+  - Usuario y contraseña se comprueban en el primer paso; el error es genérico (401 «Credenciales invalidas») y no revela si la cuenta existe. `DESACTIVADO` y `BLOQUEADO` también reciben el rechazo genérico.
+  - `EN_REVISION` con la contraseña **correcta**: 403 `{"codigo":"CUENTA_EN_REVISION","mensaje":...}` (`CuentaEnRevisionException`), sin sesión ni desafío 2FA, sin sumar fallo al limitador y con el evento de auditoría `LOGIN_CUENTA_EN_REVISION`. Con la contraseña incorrecta, el rechazo genérico de siempre (suma fallo). El frontend no reintenta ese 403 como si fuera un token CSRF caducado (`auth.service.ts`) y muestra el aviso `.aviso-revision` en `login`.
+  - Código 2FA incorrecto: 400 con `errores.codigo=[CODIGO_INCORRECTO]` y se mantiene el paso. El quinto código incorrecto (`esibuy.dosfactores.max-intentos-desafio`) descarta el desafío y responde 401, como un desafío no vigente: el frontend vuelve al inicio del login («Se han agotado los intentos o la verificación ha caducado»).
+  - Con el 2FA activo la contraseña sola no da sesión autenticada: solo hay un desafío pendiente en una sesión anónima, y únicamente un código correcto crea la sesión definitiva.
 - Recuperación de contraseña: `ServicioRecuperacion`, `ServicioRestablecimiento`, correo con `PlantillasCorreo`. Responde igual exista o no la cuenta.
 - Catálogo y carrito: `ServicioCatalogo`, `ServicioCarrito` (reserva atómica de stock). Tarea programada que vacía carritos caducados (>24 h).
 - Pedidos y pago: `ServicioPago` → `ServicioPedido`; `ServicioPedidoVendedor`, `ServicioSeguimientoPedido`, `CalculadoraEntrega`.
 - Valoraciones: `ServicioValoracion` (solo pedido finalizado y del cliente).
 - Premium: `ServicioSuscripcion` (4,99 €, descuento premium y productos `soloPremium`).
 - Listas y favoritos: `ServicioListas`; favoritos es la lista por defecto.
+- Categorías favoritas del cliente (HU-04, hecha): `ControladorCategoriasFavoritas` y `ServicioCategoriasFavoritas`. Los ids se guardan como ObjectId en `Usuario.categoriasFavoritas` y al eliminar una categoría se retira de las favoritas (`ServicioCategoriaImpl`). En el frontend se gestionan desde «Mi perfil» (`perfil/ver-perfil`, `perfil.service.ts`).
 - Administración: `ServicioGestionUsuarios` (no se borra un vendedor con productos), `ServicioProductoAdmin`, `ServicioCategoria`.
 
 Mapa de API (prefijo `/api`):
 - Públicas: `/auth/**`, `/registro/**`, `/public/**`.
-- Cliente: `/catalogo`, `/carrito`, `/favoritos`, `/cliente/listas`, `/cliente/direcciones`, `/metodos-pago`, `/pago`, `/pedidos`, `/cliente/suscripcion/premium`.
+- Cliente: `/catalogo`, `/carrito`, `/favoritos`, `/cliente/listas`, `/cliente/direcciones`, `/metodos-pago`, `/pago`, `/pedidos`, `/cliente/suscripcion/premium`, `/cliente/categorias-favoritas` (GET y PUT, solo CLIENTE y PREMIUM).
 - Vendedor: `/vendedor/productos`, `/vendedor/pedidos`.
 - Admin: `/admin/usuarios`, `/admin/categorias`, `/admin/productos`.
 - Sesión y cuenta: `/auth/me`, `/auth/logout`, `/2fa/**`, `/perfil`.
@@ -143,13 +149,13 @@ Documentos en `docs/` (.docx): `HistoriasUsuario_Mantenimiento.docx` (HU-01 a HU
 Decisiones del PO que el código debe respetar:
 - Tercer factor (3FA): código de un solo uso enviado por correo (`EnviadorCorreo`), caducidad corta, guardado con hash o cifrado.
 - 2FA obligatorio para ADMIN y VENDEDOR; opcional para CLIENTE.
-- Si se agotan los intentos del código 2FA, el usuario vuelve al inicio del login. Un código incorrecto mantiene el paso.
-- Se añade el estado `EN_REVISION` a `EstadoUsuario` para la cuenta en revisión. Con contraseña correcta muestra un aviso descriptivo; con contraseña incorrecta, la respuesta sigue siendo genérica.
+- Si se agotan los intentos del código 2FA, el usuario vuelve al inicio del login. Un código incorrecto mantiene el paso. (Hecho en HU-13.)
+- Se añade el estado `EN_REVISION` a `EstadoUsuario` para la cuenta en revisión. Con contraseña correcta muestra un aviso descriptivo; con contraseña incorrecta, la respuesta sigue siendo genérica. (Hecho en HU-13.)
 - El número completo de la tarjeta se guarda cifrado (AES-256-GCM, clave versionada), nunca en texto plano. Pagos y pedidos referencian el id del método de pago, nunca los 4 últimos dígitos.
 - El historial de búsquedas (recomendaciones) se conserva 2 días (índice TTL).
 - Rendimiento: sin tiempo objetivo numérico; la aplicación y la web deben ser funcionales y rápidas en catálogo, ficha y carrito.
 
-Prefijos de CP: los nuevos son `CP-EST`, `CP-FAV`, `CP-ALE`, `CP-NOT`, `CP-APK`, `CP-PER`, `CP-RCM`, `CP-PAG`, `CP-TAR`, `CP-DIR`, `CP-INF`. Las series existentes continúan: `CP-LOG` desde 29, `CP-REG` desde 53 y `CP-SEG` desde 14. Ya existían `CP-REC` (recuperación de contraseña), así que las recomendaciones usan `CP-RCM`.
+Prefijos de CP: los nuevos son `CP-EST`, `CP-FAV`, `CP-ALE`, `CP-NOT`, `CP-APK`, `CP-PER`, `CP-RCM`, `CP-PAG`, `CP-TAR`, `CP-DIR`, `CP-INF`. Las series existentes continúan: `CP-LOG` desde 46 (la HU-13 usó CP-LOG-29 a 45), `CP-REG` desde 54 (la HU-13 usó CP-REG-53, texto de alta pendiente en `registro.html`) y `CP-SEG` desde 19 (la HU-13 usó CP-SEG-14 a 18; CP-SEG-15 a 18 son la sesión de una cuenta no activa: `ValidadorSesionUsuarioEstadoTest` y `MarcaCredencialesIntegracionMongoTest`). Los tests del flujo de login de la HU-13 están en `LoginFlujoCorreccionesIntegracionMongoTest`, `ServicioAutenticacionCuentaEnRevisionTest`, `ControladorLoginCuentaEnRevisionTest`, `MigracionEstadoEnRevisionMongoTest` y, en el frontend, `login.spec.ts` y `auth.service.spec.ts`. Ya existían `CP-REC` (recuperación de contraseña), así que las recomendaciones usan `CP-RCM`.
 
 ## Integración continua
 
@@ -170,9 +176,9 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
 - Brechas detectadas en el código frente a las HU de mantenimiento (pendientes de implementar):
   - `PerfilDTO` devuelve el DNI completo y el DNI se guarda en texto plano sin validar el formato (HU-12).
   - No existe el 3FA. El login no exige 2FA a ADMIN ni VENDEDOR, y el registro exige 2FA también a CLIENTE, cuando debe ser opcional (HU-14).
-  - Una cuenta desactivada recibe el mismo error genérico; no hay estado `EN_REVISION` (HU-13).
   - `PATRON_TEXTO_SEGURO` (`util/Constantes.java`) acepta direcciones como «223» o «mm» (HU-15).
   - `Pago`, `PagoSuscripcion` y `Pedido` asocian la tarjeta por `ultimosDigitos`, y el pedido no guarda método de pago. `MetodoPago` no guarda el número completo cifrado (HU-18).
   - `frontend/src/app/api.config.ts` y varios servicios tienen `http://localhost:8080` fijo, lo que bloquea la app móvil y HTTPS (HU-11, HU-16). `app.cors.allowed-origin` admite un solo origen.
+  - Nada pone una cuenta en `EN_REVISION` (ni el alta ni la administración): el estado y su aviso en el login existen, pero falta el flujo que lo asigna.
   - `Producto` no tiene fecha de alta; las recomendaciones usarán la fecha del ObjectId (HU-19).
   - Cuando se implemente una de estas brechas, retirarla de esta lista.

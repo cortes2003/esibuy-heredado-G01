@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import com.esibuy.esibuy_backend.dto.SolicitudLoginDTO;
 import com.esibuy.esibuy_backend.excepcion.CodigoError;
 import com.esibuy.esibuy_backend.excepcion.CredencialesInvalidasException;
+import com.esibuy.esibuy_backend.excepcion.CuentaEnRevisionException;
 import com.esibuy.esibuy_backend.excepcion.DatosLoginInvalidosException;
 import com.esibuy.esibuy_backend.excepcion.LoginBloqueadoTemporalmenteException;
 import com.esibuy.esibuy_backend.excepcion.ServicioNoDisponibleException;
@@ -32,7 +33,9 @@ import com.esibuy.esibuy_backend.util.Constantes;
  * un unico rol valido; cualquier otro caso es la misma CredencialesInvalidasException y suma un fallo, salvo una
  * cuenta DESACTIVADO con la contrasena correcta: la respuesta es la misma, pero no suma fallo (la contrasena era
  * buena) y se audita con su evento propio (LOGIN_CUENTA_NO_ACTIVA), no como login fallido. Un fallo interno falla cerrado como
- * ServicioNoDisponibleException, sin causa y sin sumar fallo.
+ * ServicioNoDisponibleException, sin causa y sin sumar fallo. Una cuenta EN_REVISION con la contrasena correcta recibe
+ * un aviso descriptivo (CuentaEnRevisionException, HU-13), tambien sin sumar fallo; con la contrasena incorrecta, el
+ * rechazo generico de siempre.
  *
  * Cada resultado (correcto, rechazo con su motivo o bloqueo temporal) se comunica a la auditoria. Si la cuenta tiene el 2FA
  * activo, el resultado lo indica (requiereSegundoFactor) y se audita como primer factor correcto, no como login correcto.
@@ -98,6 +101,12 @@ public class ServicioAutenticacion {
         if (usuario.getEstado() == EstadoUsuario.DESACTIVADO) {
             auditoria.registrarLoginCuentaNoActiva(contexto, email);
             throw new CredencialesInvalidasException();
+        }
+        // Una cuenta en revision, con la contrasena ya comprobada, recibe un aviso descriptivo (HU-13). Como la
+        // desactivada, no cuenta como fallo del limitador: la contrasena era buena.
+        if (usuario.getEstado() == EstadoUsuario.EN_REVISION) {
+            auditoria.registrarLoginCuentaEnRevision(contexto, email, usuario.getId());
+            throw new CuentaEnRevisionException();
         }
         // Solo una cuenta activa con un unico rol valido puede entrar
         if (usuario.getEstado() != EstadoUsuario.ACTIVO) {
