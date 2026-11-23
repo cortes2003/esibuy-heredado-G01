@@ -81,7 +81,7 @@ cd backend && ./mvnw -B clean verify    # ~2700 pruebas, JaCoCo en target/site/j
 ```
 Frontend:
 ```bash
-cd frontend && npm test -- --watch=false && npm run build    # ~362 pruebas (el build avisa de que el bundle inicial supera el presupuesto de 500 kB: ya ocurría antes, es de HU-16)
+cd frontend && npm test -- --watch=false && npm run build    # ~363 pruebas (el build avisa de que el bundle inicial supera el presupuesto de 500 kB: ya ocurría antes, es de HU-16)
 ```
 Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backend/` y de `frontend/` (requiere VPN UCLM). Proyectos `2026-g04-backend` y `2026-g04-frontend`.
 
@@ -104,7 +104,7 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
 ## Seguridad: decisiones que no se deben romper
 
 - Sesión por cookie `HttpOnly`, `Secure`, `SameSite=Lax`, `path=/api`. Nunca identificador de sesión en la URL. Se regenera al iniciar sesión.
-- Caducidad: inactividad de 20 min (clientes) o 15 min (vendedores y admins); absoluta 8 h o 6 h. Tras cambiar la contraseña se invalidan sesiones anteriores.
+- Caducidad: inactividad de 20 min (clientes) o 15 min (vendedores y admins); absoluta 8 h o 6 h. Tras cambiar la contraseña se invalidan sesiones anteriores. Una sesión abierta también deja de valer en cuanto la cuenta ya no está `ACTIVO` (la desactiva o bloquea un admin, o pasa a revisión): `ValidadorSesionUsuario` lo comprueba en cada petición autenticada (401 y sesión invalidada).
 - Contraseñas: Argon2id + pepper (HMAC-SHA256). Política de 12 a 128 caracteres con mayúscula, minúscula, número y especial, normalización NFC, listas de contraseñas comunes y filtradas, consulta a Pwned Passwords (k-anonimato).
 - 2FA TOTP obligatorio al crear cuenta (RFC 6238, compatible con Google Authenticator), AES-256-GCM con claves versionadas, un código no reutilizable.
 - Límites de fuerza bruta en login, registro, recuperación, restablecimiento y 2FA (`Limitador*`).
@@ -155,7 +155,7 @@ Decisiones del PO que el código debe respetar:
 - El historial de búsquedas (recomendaciones) se conserva 2 días (índice TTL).
 - Rendimiento: sin tiempo objetivo numérico; la aplicación y la web deben ser funcionales y rápidas en catálogo, ficha y carrito.
 
-Prefijos de CP: los nuevos son `CP-EST`, `CP-FAV`, `CP-ALE`, `CP-NOT`, `CP-APK`, `CP-PER`, `CP-RCM`, `CP-PAG`, `CP-TAR`, `CP-DIR`, `CP-INF`. Las series existentes continúan: `CP-LOG` desde 46 (la HU-13 usó CP-LOG-29 a 45), `CP-REG` desde 53 y `CP-SEG` desde 15 (la HU-13 usó CP-SEG-14). Los tests del flujo de login de la HU-13 están en `LoginFlujoCorreccionesIntegracionMongoTest`, `ServicioAutenticacionCuentaEnRevisionTest`, `ControladorLoginCuentaEnRevisionTest`, `MigracionEstadoEnRevisionMongoTest` y, en el frontend, `login.spec.ts` y `auth.service.spec.ts`. Ya existían `CP-REC` (recuperación de contraseña), así que las recomendaciones usan `CP-RCM`.
+Prefijos de CP: los nuevos son `CP-EST`, `CP-FAV`, `CP-ALE`, `CP-NOT`, `CP-APK`, `CP-PER`, `CP-RCM`, `CP-PAG`, `CP-TAR`, `CP-DIR`, `CP-INF`. Las series existentes continúan: `CP-LOG` desde 46 (la HU-13 usó CP-LOG-29 a 45), `CP-REG` desde 54 (la HU-13 usó CP-REG-53, texto de alta pendiente en `registro.html`) y `CP-SEG` desde 19 (la HU-13 usó CP-SEG-14 a 18; CP-SEG-15 a 18 son la sesión de una cuenta no activa: `ValidadorSesionUsuarioEstadoTest` y `MarcaCredencialesIntegracionMongoTest`). Los tests del flujo de login de la HU-13 están en `LoginFlujoCorreccionesIntegracionMongoTest`, `ServicioAutenticacionCuentaEnRevisionTest`, `ControladorLoginCuentaEnRevisionTest`, `MigracionEstadoEnRevisionMongoTest` y, en el frontend, `login.spec.ts` y `auth.service.spec.ts`. Ya existían `CP-REC` (recuperación de contraseña), así que las recomendaciones usan `CP-RCM`.
 
 ## Integración continua
 
