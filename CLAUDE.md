@@ -67,7 +67,7 @@ Los secretos (pepper, clave 2FA, credenciales) no van al repositorio ni a los lo
 - Restaurar en Atlas: `mongorestore --uri="$env:MONGODB_URI" --archive=db\esibuy.gz --gzip` (requiere MongoDB Database Tools, instalado en `C:\Program Files\MongoDB\Tools\100\bin`; hay que añadirlo al `PATH` de la terminal o abrir una nueva). Atlas ya tiene la base `ESIBuy` con 14 colecciones y 155 documentos tras la restauración de prueba.
 - Base limpia (esquema, validadores e índices, sin usuarios): `mongosh "mongodb://localhost:27018/ESIBuy" --file backend/src/test/resources/mongo/init-esibuy.js`.
   **Borra las colecciones existentes.** Solo sobre bases nuevas o de prueba.
-- Para bases existentes usar las migraciones idempotentes de `backend/scripts_auxiliares/` (`migracion-2fa.js`, `migracion-recuperacion-contrasena.js`, `migracion-pedidos-estado-finalizado.js`, `migracion-pedidos-estados-envio.js`). Utilidades: `ver-usuarios.mongodb.js`, `generador_secret.py`.
+- Para bases existentes usar las migraciones idempotentes de `backend/scripts_auxiliares/` (`migracion-2fa.js`, `migracion-recuperacion-contrasena.js`, `migracion-pedidos-estado-finalizado.js`, `migracion-pedidos-estados-envio.js`, `migracion-categorias-favoritas.js`). Cada script se lanza con `mongosh` sobre la base indicada y solo amplía validadores o datos de forma idempotente. Utilidades: `ver-usuarios.mongodb.js`, `generador_secret.py`.
 - Colecciones principales: `usuarios`, `categorias`, `productos`, `carritos`, `pedidos`, `valoraciones`, `direcciones`, `metodosPago`, `pagos`, `pagosSuscripcion`, `listas`, `favoritos` (formato antiguo, se migra a `listas`), `tokens_recuperacion`, `incidencias`. El esquema se valida con `$jsonSchema`.
 - Regla de datos: el número completo de la tarjeta se guarda protegido (cifrado) en la base de datos, nunca en texto plano. Se trabaja con el número enmascarado (xxxx xxxx xxxx xxxx) y el cliente solo ve los 4 últimos dígitos (**** **** **** xxxx). Cada tarjeta tiene un identificador único que usan pagos y pedidos; un pedido nunca se asocia a una tarjeta por sus 4 últimos dígitos (pueden coincidir). Pago ficticio. Los tokens de recuperación y los códigos de respaldo solo como hash; los secretos TOTP cifrados.
 - Estados de pedido: `PAGADO → EN_PREPARACION → ENVIADO → EN_REPARTO → ENTREGADO → FINALIZADO` (FINALIZADO lo marca el cliente). `CANCELADO` solo desde `PAGADO` o `EN_PREPARACION`.
@@ -121,11 +121,12 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
 - Valoraciones: `ServicioValoracion` (solo pedido finalizado y del cliente).
 - Premium: `ServicioSuscripcion` (4,99 €, descuento premium y productos `soloPremium`).
 - Listas y favoritos: `ServicioListas`; favoritos es la lista por defecto.
+- Categorías favoritas del cliente (HU-04, hecha): `ControladorCategoriasFavoritas` y `ServicioCategoriasFavoritas`. Los ids se guardan como ObjectId en `Usuario.categoriasFavoritas` y al eliminar una categoría se retira de las favoritas (`ServicioCategoriaImpl`). En el frontend se gestionan desde «Mi perfil» (`perfil/ver-perfil`, `perfil.service.ts`).
 - Administración: `ServicioGestionUsuarios` (no se borra un vendedor con productos), `ServicioProductoAdmin`, `ServicioCategoria`.
 
 Mapa de API (prefijo `/api`):
 - Públicas: `/auth/**`, `/registro/**`, `/public/**`.
-- Cliente: `/catalogo`, `/carrito`, `/favoritos`, `/cliente/listas`, `/cliente/direcciones`, `/metodos-pago`, `/pago`, `/pedidos`, `/cliente/suscripcion/premium`.
+- Cliente: `/catalogo`, `/carrito`, `/favoritos`, `/cliente/listas`, `/cliente/direcciones`, `/metodos-pago`, `/pago`, `/pedidos`, `/cliente/suscripcion/premium`, `/cliente/categorias-favoritas` (GET y PUT, solo CLIENTE y PREMIUM).
 - Vendedor: `/vendedor/productos`, `/vendedor/pedidos`.
 - Admin: `/admin/usuarios`, `/admin/categorias`, `/admin/productos`.
 - Sesión y cuenta: `/auth/me`, `/auth/logout`, `/2fa/**`, `/perfil`.
