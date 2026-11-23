@@ -12,6 +12,7 @@ db.tokens_recuperacion.drop();
 db.pagosSuscripcion.drop();
 db.direcciones.drop();
 db.listas.drop()
+db.alertas.drop();
 
 // ==========================================
 // 1. COLECCIÓN: USUARIOS (users)
@@ -302,3 +303,26 @@ db.pedidos.createIndex({ "idCliente": 1, "direccionEnvio.idDireccion": 1 });
 db.listas.createIndex({ "idUsuario": 1, "nombre": 1 }, { unique: true, collation: { locale: "es", strength: 2 } });
 // Como mucho una lista por defecto (Favoritos) por cliente, aunque dos peticiones lleguen a la vez
 db.listas.createIndex({ "idUsuario": 1 }, { unique: true, partialFilterExpression: { "porDefecto": true }, name: "favoritos_unica" });
+
+db.createCollection("alertas", {
+   validator: {
+      $jsonSchema: {
+         bsonType: "object",
+         required: [ "idCliente", "idProducto", "tipo", "mensaje", "fecha", "leida" ],
+         properties: {
+            _id: { bsonType: "objectId" },
+            idCliente: { bsonType: "objectId" },
+            idProducto: { bsonType: "objectId" },
+            tipo: { bsonType: "string", enum: [ "BAJADA_PRECIO", "NUEVO_PRODUCTO", "DISPONIBILIDAD" ] },
+            mensaje: { bsonType: "string", minLength: 1, maxLength: 500, pattern: "\\S" },
+            fecha: { bsonType: "date" },
+            leida: { bsonType: "bool" }
+         }
+      }
+   },
+   validationLevel: "strict",
+   validationAction: "error"
+});
+
+db.alertas.createIndex({ "idCliente": 1, "fecha": -1, "_id": -1 }, { name: "alertas_cliente_fecha" });
+db.alertas.createIndex({ "idCliente": 1, "leida": 1 }, { name: "alertas_cliente_leida" });
