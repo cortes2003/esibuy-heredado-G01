@@ -212,4 +212,49 @@ class LoginFlujoCorreccionesIntegracionMongoTest extends IntegracionLoginBase {
         assertThat(entrada.getResponse().getStatus()).as(cuerpoDe(entrada)).isEqualTo(200);
         assertThat(estado(sesionDe(entrada), "/api/auth/me")).isEqualTo(200);
     }
+
+    // ------------------------------------------------------------------ T13.6: genericos y limites
+
+    @Test
+    void elRechazoGenerico_esIdenticoParaCorreoInexistenteYParaCualquierEstadoConContrasenaIncorrecta() throws Exception { // CP-LOG-42
+        MvcResult inexistente = login(PREFIJO_EMAIL + "no-existe@ejemplo.es", CONTRASENA);
+        String esperado = cuerpoDe(inexistente);
+        assertThat(inexistente.getResponse().getStatus()).isEqualTo(401);
+
+        for (String estado : List.of("ACTIVO", "EN_REVISION", "DESACTIVADO", "BLOQUEADO")) {
+            MvcResult resultado = login(crearCuenta(estado).email(), "Otra-Contrasena-99!");
+
+            assertThat(resultado.getResponse().getStatus()).as(estado).isEqualTo(401);
+            assertThat(cuerpoDe(resultado)).as(estado).isEqualTo(esperado);
+            assertThat(sesionDe(resultado)).as(estado).isNull();
+        }
+        // Y las cuentas desactivada o bloqueada con la contrasena correcta tampoco revelan su estado
+        for (String estado : List.of("DESACTIVADO", "BLOQUEADO")) {
+            MvcResult resultado = login(crearCuenta(estado).email(), CONTRASENA);
+
+            assertThat(resultado.getResponse().getStatus()).as(estado).isEqualTo(401);
+            assertThat(cuerpoDe(resultado)).as(estado).isEqualTo(esperado);
+        }
+    }
+
+    @Test
+    void elAvisoDeRevisionNoSumaFallos_yElBloqueoPorFuerzaBrutaSigueSinRevelarElEstado() throws Exception { // CP-LOG-43
+        Cuenta enRevision = crearCuenta("EN_REVISION");
+
+        // La contrasena era buena: repetir el aviso no cuenta como intento fallido ni bloquea la cuenta
+        for (int i = 1; i <= 8; i++) {
+            assertThat(login(enRevision.email(), CONTRASENA).getResponse().getStatus()).as("aviso %d", i).isEqualTo(403);
+        }
+
+        // Cinco contrasenas incorrectas si bloquean temporalmente, como en cualquier otra cuenta
+        for (int i = 1; i <= 5; i++) {
+            assertThat(login(enRevision.email(), "Otra-Contrasena-99!").getResponse().getStatus()).isEqualTo(401);
+        }
+        MvcResult bloqueada = login(enRevision.email(), CONTRASENA);
+
+        // 429 con Retry-After, tambien con la contrasena correcta, y sin mencionar la revision
+        assertThat(bloqueada.getResponse().getStatus()).isEqualTo(429);
+        assertThat(bloqueada.getResponse().getHeader("Retry-After")).isNotBlank();
+        assertThat(cuerpoDe(bloqueada)).doesNotContainIgnoringCase("revision").doesNotContain("CUENTA_EN_REVISION");
+    }
 }
