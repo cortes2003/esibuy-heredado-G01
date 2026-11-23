@@ -260,6 +260,103 @@ h2 {
   color: var(--muted);
 }
 
+.categorias-favoritas {
+  margin-top: 1.6rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+
+.categorias-favoritas fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.categorias-favoritas legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.categorias-favoritas .error {
+  margin-bottom: 0.75rem;
+}
+
+.categorias-favoritas .btn {
+  width: auto;
+}
+
+.categorias-favoritas .btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ayuda-categorias {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.lista-categorias {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.opcion-categoria {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: white;
+  cursor: pointer;
+}
+
+.opcion-categoria.elegida {
+  border-color: var(--coral);
+  background: var(--coral-soft);
+}
+
+.opcion-categoria:focus-within {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.opcion-categoria input {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+  accent-color: var(--coral);
+}
+
+.opcion-categoria span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.acciones-categorias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.acciones-categorias p {
+  margin: 0;
+}
+
+.exito-categorias {
+  color: var(--ok);
+  font-size: 0.85rem;
+}
+
 @media (min-width: 720px) {
   .pagina {
     padding: 2.6rem 0 3.2rem;
@@ -273,12 +370,17 @@ h2 {
     font-size: 1.75rem;
   }
 
-  .datos {
+  .datos,
+  .lista-categorias {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 479px) {
+  .categorias-favoritas .btn {
+    width: 100%;
+  }
+
   .cabecera {
     flex-direction: column;
     text-align: center;

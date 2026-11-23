@@ -13,10 +13,12 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.bson.types.ObjectId;
 
 import com.esibuy.esibuy_backend.dto.CategoriaDTO;
 import com.esibuy.esibuy_backend.modelo.Categoria;
+import com.esibuy.esibuy_backend.modelo.Usuario;
 import com.esibuy.esibuy_backend.repositorio.RepositorioCategoria;
 import com.esibuy.esibuy_backend.excepcion.CategoriaConProductosException;
 import com.esibuy.esibuy_backend.excepcion.CategoriaDuplicadaException;
@@ -30,6 +32,7 @@ public class ServicioCategoriaImpl implements ServicioCategoria {
         // Diseño de la colección "productos" en Atlas: cada producto tiene "idCategorias", una lista de ObjectId
     private static final String COLECCION_PRODUCTOS = "productos";
     private static final String CAMPO_CATEGORIAS_PRODUCTO = "idCategorias";
+    private static final String CAMPO_CATEGORIAS_FAVORITAS = "categoriasFavoritas";
 
     private final RepositorioCategoria repositorioCategoria;
     private final MongoTemplate mongoTemplate;
@@ -104,12 +107,15 @@ public class ServicioCategoriaImpl implements ServicioCategoria {
         Categoria categoria = repositorioCategoria.findById(id)
                 .orElseThrow(CategoriaNoEncontradaException::new);
 
-                long productosAsociados = mongoTemplate.count(
-                Query.query(Criteria.where(CAMPO_CATEGORIAS_PRODUCTO).is(new ObjectId(id))), COLECCION_PRODUCTOS);
+        ObjectId idCategoria = new ObjectId(id);
+        long productosAsociados = mongoTemplate.count(
+                Query.query(Criteria.where(CAMPO_CATEGORIAS_PRODUCTO).is(idCategoria)), COLECCION_PRODUCTOS);
         if (productosAsociados > 0) {
             throw new CategoriaConProductosException(categoria.getNombre(), productosAsociados);
         }
 
+        mongoTemplate.updateMulti(Query.query(Criteria.where(CAMPO_CATEGORIAS_FAVORITAS).is(idCategoria)),
+                new Update().pull(CAMPO_CATEGORIAS_FAVORITAS, idCategoria), Usuario.class);
         repositorioCategoria.deleteById(id);
     }
 

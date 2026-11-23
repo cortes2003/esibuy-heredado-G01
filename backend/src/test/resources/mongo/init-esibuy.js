@@ -24,6 +24,10 @@ db.createCollection("usuarios", {
          properties: {
             email: { bsonType: "string" },
             password: { bsonType: "string" },
+            categoriasFavoritas: {
+               bsonType: "array",
+               items: { bsonType: "objectId" }
+            },
             estado: { enum: [ "ACTIVO", "BLOQUEADO", "DESACTIVADO" ] },
             rol: {
                bsonType: "array",
