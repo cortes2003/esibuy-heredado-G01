@@ -1,0 +1,215 @@
+package com.esibuy.esibuy_backend.integracion;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.bson.Document;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import com.esibuy.esibuy_backend.servicio.Base32;
+import com.esibuy.esibuy_backend.servicio.GeneradorTotp;
+import com.jayway.jsonpath.JsonPath;
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.model.Filters;
+
+/**
+ * HU-13, T13.5: flujo de inicio de sesion de punta a punta (seguridad real, MongoDB real y sesion real).
+ *  - CP-LOG-40: una cuenta EN_REVISION con la contrasena correcta recibe el aviso (403 con codigo) y no obtiene sesion
+ *    ni desafio 2FA; con la contrasena incorrecta recibe el 401 generico.
+ *  - CP-LOG-41: un codigo 2FA incorrecto mantiene el paso (400); el quinto agota los intentos (401) y el usuario vuelve al
+ *    inicio del login, donde puede empezar de nuevo y entrar con el codigo correcto. Sin sesion en ningun momento antes de
+ *    acertar el codigo.
+ * Las cuentas con 2FA se preparan por la API, como lo haria la persona, y los codigos TOTP se calculan con el mismo
+ * generador que el servidor.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers(disabledWithoutDocker = true)
+class LoginFlujoCorreccionesIntegracionMongoTest extends IntegracionLoginBase {
+
+    private static final String PREFIJO_EMAIL = "login-hu13-";
+    private static final String CONTRASENA = "Clave-De-Prueba-42!";
+    private static final String CODIGO_MALO = "000000";
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private MongoTemplate mongo;
+    @Autowired
+    private PasswordEncoder codificador;
+    @Autowired
+    private GeneradorTotp totp;
+
+    private MongoCollection<Document> usuarios;
+    private final AtomicInteger contadorIp = new AtomicInteger(1);
+
+    @BeforeEach
+    void prepararColeccion() {
+        usuarios = mongo.getCollection("usuarios");
+    }
+
+    @AfterEach
+    void limpiar() {
+        usuarios.deleteMany(Filters.regex("email", "^" + PREFIJO_EMAIL));
+    }
+
+    // ------------------------------------------------------------------ utilidades
+
+    private record Cuenta(ObjectId id, String email) {
+    }
+
+    private record CuentaConDosFactores(Cuenta cuenta, byte[] secreto, long ultimoPaso) {
+    }
+
+    private Cuenta crearCuenta(String estado) {
+        ObjectId id = new ObjectId();
+        String email = PREFIJO_EMAIL + UUID.randomUUID() + "@ejemplo.es";
+        usuarios.insertOne(new Document("_id", id)
+                .append("email", email)
+                .append("password", codificador.encode(CONTRASENA))
+                .append("estado", estado)
+                .append("rol", List.of("CLIENTE"))
+                .append("perfil", new Document("nombre", "Ana").append("apellidos", "Garcia")));
+        return new Cuenta(id, email);
+    }
+
+    // Cada peticion sale de una IP distinta: el limite por IP del login no debe intervenir en estas pruebas
+    private RequestPostProcessor desdeUnaIpNueva() {
+        String ip = "198.51.100." + contadorIp.getAndIncrement();
+        return peticion -> {
+            peticion.setRemoteAddr(ip);
+            return peticion;
+        };
+    }
+
+    private MvcResult login(String email, String contrasena) throws Exception {
+        return mockMvc.perform(post("/api/auth/login").with(csrf()).with(desdeUnaIpNueva())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"contrasena\":\"" + contrasena + "\"}")).andReturn();
+    }
+
+    private static MockHttpSession sesionDe(MvcResult resultado) {
+        return (MockHttpSession) resultado.getRequest().getSession(false);
+    }
+
+    private MvcResult verificar(MockHttpSession sesion, String codigo) throws Exception {
+        return mockMvc.perform(post("/api/auth/2fa/verificar").session(sesion).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"codigo\":\"" + codigo + "\"}")).andReturn();
+    }
+
+    private MockHttpServletRequestBuilder postJson(String ruta, MockHttpSession sesion, String cuerpo) {
+        return post(ruta).session(sesion).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(cuerpo);
+    }
+
+    private static String cuerpoDe(MvcResult resultado) throws Exception {
+        return resultado.getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private int estado(MockHttpSession sesion, String ruta) throws Exception {
+        return mockMvc.perform(get(ruta).session(sesion)).andReturn().getResponse().getStatus();
+    }
+
+    /** Activa el 2FA por la API, como lo haria la persona. */
+    private CuentaConDosFactores conDosFactores() throws Exception {
+        Cuenta cuenta = crearCuenta("ACTIVO");
+        MockHttpSession sesion = sesionDe(login(cuenta.email(), CONTRASENA));
+        MvcResult inicio = mockMvc.perform(postJson("/api/2fa/activacion", sesion,
+                "{\"contrasena\":\"" + CONTRASENA + "\"}")).andReturn();
+        byte[] secreto = Base32.decodificar(JsonPath.read(cuerpoDe(inicio), "$.secreto"));
+        long paso = totp.pasoActual();
+        MvcResult confirmacion = mockMvc.perform(postJson("/api/2fa/activacion/confirmar", sesion,
+                "{\"codigo\":\"" + totp.codigo(secreto, paso) + "\"}")).andReturn();
+        assertThat(confirmacion.getResponse().getStatus()).as(cuerpoDe(confirmacion)).isEqualTo(200);
+        return new CuentaConDosFactores(cuenta, secreto, paso);
+    }
+
+    // ------------------------------------------------------------------ CP-LOG-40
+
+    @Test
+    void cuentaEnRevision_conLaContrasenaCorrecta_recibeElAvisoSinSesionNiDesafio() throws Exception { // CP-LOG-40
+        Cuenta cuenta = crearCuenta("EN_REVISION");
+
+        MvcResult resultado = login(cuenta.email(), CONTRASENA);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(403);
+        String cuerpo = cuerpoDe(resultado);
+        assertThat((String) JsonPath.read(cuerpo, "$.codigo")).isEqualTo("CUENTA_EN_REVISION");
+        assertThat((String) JsonPath.read(cuerpo, "$.mensaje")).containsIgnoringCase("revision");
+        Map<String, Object> campos = JsonPath.read(cuerpo, "$");
+        assertThat(campos.keySet()).containsExactlyInAnyOrder("codigo", "mensaje");
+        assertThat(cuerpo).doesNotContain(cuenta.email(), cuenta.id().toHexString(), CONTRASENA)
+                .doesNotContain("requiereSegundoFactor");
+        // Sin sesion (ni autenticada ni con un desafio 2FA pendiente): el siguiente paso no existe
+        assertThat(sesionDe(resultado)).isNull();
+        // La cuenta sigue en revision: el login no cambia nada en la base
+        assertThat(usuarios.find(Filters.eq("_id", cuenta.id())).first().getString("estado")).isEqualTo("EN_REVISION");
+    }
+
+    @Test
+    void cuentaEnRevision_conLaContrasenaIncorrecta_recibeElRechazoGenericoSinMencionarLaRevision() throws Exception { // CP-LOG-40
+        Cuenta cuenta = crearCuenta("EN_REVISION");
+
+        MvcResult resultado = login(cuenta.email(), "Otra-Contrasena-99!");
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(401);
+        assertThat(cuerpoDe(resultado)).doesNotContainIgnoringCase("revision").doesNotContain("codigo");
+        assertThat(sesionDe(resultado)).isNull();
+    }
+
+    // ------------------------------------------------------------------ CP-LOG-41
+
+    @Test
+    void conDosFactores_unCodigoIncorrectoMantieneElPaso_yAlAgotarLosIntentosSeVuelveAlInicio() throws Exception { // CP-LOG-41
+        CuentaConDosFactores cuenta = conDosFactores();
+        MvcResult primerPaso = login(cuenta.cuenta().email(), CONTRASENA);
+        assertThat(primerPaso.getResponse().getStatus()).isEqualTo(200);
+        MockHttpSession pendiente = sesionDe(primerPaso);
+
+        // Del primero al cuarto codigo incorrecto: sigue en el paso del codigo, sin sesion
+        for (int i = 1; i <= 4; i++) {
+            MvcResult fallo = verificar(pendiente, CODIGO_MALO);
+            assertThat(fallo.getResponse().getStatus()).as("intento %d", i).isEqualTo(400);
+            assertThat((String) JsonPath.read(cuerpoDe(fallo), "$.errores.codigo[0]")).isEqualTo("CODIGO_INCORRECTO");
+            assertThat(estado(pendiente, "/api/auth/me")).isEqualTo(401);
+        }
+
+        // El quinto agota el desafio: 401, se vuelve al inicio del login (ni siquiera el codigo bueno vale ya)
+        MvcResult agotado = verificar(pendiente, CODIGO_MALO);
+        assertThat(agotado.getResponse().getStatus()).isEqualTo(401);
+        assertThat(cuerpoDe(agotado)).doesNotContain("errores", CODIGO_MALO);
+        String codigoBueno = totp.codigo(cuenta.secreto(), cuenta.ultimoPaso() + 1);
+        assertThat(verificar(pendiente, codigoBueno).getResponse().getStatus()).isEqualTo(401);
+        assertThat(estado(pendiente, "/api/auth/me")).isEqualTo(401);
+
+        // Empezar de nuevo desde la contrasena: pide otra vez el codigo y, con el correcto, entra
+        MvcResult otroPrimerPaso = login(cuenta.cuenta().email(), CONTRASENA);
+        assertThat(otroPrimerPaso.getResponse().getStatus()).isEqualTo(200);
+        assertThat((Boolean) JsonPath.read(cuerpoDe(otroPrimerPaso), "$.requiereSegundoFactor")).isTrue();
+        MvcResult entrada = verificar(sesionDe(otroPrimerPaso), codigoBueno);
+        assertThat(entrada.getResponse().getStatus()).as(cuerpoDe(entrada)).isEqualTo(200);
+        assertThat(estado(sesionDe(entrada), "/api/auth/me")).isEqualTo(200);
+    }
+}
