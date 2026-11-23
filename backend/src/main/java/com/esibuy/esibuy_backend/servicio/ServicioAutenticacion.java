@@ -105,6 +105,7 @@ public class ServicioAutenticacion {
         // Una cuenta en revision, con la contrasena ya comprobada, recibe un aviso descriptivo (HU-13). Como la
         // desactivada, no cuenta como fallo del limitador: la contrasena era buena.
         if (usuario.getEstado() == EstadoUsuario.EN_REVISION) {
+            auditoria.registrarLoginCuentaEnRevision(contexto, email, usuario.getId());
             throw new CuentaEnRevisionException();
         }
         // Solo una cuenta activa con un unico rol valido puede entrar

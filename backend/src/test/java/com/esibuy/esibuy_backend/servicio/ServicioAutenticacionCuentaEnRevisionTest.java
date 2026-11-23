@@ -49,6 +49,8 @@ class ServicioAutenticacionCuentaEnRevisionTest extends ServicioAutenticacionBas
         verify(auditoria, never()).registrarLoginFallido(any(), any(), any());
         verify(auditoria, never()).registrarLoginCorrecto(any(), any(), any());
         verify(auditoria, never()).registrarLoginPrimerFactorCorrecto(any(), any(), any());
+        // Then (HU-13, T13.7, CP-LOG-45): queda constancia con su evento propio
+        verify(auditoria).registrarLoginCuentaEnRevision(CONTEXTO, EMAIL, ID_USUARIO);
     }
 
     @Test
@@ -65,6 +67,8 @@ class ServicioAutenticacionCuentaEnRevisionTest extends ServicioAutenticacionBas
                 .doesNotContainIgnoringCase("revision");
         verify(limitador).registrarFallo(EMAIL, CONTEXTO.ip());
         verify(auditoria).registrarLoginFallido(CONTEXTO, EMAIL, MotivoFalloLogin.CONTRASENA_INCORRECTA);
+        // Con la contrasena mal no hay aviso de revision en la auditoria: solo el fallo de siempre
+        verify(auditoria, never()).registrarLoginCuentaEnRevision(any(), any(), any());
     }
 
     @Test
