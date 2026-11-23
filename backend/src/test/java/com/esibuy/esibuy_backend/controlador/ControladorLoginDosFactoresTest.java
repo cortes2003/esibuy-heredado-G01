@@ -407,23 +407,50 @@ class ControladorLoginDosFactoresTest {
         assertThat(pendiente.isInvalid()).isFalse();
     }
 
+    // HU-13, T13.3: el quinto codigo incorrecto agota el desafio y ya responde 401 (vuelve al inicio del login). Sustituye
+    // al comportamiento anterior de CP-2FA-351, en el que el quinto fallo aun respondia 400 y solo el sexto daba 401.
     @Test
-    void verificar_alQuintoCodigoFallido_seDescartaElDesafioYElSextoDa401() throws Exception { // CP-2FA-351
+    void verificar_alQuintoCodigoFallido_seDescartaElDesafioYResponde401() throws Exception { // CP-2FA-351, CP-LOG-36
+        org.mockito.Mockito.doThrow(new DatosDosFactoresInvalidosException(
+                Map.of("codigo", Set.of(CodigoError.CODIGO_INCORRECTO)))).when(servicioDosFactores)
+                .verificarParaLogin(any(), any(), any());
+        MockHttpSession pendiente = sesionConDesafio();
+
+        // Del primero al cuarto: sigue en el paso del codigo (400 con el campo)
+        for (int i = 1; i <= 4; i++) {
+            mockMvc.perform(postJson(VERIFICAR, pendiente, CUERPO_CODIGO)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.codigo[0]").value("CODIGO_INCORRECTO"));
+        }
+        assertThat(desafioDe(pendiente).orElseThrow().intentosFallidos()).isEqualTo(4);
+
+        // El quinto agota los intentos: 401 con el mensaje de siempre, sin el codigo ni errores por campo
+        MvcResult agotado = mockMvc.perform(postJson(VERIFICAR, pendiente, CUERPO_CODIGO))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.mensaje").value(ManejadorExcepciones.MENSAJE_SEGUNDO_FACTOR_NO_VIGENTE))
+                .andExpect(jsonPath("$.errores").doesNotExist())
+                .andReturn();
+
+        assertThat(cuerpoDe(agotado)).doesNotContain(CODIGO);
+        assertThat(desafioDe(pendiente)).isEmpty();
+        verify(auditoria).registrarLoginSegundoFactorAgotado(CONTEXTO, EMAIL, ID);
+        // El sexto ya no llega al servicio
+        mockMvc.perform(postJson(VERIFICAR, pendiente, CUERPO_CODIGO)).andExpect(status().isUnauthorized());
+        verify(servicioDosFactores, times(5)).verificarParaLogin(any(), any(), any());
+    }
+
+    @Test
+    void verificar_alAgotarLosIntentos_noQuedaSesionAutenticada() throws Exception { // CP-LOG-37
         org.mockito.Mockito.doThrow(new DatosDosFactoresInvalidosException(
                 Map.of("codigo", Set.of(CodigoError.CODIGO_INCORRECTO)))).when(servicioDosFactores)
                 .verificarParaLogin(any(), any(), any());
         MockHttpSession pendiente = sesionConDesafio();
 
         for (int i = 1; i <= 5; i++) {
-            // Todos, tambien el quinto, son la respuesta del codigo incorrecto
-            mockMvc.perform(postJson(VERIFICAR, pendiente, CUERPO_CODIGO)).andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.errores.codigo[0]").value("CODIGO_INCORRECTO"));
+            mockMvc.perform(postJson(VERIFICAR, pendiente, CUERPO_CODIGO));
         }
 
-        assertThat(desafioDe(pendiente)).isEmpty();
-        verify(auditoria).registrarLoginSegundoFactorAgotado(CONTEXTO, EMAIL, ID);
-        mockMvc.perform(postJson(VERIFICAR, pendiente, CUERPO_CODIGO)).andExpect(status().isUnauthorized());
-        verify(servicioDosFactores, times(5)).verificarParaLogin(any(), any(), any());
+        assertThat(pendiente.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+        mockMvc.perform(get("/api/auth/me").session(pendiente)).andExpect(status().isUnauthorized());
     }
 
     @Test
