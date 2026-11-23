@@ -38,6 +38,8 @@ export class Login {
   readonly enviando = signal(false);
   // Mensaje general (credenciales incorrectas, servicio caído...).
   readonly error = signal<string | null>(null);
+  // La contraseña era correcta pero la cuenta está en revisión: aviso descriptivo en lugar del error genérico (HU-13).
+  readonly cuentaEnRevision = signal(false);
   // Códigos de validación por campo del backend (400), p. ej. { email: ['FORMATO_INVALIDO'] }.
   readonly erroresCampo = signal<Record<string, string[]>>({});
   // Cuenta atrás cuando el backend bloquea temporalmente los intentos (429 con Retry-After).
@@ -64,6 +66,7 @@ export class Login {
       return;
     }
     this.error.set(null);
+    this.cuentaEnRevision.set(false);
     this.erroresCampo.set({});
     this.enviando.set(true);
     try {
@@ -145,6 +148,10 @@ export class Login {
         break;
       case 'desafio':
         this.error.set(error.message);
+        break;
+      case 'revision':
+        // Sin el error genérico: el aviso explica el estado y los siguientes pasos
+        this.cuentaEnRevision.set(true);
         break;
       case 'bloqueado':
         this.error.set('Demasiados intentos fallidos.');

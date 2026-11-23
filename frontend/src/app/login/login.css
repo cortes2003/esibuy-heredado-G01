@@ -157,6 +157,25 @@ form {
   font-weight: 600;
 }
 
+.aviso-revision {
+  margin: 0 0 0.9rem;
+  padding: 0.85rem 0.95rem;
+  background: #fff4dd;
+  border-radius: 0.85rem;
+  color: #6b4a00;
+  font-size: 0.88rem;
+}
+
+.aviso-revision strong {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-weight: 700;
+}
+
+.aviso-revision p {
+  margin: 0.25rem 0 0;
+}
+
 .olvido {
   justify-self: end;
   color: var(--coral);
