@@ -23,12 +23,15 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
+import com.esibuy.esibuy_backend.seguridad.GestorDesafioSegundoFactor;
 import com.esibuy.esibuy_backend.servicio.Base32;
 import com.esibuy.esibuy_backend.servicio.GeneradorTotp;
 import com.jayway.jsonpath.JsonPath;
@@ -42,6 +45,8 @@ import com.mongodb.client.model.Filters;
  *  - CP-LOG-41: un codigo 2FA incorrecto mantiene el paso (400); el quinto agota los intentos (401) y el usuario vuelve al
  *    inicio del login, donde puede empezar de nuevo y entrar con el codigo correcto. Sin sesion en ningun momento antes de
  *    acertar el codigo.
+ *  - T13.6 (CP-LOG-42 y CP-LOG-43): respuestas genericas identicas y limites de fuerza bruta intactos.
+ *  - T13.8 (CP-SEG-14): la contrasena sola de una cuenta con 2FA no da sesion autenticada; solo el codigo correcto.
  * Las cuentas con 2FA se preparan por la API, como lo haria la persona, y los codigos TOTP se calculan con el mismo
  * generador que el servidor.
  */
@@ -211,6 +216,46 @@ class LoginFlujoCorreccionesIntegracionMongoTest extends IntegracionLoginBase {
         MvcResult entrada = verificar(sesionDe(otroPrimerPaso), codigoBueno);
         assertThat(entrada.getResponse().getStatus()).as(cuerpoDe(entrada)).isEqualTo(200);
         assertThat(estado(sesionDe(entrada), "/api/auth/me")).isEqualTo(200);
+    }
+
+    // ------------------------------------------------------------------ T13.8: sin sesion antes de completar el 2FA
+
+    private static boolean tieneSesionAutenticada(MockHttpSession sesion) {
+        return sesion != null
+                && (sesion.getAttribute(EstablecedorSesion.ATRIBUTO_USUARIO) != null
+                || sesion.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY) != null);
+    }
+
+    @Test
+    void conDosFactores_nuncaHaySesionAutenticadaAntesDeAcertarElCodigo() throws Exception { // CP-SEG-14
+        CuentaConDosFactores cuenta = conDosFactores();
+
+        // Paso 1: solo hay un desafio pendiente, nunca los atributos de una sesion autenticada
+        MvcResult primerPaso = login(cuenta.cuenta().email(), CONTRASENA);
+        MockHttpSession pendiente = sesionDe(primerPaso);
+        assertThat(pendiente).isNotNull();
+        assertThat(pendiente.getAttribute(GestorDesafioSegundoFactor.ATRIBUTO_DESAFIO)).isNotNull();
+        assertThat(tieneSesionAutenticada(pendiente)).isFalse();
+        assertThat(cuerpoDe(primerPaso)).doesNotContain(cuenta.cuenta().id().toHexString(), "\"rol\"");
+        for (String ruta : List.of("/api/auth/me", "/api/perfil", "/api/carrito", "/api/2fa")) {
+            assertThat(estado(pendiente, ruta)).as(ruta).isEqualTo(401);
+        }
+
+        // Un codigo incorrecto tampoco la concede
+        assertThat(verificar(pendiente, CODIGO_MALO).getResponse().getStatus()).isEqualTo(400);
+        assertThat(tieneSesionAutenticada(pendiente)).isFalse();
+        assertThat(estado(pendiente, "/api/auth/me")).isEqualTo(401);
+
+        // Solo el codigo correcto crea la sesion, y es otra distinta de la pendiente
+        MvcResult segundoPaso = verificar(pendiente, totp.codigo(cuenta.secreto(), cuenta.ultimoPaso() + 1));
+        assertThat(segundoPaso.getResponse().getStatus()).as(cuerpoDe(segundoPaso)).isEqualTo(200);
+        MockHttpSession definitiva = sesionDe(segundoPaso);
+        assertThat(definitiva.getId()).isNotEqualTo(pendiente.getId());
+        assertThat(tieneSesionAutenticada(definitiva)).isTrue();
+        assertThat(definitiva.getAttribute(GestorDesafioSegundoFactor.ATRIBUTO_DESAFIO)).isNull();
+        assertThat(estado(definitiva, "/api/auth/me")).isEqualTo(200);
+        // La sesion pendiente ya no sirve: el desafio es de un solo uso
+        assertThat(estado(pendiente, "/api/auth/me")).isEqualTo(401);
     }
 
     // ------------------------------------------------------------------ T13.6: genericos y limites
