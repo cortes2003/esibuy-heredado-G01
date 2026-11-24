@@ -30,6 +30,9 @@ export interface Pedido {
 }
 
 export interface ResultadoPago {
+  descripcion?: string;
+  tipo?: string;
+  idMetodoPago?: string;
   pedido: Pedido;
   ultimosDigitos: string;
 }

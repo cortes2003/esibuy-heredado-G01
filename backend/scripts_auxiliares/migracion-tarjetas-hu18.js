@@ -6,6 +6,7 @@
 (() => {
   const coleccion = db.getCollection('metodosPago');
   const heredadas = {
+    tipo: { $in: [null, 'TARJETA'] },
     ultimosDigitos: { $type: 'string', $regex: /^[0-9]{4}$/ },
     $or: [{ numeroCifrado: { $exists: false } }, { numeroCifrado: null }, { numeroCifrado: '' }]
   };

@@ -77,3 +77,18 @@ h2 { margin: 2rem 0 1rem; font-size: 1.15rem; }
   .detalle, .estrellas { grid-column: 1; }
   .subtotal { grid-column: 2; }
 }
+
+/* HU-17: justificante integrado en la tarjeta del pedido. */
+.pedido-pago { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; margin: 0 0 1rem; border: 1px solid #eee5df; border-radius: 10px; background: #fcf8f5; }
+.pago-informacion { min-width: 0; }
+.pago-etiqueta { display: block; margin-bottom: .3rem; color: #6b6e67; font-size: .8rem; font-weight: 600; }
+.pago-descripcion { color: #333; font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+.pago-pendiente { color: #6b6e67; font-weight: 400; }
+.btn-ver-pago { flex-shrink: 0; gap: .5rem; min-height: 44px; border-color: #e9b7aa; color: #963d28; }
+.btn-ver-pago svg { width: 20px; height: 20px; flex-shrink: 0; }
+.btn-ver-pago:hover { background: #fff0eb; border-color: #d96a4f; }
+.btn-ver-pago:focus-visible { outline: 2px solid #963d28; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .pedido-pago { align-items: stretch; flex-direction: column; }
+  .btn-ver-pago { justify-content: center; width: 100%; }
+}

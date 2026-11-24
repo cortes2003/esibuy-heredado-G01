@@ -36,7 +36,8 @@
       @if (estado() === 'cargando') {
         <p class="cargando">Cargando…</p>
       } @else {
-        <h2>Método de pago</h2>
+        <h2>Método de pago simulado</h2>
+        <a routerLink="/metodos-pago">Registrar PayPal, Bizum o tarjeta</a>
 
         @if (tarjetas().length > 0) {
           <ul class="tarjetas">
@@ -44,8 +45,8 @@
               <li>
                 <label class="opcion-tarjeta" [class.elegida]="tarjetaElegida() === t.id">
                   <input type="radio" name="tarjeta" [disabled]="!!t.pendienteRegistro" [checked]="tarjetaElegida() === t.id" (change)="tarjetaElegida.set(t.id)" />
-                  <span class="tarjeta-numero">**** **** **** {{ t.ultimosDigitos }}</span>
-                  <span class="tarjeta-detalle">{{ t.titular }} · Caduca {{ t.caducidad }}</span>
+                  <span class="tarjeta-numero">{{ t.descripcion ?? ('**** **** **** ' + t.ultimosDigitos) }}</span>
+                  <span class="tarjeta-detalle">@if (!t.tipo || t.tipo === 'TARJETA') { {{ t.titular }} · Caduca {{ t.caducidad }} }</span>
               <span class="detalle">Referencia: {{ t.id }}</span>
               @if (t.pendienteRegistro) {
                 <span class="campo-error">Pendiente de volver a registrar. Añade de nuevo esta tarjeta.</span>
@@ -140,8 +141,8 @@
           <dd>{{ formatearEuros(j.importe) }}</dd>
         </div>
         <div class="dato">
-          <dt>Tarjeta</dt>
-          <dd>**** **** **** {{ j.ultimosDigitos }}</dd>
+          <dt>Método</dt>
+          <dd>{{ j.descripcion ?? ('**** **** **** ' + j.ultimosDigitos) }}</dd>
         </div>
       </dl>
 

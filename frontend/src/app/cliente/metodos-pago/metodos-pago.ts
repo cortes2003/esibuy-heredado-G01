@@ -3,7 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 
 import { DialogoConfirmacion } from '../../admin/dialogo-confirmacion/dialogo-confirmacion';
-import { MetodoPago, MetodoPagoService } from '../metodo-pago.service';
+import { MetodoPago, MetodoPagoService, TipoMetodoPago } from '../metodo-pago.service';
 
 // La tarjeta vale hasta el final del mes indicado: "10/26" vale todo octubre de 2026
 function tarjetaNoCaducada(control: AbstractControl): ValidationErrors | null {
@@ -27,6 +27,23 @@ function tarjetaNoCaducada(control: AbstractControl): ValidationErrors | null {
 export class MetodosPago implements OnInit {
   private readonly servicio = inject(MetodoPagoService);
   private readonly fb = inject(FormBuilder);
+
+  readonly tipo = signal<TipoMetodoPago>('TARJETA');
+  readonly contacto = this.fb.nonNullable.control('', Validators.required);
+
+  cambiarTipo(valor: string): void {
+    this.tipo.set(valor as TipoMetodoPago);
+    this.formulario.reset();
+    this.contacto.reset();
+    this.contacto.setValidators(valor === 'PAYPAL'
+      ? [Validators.required, Validators.email, Validators.maxLength(254)]
+      : [Validators.required, Validators.pattern(/^(?:\+34)?[67][0-9]{8}$/)]);
+    this.contacto.updateValueAndValidity();
+  }
+
+  normalizarContacto(): void {
+    if (this.tipo() === 'BIZUM') this.contacto.setValue(this.contacto.value.replace(/ /g, ''));
+  }
 
   readonly metodos = signal<MetodoPago[]>([]);
   readonly cargando = signal(true);
@@ -65,6 +82,7 @@ export class MetodosPago implements OnInit {
 
   cancelar(): void {
     this.formulario.reset();
+    this.contacto.reset();
     this.mostrarFormulario.set(false);
   }
 
@@ -74,22 +92,28 @@ export class MetodosPago implements OnInit {
   }
 
   guardar(): void {
-    if (this.formulario.invalid) {
+    this.normalizarContacto();
+    if (this.tipo() === 'TARJETA' ? this.formulario.invalid : this.contacto.invalid) {
+      this.contacto.markAsTouched();
       this.formulario.markAllAsTouched();
       return;
     }
     this.enviando.set(true);
     this.error.set(null);
-    this.servicio.anadir(this.formulario.getRawValue()).subscribe({
+    this.servicio.anadir(this.tipo() === 'TARJETA' ? this.formulario.getRawValue()
+      : this.tipo() === 'PAYPAL' ? { tipo: 'PAYPAL', correo: this.contacto.value.trim() }
+      : { tipo: 'BIZUM', telefono: this.contacto.value }).subscribe({
       next: (metodo) => {
         this.metodos.update((lista) => [...lista, metodo]);
         // Se vacía el formulario: el número y el CVV no se quedan en la página
+        this.contacto.reset();
         this.formulario.reset();
         this.mostrarFormulario.set(false);
         this.enviando.set(false);
-        this.aviso.set(`Tarjeta acabada en ${metodo.ultimosDigitos} añadida.`);
+        this.aviso.set(`Método ${metodo.descripcion ?? metodo.ultimosDigitos} añadido.`);
       },
       error: (e) => {
+        this.contacto.reset();
         this.formulario.controls.numeroTarjeta.reset();
         this.formulario.controls.cvv.reset();
         this.mostrarError(e);
@@ -107,7 +131,7 @@ export class MetodosPago implements OnInit {
         this.metodos.update((lista) => lista.filter((m) => m.id !== metodo.id));
         this.metodoAEliminar.set(null);
         this.eliminando.set(null);
-        this.aviso.set(`Tarjeta acabada en ${metodo.ultimosDigitos} eliminada.`);
+        this.aviso.set(`Método ${metodo.descripcion ?? metodo.ultimosDigitos} eliminado.`);
       },
       error: (e) => {
         this.mostrarError(e);

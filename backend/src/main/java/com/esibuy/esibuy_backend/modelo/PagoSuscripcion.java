@@ -19,6 +19,11 @@ public class PagoSuscripcion {
     @Field(name = "idMetodoPago", targetType = FieldType.OBJECT_ID)
     private String idMetodoPago;
 
+    private TipoMetodoPago tipo;
+    private String descripcion;
+    public TipoMetodoPago getTipo() { return tipo == null ? TipoMetodoPago.TARJETA : tipo; }
+    public String getDescripcion() { return descripcion == null ? "**** **** **** " + ultimosDigitos : descripcion; }
+
     @Id
     private String id;
     @Field(name = "idCliente", targetType = FieldType.OBJECT_ID)
@@ -47,6 +52,12 @@ public class PagoSuscripcion {
     public PagoSuscripcion(String idCliente, String idMetodoPago, String ultimosDigitos, double importe, Instant fecha) {
         this(idCliente, ultimosDigitos, importe, fecha);
         this.idMetodoPago = idMetodoPago;
+    }
+
+    public PagoSuscripcion(String idCliente, MetodoPago metodo, double importe, Instant fecha) {
+        this(idCliente, metodo.getId(), metodo.getUltimosDigitos(), importe, fecha);
+        this.tipo = metodo.getTipo();
+        this.descripcion = metodo.getDescripcion();
     }
 
     public String getIdMetodoPago() { return idMetodoPago; }

@@ -39,9 +39,20 @@ public class ServicioMetodoPago {
     private final RepositorioMetodoPago repositorio;
     private final Clock reloj;
     private final CifradorTarjetas cifrador;
+    private final com.esibuy.esibuy_backend.seguridad.CifradorContactosPago contactos;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ServicioMetodoPago(RepositorioMetodoPago repositorio, Clock reloj, CifradorTarjetas cifrador,
+            com.esibuy.esibuy_backend.seguridad.CifradorContactosPago contactos) {
+        this.repositorio = repositorio;
+        this.reloj = reloj;
+        this.cifrador = cifrador;
+        this.contactos = contactos;
+    }
 
     public ServicioMetodoPago(RepositorioMetodoPago repositorio, Clock reloj,
             CifradorTarjetas cifrador) {
+        this.contactos = new com.esibuy.esibuy_backend.seguridad.CifradorContactosPago("");
         this.cifrador = cifrador;
         this.repositorio = repositorio;
         this.reloj = reloj;
@@ -59,6 +70,12 @@ public class ServicioMetodoPago {
     public MetodoPagoDTO anadir(String idCliente, MetodoPagoAltaDTO datos) {
         if (datos == null) {
             throw new MetodoPagoInvalidoException("Faltan los datos del metodo de pago");
+        }
+        if (datos.tipo() != null && datos.tipo() != com.esibuy.esibuy_backend.modelo.TipoMetodoPago.TARJETA) {
+            return anadirContacto(idCliente, datos);
+        }
+        if (datos.correo() != null || datos.telefono() != null) {
+            throw new MetodoPagoInvalidoException("Los campos no corresponden al metodo elegido");
         }
         String titular = datos.titular() == null ? "" : datos.titular().trim();
         if (titular.isEmpty() || titular.length() > LONGITUD_MAXIMA_TITULAR) {
@@ -99,6 +116,41 @@ public class ServicioMetodoPago {
         return aDTO(guardado);
     }
 
+    private MetodoPagoDTO anadirContacto(String cliente, MetodoPagoAltaDTO datos) {
+        if (datos.numeroTarjeta() != null || datos.cvv() != null || datos.caducidad() != null || datos.titular() != null) {
+            throw new MetodoPagoInvalidoException("Los campos no corresponden al metodo elegido");
+        }
+        String contacto;
+        String descripcion;
+        if (datos.tipo() == com.esibuy.esibuy_backend.modelo.TipoMetodoPago.PAYPAL) {
+            contacto = datos.correo() == null ? "" : datos.correo().trim();
+            if (datos.telefono() != null || contacto.length() > 254
+                    || !contacto.matches("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+")
+                    || contacto.startsWith(".") || contacto.contains("..") || contacto.contains(".@")) {
+                throw new MetodoPagoInvalidoException("Indica un correo PayPal valido");
+            }
+            descripcion = "PayPal " + contacto.charAt(0) + "***@" + contacto.charAt(contacto.indexOf('@') + 1) + "***";
+        } else {
+            contacto = datos.telefono() == null ? "" : datos.telefono().replace(" ", "");
+            if (contacto.startsWith("+34")) contacto = contacto.substring(3);
+            if (datos.correo() != null || !contacto.matches("[67][0-9]{8}")) {
+                throw new MetodoPagoInvalidoException("Indica un movil español de nueve cifras que empiece por 6 o 7");
+            }
+            descripcion = "Bizum *** *** " + contacto.substring(6);
+        }
+        if (repositorio.contarPorCliente(new ObjectId(cliente)) >= MAXIMO_POR_CLIENTE) {
+            throw new MetodoPagoInvalidoException("Como maximo puedes guardar " + MAXIMO_POR_CLIENTE + " metodos de pago");
+        }
+        String id = new ObjectId().toHexString();
+        MetodoPago nuevo = MetodoPago.contacto(id, cliente, datos.tipo(),
+                contactos.cifrar(contacto, datos.tipo() + ":" + id), descripcion, reloj.instant());
+        try {
+            return aDTO(repositorio.save(nuevo));
+        } catch (DataAccessException e) {
+            throw new ServicioNoDisponibleException(null);
+        }
+    }
+
     // HU-24.3 Eliminar metodo de pago (solo uno propio)
     public void eliminar(String idCliente, String idMetodoPago) {
         if (idMetodoPago == null || !ObjectId.isValid(idMetodoPago)) {
@@ -118,6 +170,6 @@ public class ServicioMetodoPago {
     }
 
     private static MetodoPagoDTO aDTO(MetodoPago metodo) {
-        return new MetodoPagoDTO(metodo.getId(), metodo.getTitular(), metodo.getUltimosDigitos(), metodo.getCaducidad(), metodo.isPendienteRegistro());
+        return new MetodoPagoDTO(metodo.getId(), metodo.getTitular(), metodo.getUltimosDigitos(), metodo.getCaducidad(), metodo.isPendienteRegistro(), metodo.getTipo(), metodo.getDescripcion());
     }
 }

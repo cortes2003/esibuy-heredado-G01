@@ -29,6 +29,29 @@ class TarjetasHu18MongoTest {
             .withCopyFileToContainer(MountableFile.forHostPath(Path.of("scripts_auxiliares/migracion-tarjetas-hu18.js")),
                     "/tmp/hu18.js");
 
+    @Test void cpPag07_persistenciaContactosSinDatosEnClaro() {
+        try (var cliente = MongoClients.create(mongo.getReplicaSetUrl())) {
+            var template = new MongoTemplate(cliente, "hu17_contactos");
+            var repositorio = new MongoRepositoryFactory(template).getRepository(RepositorioMetodoPago.class);
+            String clave = java.util.Base64.getEncoder().encodeToString(new byte[32]);
+            var servicio = new ServicioMetodoPago(repositorio, Clock.systemUTC(), new CifradorTarjetas(clave),
+                    new com.esibuy.esibuy_backend.seguridad.CifradorContactosPago(clave));
+            String propietario = new ObjectId().toHexString();
+            for (var tipo : List.of(com.esibuy.esibuy_backend.modelo.TipoMetodoPago.PAYPAL,
+                    com.esibuy.esibuy_backend.modelo.TipoMetodoPago.BIZUM)) {
+                var alta = new MetodoPagoAltaDTO(null, null, null, null, tipo,
+                        tipo == com.esibuy.esibuy_backend.modelo.TipoMetodoPago.PAYPAL ? "prueba@example.test" : null,
+                        tipo == com.esibuy.esibuy_backend.modelo.TipoMetodoPago.BIZUM ? "612345678" : null);
+                var dto = servicio.anadir(propietario, alta);
+                var documento = template.getCollection("metodosPago").find(new Document("_id", new ObjectId(dto.id()))).first();
+                assertThat(documento.toJson()).doesNotContain("prueba@example.test", "612345678");
+                assertThat(documento.getString("contactoCifrado")).startsWith("v1:");
+                assertThat(repositorio.findById(dto.id()).orElseThrow().getTipo()).isEqualTo(tipo);
+                assertThat(repositorio.buscarDelCliente(new ObjectId(dto.id()), new ObjectId())).isEmpty();
+            }
+        }
+    }
+
     @Test void cpTar09_persistenciaCifradaYConsultaPorPropietario() {
         try (var cliente = MongoClients.create(mongo.getReplicaSetUrl())) {
             var template = new MongoTemplate(cliente, "hu18_persistencia");
