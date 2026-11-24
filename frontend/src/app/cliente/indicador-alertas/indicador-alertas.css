@@ -1,0 +1,127 @@
+:host {
+  display: block;
+}
+.campana {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.campana svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.campana:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.contador {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.3rem;
+  min-width: 1.25rem;
+  padding: 0.1rem 0.25rem;
+  border-radius: 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.resumen {
+  box-sizing: border-box;
+  position: absolute;
+  right: 1rem;
+  top: 100%;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: min(38rem, calc(100dvh - 10rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+p {
+  margin: 0.8rem 0 0;
+}
+.resumen button {
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--cream);
+  color: var(--ink);
+  cursor: pointer;
+}
+.lista-alertas {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.lista-alertas li {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.lista-alertas li.nueva {
+  border-left: 4px solid var(--coral);
+  background: var(--cream);
+}
+.lista-alertas a {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: inherit;
+}
+.lista-alertas a:hover .ver-producto {
+  text-decoration: underline;
+}
+.lista-alertas a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.estado {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.estado-nueva {
+  background: var(--ink);
+  color: var(--paper);
+}
+.nueva .mensaje {
+  font-weight: 700;
+}
+time {
+  font-size: 0.8rem;
+}
+.ver-producto {
+  font-size: 0.85rem;
+  font-weight: 700;
+}

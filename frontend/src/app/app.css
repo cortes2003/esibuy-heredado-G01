@@ -5,6 +5,14 @@
   background: var(--paper);
 }
 
+@media (min-width: 800px) and (max-width: 1099px) {
+  .con-alertas .nav-desktop,
+  .con-alertas .actions .usuario,
+  .con-alertas .actions > .btn { display: none; }
+  .con-alertas .menu-btn { display: grid; }
+  .con-alertas .nav-mobile { display: grid; }
+}
+
 .topbar {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
