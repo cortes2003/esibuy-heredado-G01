@@ -19,11 +19,13 @@ import {
   condicionesAceptadas,
   contrasenasCoinciden,
   contrasenaValida,
+  dniValido,
   emailValido,
   fechaNacimientoValida,
   telefonoOpcional,
   textoObligatorio,
 } from './registro-validadores';
+
 
 // Pasos del registro: los datos; el QR del 2FA con su primer código; y los códigos de recuperación (se ven una sola vez).
 type FaseRegistro = 'datos' | 'verificacion' | 'codigos';
@@ -115,7 +117,7 @@ export class Registro {
     {
       nombre: ['', [textoObligatorio()]],
       apellidos: ['', [textoObligatorio()]],
-      dni: ['', [textoObligatorio()]],
+      dni: ['', [dniValido()]],
       email: ['', [emailValido()]],
       telefono: ['', [telefonoOpcional()]],
       fechaNacimiento: ['', [fechaNacimientoValida()]],
@@ -158,6 +160,11 @@ export class Registro {
 
   elegirRol(rol: RolRegistro): void {
     this.rol.set(rol);
+    this.form.controls.dni.setValidators([
+      dniValido(rol === 'vendedor'),
+    ]);
+    this.form.controls.dni.updateValueAndValidity();
+
     this.errorGeneral.set(null);
     this.form.controls.avatar.setValue('');
     const { fechaNacimiento, nombreComercial, categoriaPrincipalId } = this.form.controls;

@@ -21,13 +21,14 @@ public record PerfilDTO(
 
     public static PerfilDTO desde(Usuario usuario) {
         PerfilUsuario perfil = usuario.getPerfil();
+
         return new PerfilDTO(
                 usuario.getId(),
                 usuario.getEmail(),
                 usuario.getRoles().get(0).name(),
                 perfil.getNombre(),
                 perfil.getApellidos(),
-                perfil.getDni(),
+                DniProtegido.enmascarar(perfil.getDni()),
                 perfil.getFechaNacimiento(),
                 perfil.getTelefono(),
                 perfil.getAvatarUrl(),

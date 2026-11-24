@@ -141,6 +141,7 @@ public class ServicioGestionUsuarios {
         return PaginaDTO.desde(buscarPagina(rol, estado, texto, pageable).map(UsuarioDTO::desde));
     }
 
+
     public UsuarioDTO modificar(String id, SolicitudModificacionUsuarioDTO solicitud) {
         String nombre = Normalizador.texto(solicitud.nombre());
         String apellidos = Normalizador.texto(solicitud.apellidos());
@@ -152,83 +153,153 @@ public class ServicioGestionUsuarios {
         String avatar = Normalizador.texto(solicitud.avatar());
         LocalDate fechaNacimiento = solicitud.fechaNacimiento();
 
-        // fromato de los campos
+        // 1) Validacion del formato de los campos
         int max = ServicioRegistro.LONGITUD_MAXIMA_CAMPO_TEXTO;
         ErroresValidacion errores = new ErroresValidacion();
+
         ReglasCampos.validarTextoObligatorio(CAMPO_NOMBRE, nombre, max, errores);
         ReglasCampos.validarTextoObligatorio(CAMPO_APELLIDOS, apellidos, max, errores);
-        ReglasCampos.validarTextoOpcional(CAMPO_DNI, dni, max, errores);
         ReglasCampos.validarTelefono(CAMPO_TELEFONO, telefono, errores);
         ReglasCampos.validarTextoOpcional(CAMPO_SEDE, sede, max, errores);
         ReglasCampos.validarTextoOpcional(CAMPO_NOMBRE_COMERCIAL, nombreComercial, max, errores);
+
         if (fechaNacimiento != null) {
-            ReglasCampos.validarFechaNacimiento(CAMPO_FECHA_NACIMIENTO, fechaNacimiento,
-                    LocalDate.now(reloj.withZone(ZONA_APLICACION)), errores);
+            ReglasCampos.validarFechaNacimiento(
+                    CAMPO_FECHA_NACIMIENTO,
+                    fechaNacimiento,
+                    LocalDate.now(reloj.withZone(ZONA_APLICACION)),
+                    errores);
         }
+
         if (categoriaPrincipalId != null) {
-            ReglasCampos.validarCategoriaPrincipal(CAMPO_CATEGORIA_PRINCIPAL, categoriaPrincipalId, errores);
+            ReglasCampos.validarCategoriaPrincipal(
+                    CAMPO_CATEGORIA_PRINCIPAL,
+                    categoriaPrincipalId,
+                    errores);
         }
+
         if (avatar != null && !catalogoAvatares.esAvatarValido(avatar)) {
             errores.anadir(CAMPO_AVATAR, CodigoError.AVATAR_NO_PERMITIDO);
         }
+
+        // 2) Buscar al usuario y comprobar su rol
+        Usuario usuario = buscarUsuario(id);
+
+        boolean esVendedor = usuario.getRoles().contains(Rol.VENDEDOR);
+        boolean esCliente = usuario.getRoles().contains(Rol.CLIENTE)
+                || usuario.getRoles().contains(Rol.PREMIUM);
+
+        // 3) Validacion del DNI segun el tipo de usuario
+        // Si no se proporciona un DNI nuevo, se mantiene
+        // el comportamiento de campo opcional.
+        if (dni != null) {
+            if (esVendedor) {
+                ReglasCampos.validarDniOCif(
+                        CAMPO_DNI, dni, errores);
+            } else {
+                ReglasCampos.validarDni(
+                        CAMPO_DNI, dni, errores);
+            }
+        }
+
         errores.lanzarSiHay();
 
-        Usuario usuario = buscarUsuario(id);
-        boolean esVendedor = usuario.getRoles().contains(Rol.VENDEDOR);
-        boolean esCliente = usuario.getRoles().contains(Rol.CLIENTE) || usuario.getRoles().contains(Rol.PREMIUM);
-        // solo se aplican los campos propios de cada tipo de usuario
-        if(!esCliente){
+        // 4) Solo se aplican campos propios de cada rol
+        if (!esCliente) {
             fechaNacimiento = null;
         }
-        if(!esVendedor){
+
+        if (!esVendedor) {
             nombreComercial = null;
             categoriaPrincipalId = null;
         }
 
-        // 2) Comprobaciones contra la BBDD
+        // 5) Comprobaciones contra la BBDD
         ErroresValidacion erroresExternos = new ErroresValidacion();
-        // Si el vendedor mantiene su propio nombre, no cuenta como duplicado
+
         if (nombreComercial != null
-                && !nombreComercial.equalsIgnoreCase(usuario.getPerfil().getNombreComercial())
-                && repositorioUsuario.existePorNombreComercial(Normalizador.claveNombreComercial(nombreComercial))) {
-            erroresExternos.anadir(CAMPO_NOMBRE_COMERCIAL, CodigoError.NOMBRE_COMERCIAL_DUPLICADO);
+                && !nombreComercial.equalsIgnoreCase(
+                        usuario.getPerfil().getNombreComercial())
+                && repositorioUsuario.existePorNombreComercial(
+                        Normalizador.claveNombreComercial(nombreComercial))) {
+
+            erroresExternos.anadir(
+                    CAMPO_NOMBRE_COMERCIAL,
+                    CodigoError.NOMBRE_COMERCIAL_DUPLICADO);
         }
-        if (categoriaPrincipalId != null && !repositorioCategoria.existsById(categoriaPrincipalId)) {
-            erroresExternos.anadir(CAMPO_CATEGORIA_PRINCIPAL, CodigoError.CATEGORIA_INEXISTENTE);
+
+        if (categoriaPrincipalId != null
+                && !repositorioCategoria.existsById(categoriaPrincipalId)) {
+
+            erroresExternos.anadir(
+                    CAMPO_CATEGORIA_PRINCIPAL,
+                    CodigoError.CATEGORIA_INEXISTENTE);
         }
+
         erroresExternos.lanzarSiHay();
 
-        usuario.actualizarDatosPersonales(nombre, apellidos, dni, telefono, sede,
-                fechaNacimiento, nombreComercial, categoriaPrincipalId, avatar);
+        // 6) Actualizar y guardar
+        usuario.actualizarDatosPersonales(
+                nombre,
+                apellidos,
+                dni,
+                telefono,
+                sede,
+                fechaNacimiento,
+                nombreComercial,
+                categoriaPrincipalId,
+                avatar);
+
         Usuario guardado = repositorioUsuario.save(usuario);
+
         log.info("Usuario modificado: id={}", guardado.getId());
+
         return UsuarioDTO.desde(guardado);
     }
 
-     public UsuarioDTO bloquear(String id, String idSolicitante) {
-        return cambiarEstado(id, idSolicitante, PUEDEN_BLOQUEARSE, EstadoUsuario.BLOQUEADO);
+
+    public UsuarioDTO bloquear(String id, String idSolicitante) {
+        return cambiarEstado(
+                id,
+                idSolicitante,
+                PUEDEN_BLOQUEARSE,
+                EstadoUsuario.BLOQUEADO);
     }
 
     public UsuarioDTO desbloquear(String id, String idSolicitante) {
-        return cambiarEstado(id, idSolicitante, PUEDEN_DESBLOQUEARSE, EstadoUsuario.ACTIVO);
+        return cambiarEstado(
+                id,
+                idSolicitante,
+                PUEDEN_DESBLOQUEARSE,
+                EstadoUsuario.ACTIVO);
     }
 
-        /*
-     * Borrado fisico: solo se pueden eliminar otros administradores, nunca a uno mismo
-     * (asi siempre queda al menos uno). Clientes y vendedores no se eliminan desde aqui.
+    /**
+     * Borrado fisico: solo se pueden eliminar otros
+     * administradores, nunca a uno mismo.
      */
     public void eliminar(String id, String idSolicitante) {
         Usuario usuario = buscarUsuario(id);
-        if (usuario.getId().equals(idSolicitante) || !usuario.getRoles().contains(Rol.ADMIN)) {
+
+        if (usuario.getId().equals(idSolicitante)
+                || !usuario.getRoles().contains(Rol.ADMIN)) {
             throw new OperacionNoPermitidaException();
         }
-        long productos = repositorioProducto.contarPorVendedor(new ObjectId(usuario.getId()));
+
+        long productos = repositorioProducto.contarPorVendedor(
+                new ObjectId(usuario.getId()));
+
         if (productos > 0) {
-            throw new UsuarioConProductosException(usuario.getEmail(), productos);
+            throw new UsuarioConProductosException(
+                    usuario.getEmail(), productos);
         }
+
         repositorioUsuario.deleteById(usuario.getId());
+
         log.info("Usuario eliminado: id={}", usuario.getId());
     }
+
+
     /* validacion */
 
     private ErroresValidacion validarAltaAdministrador(DatosAdministrador datos) {

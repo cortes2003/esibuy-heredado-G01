@@ -233,6 +233,7 @@
                   id="dni"
                   type="text"
                   formControlName="dni"
+                  maxlength="9"
                   autocomplete="off"
                   [placeholder]="rol() === 'vendedor' ? '12345678Z o B12345678' : '12345678Z'"
                   [attr.aria-invalid]="ariaInvalid('dni')"

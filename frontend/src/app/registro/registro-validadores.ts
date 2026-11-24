@@ -16,6 +16,31 @@ const CARACTERES_PROHIBIDOS = /[<>{}$]/;
 const FORMATO_EMAIL = /^[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
 const FORMATO_TELEFONO = /^[0-9]{9}$/;
 
+const FORMATO_DNI = /^[0-9]{8}[A-Za-z]$/;
+const FORMATO_CIF = /^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$/i;
+
+export function dniValido(permiteCif = false): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const valor = control.value;
+
+    if (vacio(valor)) {
+      return { OBLIGATORIO: true };
+    }
+
+    const texto = (valor as string).trim();
+
+    if (FORMATO_DNI.test(texto)) {
+      return null;
+    }
+
+    if (permiteCif && FORMATO_CIF.test(texto)) {
+      return null;
+    }
+
+    return { FORMATO_INVALIDO: true };
+  };
+}
+
 // Composición de la contraseña, igual que el backend: un dígito 0-9, una mayúscula y una minúscula (Unicode, con
 // acentos y la ñ) y un carácter especial, que es cualquier signo de puntuación o símbolo (un emoji cuenta; los
 // espacios no).

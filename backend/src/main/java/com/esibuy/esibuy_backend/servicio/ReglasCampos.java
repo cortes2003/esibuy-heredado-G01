@@ -27,6 +27,13 @@ final class ReglasCampos{
             Pattern.compile("^[a-z0-9._%+-]+@(?:[a-z0-9]++(?:-++[a-z0-9]++)*+\\.)++[a-z]{2,}$");
     private static final Pattern FORMATO_TELEFONO = Pattern.compile("^\\d{9}$");
 
+    private static final Pattern FORMATO_DNI =
+            Pattern.compile("^[0-9]{8}[A-Za-z]$");
+
+    private static final Pattern FORMATO_CIF =
+            Pattern.compile("^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$",
+                    Pattern.CASE_INSENSITIVE);
+
     private ReglasCampos() {
     }
 
@@ -88,6 +95,46 @@ final class ReglasCampos{
             if (CARACTERES_PROHIBIDOS.matcher(valor).find()) {
                 errores.anadir(campo, CodigoError.FORMATO_INVALIDO);
             }
+        }
+    }
+
+
+    /** Comprueba el formato del DNI: ocho números y una letra. */
+    static void validarDni(
+            String campo,
+            String dni,
+            ErroresValidacion errores) {
+
+        if (dni == null || dni.isBlank()) {
+            errores.anadir(campo, CodigoError.OBLIGATORIO);
+        } else if (!FORMATO_DNI.matcher(dni).matches()) {
+            errores.anadir(campo, CodigoError.FORMATO_INVALIDO);
+        }
+    }
+
+    /** En vendedores se conserva la compatibilidad con CIF. */
+    static void validarDniOCif(
+            String campo,
+            String valor,
+            ErroresValidacion errores) {
+
+        if (valor == null || valor.isBlank()) {
+            errores.anadir(campo, CodigoError.OBLIGATORIO);
+        } else if (!FORMATO_DNI.matcher(valor).matches()
+                && !FORMATO_CIF.matcher(valor).matches()) {
+            errores.anadir(campo, CodigoError.FORMATO_INVALIDO);
+        }
+    }
+
+    /** Valida un DNI opcional cuando se proporciona. */
+    static void validarDniOpcional(
+            String campo,
+            String dni,
+            ErroresValidacion errores) {
+
+        if (dni != null && !dni.isBlank()
+                && !FORMATO_DNI.matcher(dni).matches()) {
+            errores.anadir(campo, CodigoError.FORMATO_INVALIDO);
         }
     }
 }

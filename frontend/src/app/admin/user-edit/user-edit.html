@@ -19,7 +19,22 @@
         </label>
         <label class="campo">
           DNI
-          <input type="text" [(ngModel)]="f.dni">
+          <input
+            type="text"
+            [(ngModel)]="f.dni"
+            maxlength="9"
+            autocomplete="off"
+            placeholder="Dejar vacío para conservar el actual"
+            [attr.aria-invalid]="errorDni ? 'true' : null"
+            (blur)="validarDni()"
+            (ngModelChange)="errorDni = ''"
+          >
+
+          @if (errorDni) {
+            <small class="error-dni" role="alert">
+              {{ errorDni }}
+            </small>
+          }
         </label>
         <label class="campo">
           Teléfono

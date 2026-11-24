@@ -111,6 +111,7 @@ public class ServicioRegistro {
         String codigo = Normalizador.texto(solicitud.codigoDosFactores());
 
         ErroresValidacion errores = validarFormatoComun(datos, null);
+        ReglasCampos.validarDni(CAMPO_DNI, datos.dni(), errores);
         ReglasCampos.validarFechaNacimiento(CAMPO_FECHA_NACIMIENTO, solicitud.fechaNacimiento(), hoy(), errores);
         exigirCodigo(codigo, errores);
         errores.lanzarSiHay();
@@ -134,6 +135,7 @@ public class ServicioRegistro {
         String codigo = Normalizador.texto(solicitud.codigoDosFactores());
 
         ErroresValidacion errores = validarFormatoComun(datos, nombreComercial);
+        ReglasCampos.validarDniOCif(CAMPO_DNI, datos.dni(), errores);
         ReglasCampos.validarTextoObligatorio(CAMPO_NOMBRE_COMERCIAL, nombreComercial, LONGITUD_MAXIMA_CAMPO_TEXTO, errores);
         ReglasCampos.validarCategoriaPrincipal(CAMPO_CATEGORIA_PRINCIPAL, categoriaId, errores);
         exigirCodigo(codigo, errores);
@@ -182,7 +184,6 @@ public class ServicioRegistro {
         ReglasCampos.validarTextoObligatorio(CAMPO_NOMBRE, datos.nombre(), LONGITUD_MAXIMA_CAMPO_TEXTO, errores);
         ReglasCampos.validarTextoObligatorio(CAMPO_APELLIDOS, datos.apellidos(), LONGITUD_MAXIMA_CAMPO_TEXTO,
                 errores);
-        ReglasCampos.validarTextoObligatorio(CAMPO_DNI, datos.dni(), LONGITUD_MAXIMA_CAMPO_TEXTO, errores);
         ReglasCampos.validarEmail(CAMPO_EMAIL, datos.email(), errores);
         ReglasCampos.validarTelefono(CAMPO_TELEFONO, datos.telefono(), errores);
         if (datos.avatar() != null && !catalogoAvatares.esAvatarValido(datos.avatar())) {

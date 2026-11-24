@@ -45,7 +45,10 @@ const SIN_CARACTERES_PELIGROSOS = 'No uses los caracteres < > { } $.';
 const MENSAJES_POR_CAMPO: Record<string, Record<string, string>> = {
   nombre: { FORMATO_INVALIDO: SIN_CARACTERES_PELIGROSOS },
   apellidos: { FORMATO_INVALIDO: SIN_CARACTERES_PELIGROSOS },
-  dni: { FORMATO_INVALIDO: SIN_CARACTERES_PELIGROSOS },
+  dni: {
+  FORMATO_INVALIDO:
+    'Introduce un DNI válido: 8 números y una letra.',
+},
   nombreComercial: { FORMATO_INVALIDO: SIN_CARACTERES_PELIGROSOS },
   email: {
     FORMATO_INVALIDO: 'Introduce un correo válido, como nombre@correo.es.',

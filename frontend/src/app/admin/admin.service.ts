@@ -33,7 +33,7 @@ export interface Pagina<T> {
 export interface DatosModificacion {
   nombre: string;
   apellidos: string;
-  dni: string;
+  dni: string | null;
   telefono: string;
   sede: string;
   fechaNacimiento: string | null;

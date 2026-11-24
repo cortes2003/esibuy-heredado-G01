@@ -65,6 +65,10 @@ public class PerfilUsuario {
         return dni;
     }
 
+    public void establecerDniDescifrado(String dni) {
+        this.dni = dni;
+    }
+
     public LocalDate getFechaNacimiento() {
         return fechaNacimiento;
     }
