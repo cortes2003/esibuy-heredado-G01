@@ -119,6 +119,23 @@ npm run build
 `$env:SONAR_TOKEN="<token>"` y ejecutar `sonar-scanner` dentro de `backend/` y de `frontend/` (requiere VPN UCLM).
 Los tokens no están en los `sonar-project.properties`.
 
+## HU-19: recomendaciones en Home
+
+Home muestra hasta cinco productos activos. Para visitantes y clientes sin señales se ordenan por ObjectId descendente (el modelo no tiene fecha de alta). Para clientes se suman una vez por señal: producto favorito 50, producto en lista 40, categoría favorita 30, búsqueda 25, categoría de favorito 20, categoría de lista 15 y categoría comprada 10. El desempate y el relleno usan el mismo orden reciente. Se excluyen los productos Premium salvo para clientes Premium; el stock no es un filtro. Las compras canceladas no aportan señales.
+
+Se consideran las últimas veinte búsquedas distintas dentro de las últimas 48 horas, por nombre de producto, tienda o categoría. Solo se registran búsquedas explícitas del catálogo de clientes autenticados. Se normalizan acentos, espacios y mayúsculas, conservando frases y modelos habituales. Se descartan patrones de correo, teléfono, identificadores largos y secretos; este filtro preventivo no identifica toda posible información personal escrita en texto libre. Se almacena únicamente el cliente, el término normalizado y la fecha, con un identificador derivado para deduplicar; repetir el término renueva su fecha como máximo cada cinco minutos. No se registran términos en logs. Un fallo al guardarlos no impide buscar.
+
+Antes de habilitar el historial en una base, preparar sus índices con `backend/scripts_auxiliares/migracion-recomendaciones.js`. El script usa la base seleccionada, simula por defecto y rechaza índices incompatibles sin sustituirlos. Ejemplo **solo sobre una base local aislada**, desde la raíz:
+
+```bash
+mongosh "mongodb://localhost:27018/hu19_pruebas" --file backend/scripts_auxiliares/migracion-recomendaciones.js
+mongosh "mongodb://localhost:27018/hu19_pruebas" --eval 'globalThis.HU19_APLICAR=true' --file backend/scripts_auxiliares/migracion-recomendaciones.js
+```
+
+El índice TTL de `fecha` elimina documentos tras 172800 segundos, con el retardo habitual del monitor de MongoDB. La consulta excluye inmediatamente las búsquedas que cumplen 48 horas, aunque aún no se hayan eliminado. El segundo índice es `{idCliente: 1, fecha: -1}`. No se aplican migraciones automáticamente al arrancar ni sobre Atlas compartido.
+
+Comprobación manual: abrir `/` sin sesión; iniciar sesión como cliente, añadir una categoría favorita, marcar favoritos, crear una lista o buscar un producto y volver a `/`. Comprobar que cambian las prioridades, no hay duplicados y aparecen como máximo cinco tarjetas. Comparar otra cuenta y una cuenta Premium; un producto inactivo nunca aparece y uno agotado sigue siendo elegible. Con sesión, las tarjetas conservan los controles de favoritos/listas y el acceso a la ficha; sin sesión enlazan al acceso. La caducidad exacta, el aislamiento y la idempotencia del índice se verifican con `RecomendacionesMongoTest` en Testcontainers.
+
 ## HU-18: tarjetas cifradas
 
 Las nuevas tarjetas requieren `ESIBUY_TARJETAS_ENCRYPTION_KEY` (32 bytes aleatorios en Base64, conservados entre arranques e independientes del pepper). No hay clave predeterminada; sin ella las altas fallan sin persistir. Las tarjetas heredadas requieren volver a registrarse. Configuración, migración manual con simulación, pruebas y límites en [docs/HU-18-tarjetas.md](docs/HU-18-tarjetas.md). No ejecutar la migración sobre Atlas compartido.
