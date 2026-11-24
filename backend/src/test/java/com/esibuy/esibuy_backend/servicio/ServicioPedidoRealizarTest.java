@@ -170,6 +170,49 @@ class ServicioPedidoRealizarTest {
         assertThat(pedidoGuardado().getDireccionEnvio().getCodigoPostal()).isEqualTo("13001");
     }
 
+    // ---------- HU-15 T15.5: el servidor revalida la direccion escrita a mano al pagar (CP-DIR-37 a CP-DIR-40) ----------
+
+    @ParameterizedTest
+    @ValueSource(strings = {"223", "12 34", "---", "<script>alert(1)</script>", "Calle {x}", "Calle $ne", "Calle;DROP"})
+    void CP_DIR_37_realizarConCalleSinLetrasOConCaracteresPeligrosos_lanzaExcepcionSinTocarElCarrito(String calle) {
+        assertThatThrownBy(() -> servicio.realizar(ID_CLIENTE, false, new DireccionEnvioDTO(calle, "Ciudad Real", "13001")))
+                .isInstanceOf(PedidoInvalidoException.class)
+                .hasMessage(ServicioPedido.MENSAJE_CALLE_NO_VALIDA);
+        verifyNoInteractions(repositorioCarrito, repositorioPedido);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"232333", "28 001", "...", "Madrid 2", "<b>Madrid</b>", "Mad$rid"})
+    void CP_DIR_38_realizarConCiudadSinLetrasOConNumerosOSimbolos_lanzaExcepcionSinTocarElCarrito(String ciudad) {
+        assertThatThrownBy(() -> servicio.realizar(ID_CLIENTE, false, new DireccionEnvioDTO("Calle Mayor 1", ciudad, "13001")))
+                .isInstanceOf(PedidoInvalidoException.class)
+                .hasMessage(ServicioPedido.MENSAJE_CIUDAD_NO_VALIDA);
+        verifyNoInteractions(repositorioCarrito, repositorioPedido);
+    }
+
+    @Test
+    void CP_DIR_39_realizarAceptaLaLineaDeCalleConNumeroYPisoQueGeneraElFormulario() {
+        carritoCon(ID_TECLADO, 1, ID_RATON, 1);
+        productosEnBaseDeDatos(true);
+        when(repositorioPedido.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        servicio.realizar(ID_CLIENTE, false, new DireccionEnvioDTO("Calle 2 de Mayo 5, 2ºB", "San Sebastián", "20001"));
+
+        assertThat(pedidoGuardado().getDireccionEnvio().getCalle()).isEqualTo("Calle 2 de Mayo 5, 2ºB");
+        assertThat(pedidoGuardado().getDireccionEnvio().getCiudad()).isEqualTo("San Sebastián");
+    }
+
+    @Test
+    void CP_DIR_40_realizarConCalleOCiudadDemasiadoLargas_siguenRechazandose() {
+        assertThatThrownBy(() -> servicio.realizar(ID_CLIENTE, false,
+                new DireccionEnvioDTO("C".repeat(151), "Ciudad Real", "13001")))
+                .isInstanceOf(PedidoInvalidoException.class).hasMessage(ServicioPedido.MENSAJE_DIRECCION_LARGA);
+        assertThatThrownBy(() -> servicio.realizar(ID_CLIENTE, false,
+                new DireccionEnvioDTO("Calle Mayor 1", "C".repeat(81), "13001")))
+                .isInstanceOf(PedidoInvalidoException.class).hasMessage(ServicioPedido.MENSAJE_DIRECCION_LARGA);
+        verifyNoInteractions(repositorioCarrito, repositorioPedido);
+    }
+
     // ---------- Ayudas ----------
 
     private void carritoCon(String idProducto1, int cantidad1, String idProducto2, int cantidad2) {

@@ -34,7 +34,7 @@ import com.esibuy.esibuy_backend.servicio.ResultadoAutenticacion;
 import com.mongodb.client.model.Filters;
 
 /**
- * HU-15 T15.4 (CP-DIR-33 a CP-DIR-36). /api/cliente/direcciones de punta a punta con MongoDB real: una direccion
+ * HU-15 T15.4 y T15.5 (CP-DIR-33 a CP-DIR-36 y CP-DIR-41 a CP-DIR-45). /api/cliente/direcciones de punta a punta con MongoDB real: una direccion
  * valida se guarda recortada, una invalida devuelve 400 con los errores por campo y no toca la base, y editar una
  * direccion existente aplica las mismas reglas sin perder la direccion anterior.
  */
@@ -127,7 +127,7 @@ class DireccionesApiIntegracionMongoTest extends IntegracionLoginBase {
         String creada = mvc.perform(post(RUTA).session(cliente.sesion()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(valido()))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String id = new Document(Document.parse(creada)).getString("id");
+        String id = Document.parse(creada).getString("id");
 
         mvc.perform(put(RUTA + "/" + id).session(cliente.sesion()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpo("Ana", "Calle Mayor", "12B", null, "13001", "Madrid", "Madrid")))
@@ -159,6 +159,81 @@ class DireccionesApiIntegracionMongoTest extends IntegracionLoginBase {
                 .andExpect(jsonPath("$.errores.codigoPostal[0]").value("OBLIGATORIO"))
                 .andExpect(jsonPath("$.errores.ciudad[0]").value("OBLIGATORIO"))
                 .andExpect(jsonPath("$.errores.provincia[0]").value("OBLIGATORIO"));
+        assertThat(contar(cliente)).isZero();
+    }
+
+    // ---------- HU-15 T15.5: seguridad en el servidor (CP-DIR-41 a CP-DIR-45) ----------
+
+    @Test
+    void CP_DIR_41_editarUnaDireccionAjena_devuelve404YNoLaModifica() throws Exception {
+        Cuenta duena = cuenta(Rol.CLIENTE);
+        Cuenta intrusa = cuenta(Rol.CLIENTE);
+        String creada = mvc.perform(post(RUTA).session(duena.sesion()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(valido()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = Document.parse(creada).getString("id");
+
+        mvc.perform(put(RUTA + "/" + id).session(intrusa.sesion()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo("Eva", "Calle Falsa", "1", null, "13001", "Madrid", "Madrid")))
+                .andExpect(status().isNotFound());
+        assertThat(mongo.getCollection("direcciones").find(Filters.eq("_id", new ObjectId(id))).first()
+                .getString("calle")).isEqualTo("Calle 2 de Mayo");
+    }
+
+    @Test
+    void CP_DIR_42_sinTokenCsrf_laPeticionSeRechazaYNoSeGuardaNada() throws Exception {
+        Cuenta cliente = cuenta(Rol.CLIENTE);
+
+        mvc.perform(post(RUTA).session(cliente.sesion()).contentType(MediaType.APPLICATION_JSON).content(valido()))
+                .andExpect(status().isForbidden());
+        assertThat(contar(cliente)).isZero();
+    }
+
+    @Test
+    void CP_DIR_43_soloClientesYPremiumPuedenGuardarDirecciones_yHaceFaltaSesion() throws Exception {
+        for (Rol rol : List.of(Rol.VENDEDOR, Rol.ADMIN)) {
+            mvc.perform(post(RUTA).session(cuenta(rol).sesion()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content(valido()))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(post(RUTA).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(valido()))
+                .andExpect(status().isUnauthorized());
+        assertThat(mongo.getCollection("direcciones").countDocuments(Filters.in("idUsuario", cuentas))).isZero();
+    }
+
+    @Test
+    void CP_DIR_44_elUsuarioSaleSiempreDeLaSesion_yUnaPropiedadExtraSeRechaza() throws Exception {
+        Cuenta cliente = cuenta(Rol.CLIENTE);
+        Cuenta otra = cuenta(Rol.CLIENTE);
+        String conOtroUsuario = Document.parse(valido()).append("idUsuario", otra.id().toHexString()).toJson();
+
+        mvc.perform(post(RUTA).session(cliente.sesion()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(conOtroUsuario))
+                .andExpect(status().isBadRequest());
+        assertThat(contar(cliente)).isZero();
+        assertThat(contar(otra)).isZero();
+
+        mvc.perform(post(RUTA).session(cliente.sesion()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(valido()))
+                .andExpect(status().isCreated());
+        assertThat(contar(cliente)).isEqualTo(1);
+        assertThat(contar(otra)).isZero();
+    }
+
+    @Test
+    void CP_DIR_45_operadoresNoSqlYTiposInesperadosEnLosCampos_seRechazanSinGuardar() throws Exception {
+        Cuenta cliente = cuenta(Rol.CLIENTE);
+        String[] cuerpos = {
+            "{\"destinatario\":\"Ana\",\"calle\":{\"$ne\":\"\"},\"numero\":\"5\",\"codigoPostal\":\"13001\","
+                    + "\"ciudad\":\"Madrid\",\"provincia\":\"Madrid\",\"predeterminada\":false}",
+            cuerpo("Ana", "{\"$gt\":\"\"}", "5", null, "13001", "Madrid", "Madrid"),
+            cuerpo("Ana", "Calle Mayor", "5", null, "13001", "Madrid\u0000", "Madrid"),
+        };
+        for (String cuerpo : cuerpos) {
+            mvc.perform(post(RUTA).session(cliente.sesion()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content(cuerpo))
+                    .andExpect(status().isBadRequest());
+        }
         assertThat(contar(cliente)).isZero();
     }
 }

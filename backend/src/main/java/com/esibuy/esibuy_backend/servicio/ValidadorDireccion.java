@@ -47,6 +47,16 @@ final class ValidadorDireccion {
     }
 
     /** Solo cifras (1 a 5): "mm", "12B" o "s/n" no valen. Si no son todo cifras, el error es SOLO_NUMEROS. */
+    /** Calle ya recortada (la usa tambien el pedido con la direccion escrita a mano): con letras y solo caracteres de calle. */
+    static boolean esCalleValida(String calle) {
+        return TIENE_LETRA.matcher(calle).find() && SOLO_CARACTERES_DE_CALLE.matcher(calle).matches();
+    }
+
+    /** Ciudad, provincia o destinatario ya recortados: con letras y sin cifras ni simbolos. */
+    static boolean esNombreValido(String nombre) {
+        return TIENE_LETRA.matcher(nombre).find() && SOLO_CARACTERES_DE_NOMBRE.matcher(nombre).matches();
+    }
+
     private static void validarNumero(String numero, ErroresValidacion errores) {
         if (numero == null || numero.isBlank()) {
             errores.anadir("numero", CodigoError.OBLIGATORIO);
