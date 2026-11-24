@@ -51,6 +51,10 @@ public class ServicioPedido {
     static final String MENSAJE_DIRECCION_INCOMPLETA = "Indica la calle, la ciudad y el código postal de envío";
     static final String MENSAJE_CODIGO_POSTAL_INVALIDO = "El código postal debe tener 5 números";
     static final String MENSAJE_DIRECCION_LARGA = "La dirección es demasiado larga";
+    static final String MENSAJE_CALLE_NO_VALIDA =
+            "La calle no es válida: debe llevar letras y no puede ser solo números ni contener caracteres especiales";
+    static final String MENSAJE_CIUDAD_NO_VALIDA =
+            "La ciudad no es válida: debe llevar letras y no puede contener números ni caracteres especiales";
     static final String MENSAJE_NO_CANCELABLE = "Solo se puede cancelar un pedido que aún no se ha enviado";
     static final String MENSAJE_NO_CONFIRMABLE = "Este pedido ya está finalizado o cancelado";
     static final String MENSAJE_AUN_NO_ENTREGADO =
@@ -208,6 +212,12 @@ public class ServicioPedido {
         String codigoPostal = direccion.codigoPostal().strip();
         if (calle.length() > LONGITUD_MAXIMA_CALLE || ciudad.length() > LONGITUD_MAXIMA_CIUDAD) {
             throw new PedidoInvalidoException(MENSAJE_DIRECCION_LARGA);
+        }
+        if (!ValidadorDireccion.esCalleValida(calle)) {
+            throw new PedidoInvalidoException(MENSAJE_CALLE_NO_VALIDA);
+        }
+        if (!ValidadorDireccion.esNombreValido(ciudad)) {
+            throw new PedidoInvalidoException(MENSAJE_CIUDAD_NO_VALIDA);
         }
         if (!CODIGO_POSTAL.matcher(codigoPostal).matches()) {
             throw new PedidoInvalidoException(MENSAJE_CODIGO_POSTAL_INVALIDO);

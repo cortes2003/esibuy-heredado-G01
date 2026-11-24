@@ -32,6 +32,13 @@ final class ErroresValidacion {
         return Collections.unmodifiableMap(errores);
     }
 
+    /** Lanza la excepcion que crea {@code fabrica} con los errores acumulados, si hay alguno. */
+    void lanzarSiHay(java.util.function.Function<Map<String, Set<CodigoError>>, ? extends RuntimeException> fabrica) {
+        if (hayErrores()) {
+            throw fabrica.apply(comoMapa());
+        }
+    }
+
     /** Lanza DatosRegistroInvalidosException si se ha acumulado algun error. */
     void lanzarSiHay() {
         if (hayErrores()) {

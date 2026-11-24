@@ -17,8 +17,8 @@
           <input id="destinatario" formControlName="destinatario" autocomplete="name" maxlength="100"
                  [attr.aria-invalid]="invalido('destinatario')" aria-describedby="error-destinatario" />
         </span>
-        @if (invalido('destinatario')) {
-          <p class="error-campo" id="error-destinatario">Obligatorio, máximo 100 caracteres</p>
+        @if (mensaje('destinatario'); as texto) {
+          <p class="error-campo" id="error-destinatario">{{ texto }}</p>
         }
       </div>
 
@@ -29,20 +29,20 @@
             <input id="calle" formControlName="calle" autocomplete="address-line1" maxlength="100"
                    [attr.aria-invalid]="invalido('calle')" aria-describedby="error-calle" />
           </span>
-          @if (invalido('calle')) {
-            <p class="error-campo" id="error-calle">Obligatorio, máximo 100 caracteres</p>
-          }
+          @if (mensaje('calle'); as texto) {
+          <p class="error-campo" id="error-calle">{{ texto }}</p>
+        }
         </div>
 
         <div class="campo-grupo">
           <label class="campo" for="numero">Número</label>
           <span class="entrada">
-            <input id="numero" formControlName="numero" maxlength="10"
+            <input id="numero" formControlName="numero" maxlength="5" inputmode="numeric"
                    [attr.aria-invalid]="invalido('numero')" aria-describedby="error-numero" />
           </span>
-          @if (invalido('numero')) {
-            <p class="error-campo" id="error-numero">Obligatorio, máximo 10 caracteres</p>
-          }
+          @if (mensaje('numero'); as texto) {
+          <p class="error-campo" id="error-numero">{{ texto }}</p>
+        }
         </div>
       </div>
 
@@ -50,8 +50,12 @@
         <div class="campo-grupo">
           <label class="campo" for="pisoPuerta">Piso y puerta <span class="opcional">(opcional)</span></label>
           <span class="entrada">
-            <input id="pisoPuerta" formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30" />
+            <input id="pisoPuerta" formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30"
+                   [attr.aria-invalid]="invalido('pisoPuerta')" aria-describedby="error-piso" />
           </span>
+          @if (mensaje('pisoPuerta'); as texto) {
+            <p class="error-campo" id="error-piso">{{ texto }}</p>
+          }
         </div>
 
         <div class="campo-grupo">
@@ -60,9 +64,9 @@
             <input id="codigoPostal" formControlName="codigoPostal" inputmode="numeric" autocomplete="postal-code" maxlength="5"
                    [attr.aria-invalid]="invalido('codigoPostal')" aria-describedby="error-cp" />
           </span>
-          @if (invalido('codigoPostal')) {
-            <p class="error-campo" id="error-cp">Código postal español de 5 dígitos</p>
-          }
+          @if (mensaje('codigoPostal'); as texto) {
+          <p class="error-campo" id="error-cp">{{ texto }}</p>
+        }
         </div>
 
         <div class="campo-grupo">
@@ -71,9 +75,9 @@
             <input id="ciudad" formControlName="ciudad" autocomplete="address-level2" maxlength="80"
                    [attr.aria-invalid]="invalido('ciudad')" aria-describedby="error-ciudad" />
           </span>
-          @if (invalido('ciudad')) {
-            <p class="error-campo" id="error-ciudad">Obligatorio</p>
-          }
+          @if (mensaje('ciudad'); as texto) {
+          <p class="error-campo" id="error-ciudad">{{ texto }}</p>
+        }
         </div>
 
         <div class="campo-grupo">
@@ -82,9 +86,9 @@
             <input id="provincia" formControlName="provincia" autocomplete="address-level1" maxlength="80"
                    [attr.aria-invalid]="invalido('provincia')" aria-describedby="error-provincia" />
           </span>
-          @if (invalido('provincia')) {
-            <p class="error-campo" id="error-provincia">Obligatorio</p>
-          }
+          @if (mensaje('provincia'); as texto) {
+          <p class="error-campo" id="error-provincia">{{ texto }}</p>
+        }
         </div>
       </div>
 

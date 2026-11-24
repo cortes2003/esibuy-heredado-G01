@@ -1,19 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, switchMap } from 'rxjs';
 
-import { mensajeDeError } from '../../core/mensaje-error';
+import { erroresDeCampo, mensajeDeError } from '../../core/mensaje-error';
 import { DatosDireccion, DireccionService } from '../direccion.service';
-
-const TEXTO_SEGURO = /^[^<>{}$]*$/;
-const CODIGO_POSTAL = /^(0[1-9]|[1-4][0-9]|5[0-2])[0-9]{3}$/;
-
-/** Validadores de un texto: longitud máxima, sin caracteres prohibidos y, si se pide, obligatorio */
-function texto(max: number, obligatorio = true) {
-  const reglas = [Validators.maxLength(max), Validators.pattern(TEXTO_SEGURO)];
-  return obligatorio ? [Validators.required, ...reglas] : reglas;
-}
+import { CampoDireccion, mensajeCampo, validadoresDe } from '../reglas-direccion';
 
 /** Alta y edición de una dirección. */
 @Component({
@@ -38,17 +30,28 @@ export class FormularioDireccion {
   protected readonly yaEsPredeterminada = signal(false);
 
   protected readonly formulario = this.fb.nonNullable.group({
-    destinatario: ['', texto(100)],
-    calle: ['', texto(100)],
-    numero: ['', texto(10)],
-    pisoPuerta: ['', texto(30, false)],
-    codigoPostal: ['', [Validators.required, Validators.pattern(CODIGO_POSTAL)]],
-    ciudad: ['', texto(80)],
-    provincia: ['', texto(80)],
+    destinatario: ['', validadoresDe('destinatario')],
+    calle: ['', validadoresDe('calle')],
+    numero: ['', validadoresDe('numero')],
+    pisoPuerta: ['', validadoresDe('pisoPuerta')],
+    codigoPostal: ['', validadoresDe('codigoPostal')],
+    ciudad: ['', validadoresDe('ciudad')],
+    provincia: ['', validadoresDe('provincia')],
     predeterminada: [false],
   });
 
+  /** Errores por campo que ha devuelto el servidor ({campo: [códigos]}); se quitan al cambiar ese campo */
+  protected readonly erroresServidor = signal<Record<string, string[]>>({});
+
   constructor() {
+    const campos: CampoDireccion[] = ['destinatario', 'calle', 'numero', 'pisoPuerta', 'codigoPostal', 'ciudad', 'provincia'];
+    for (const campo of campos) {
+      this.formulario.controls[campo].valueChanges.subscribe(() => {
+        if (this.erroresServidor()[campo]) {
+          this.erroresServidor.update(({ [campo]: _quitado, ...resto }) => resto);
+        }
+      });
+    }
     if (this.id) {
       this.servicio.obtener(this.id).subscribe({
         next: (d) => {
@@ -63,9 +66,18 @@ export class FormularioDireccion {
     }
   }
 
-  protected invalido(campo: keyof typeof this.formulario.controls): boolean {
+  protected invalido(campo: CampoDireccion): boolean {
+    return this.mensaje(campo) !== null;
+  }
+
+  /** Mensaje junto al campo: el del navegador (si ya se ha tocado) o, si no, el que devolvió el servidor */
+  protected mensaje(campo: CampoDireccion): string | null {
     const control = this.formulario.controls[campo];
-    return control.touched && control.invalid;
+    if (control.touched && control.invalid) {
+      return mensajeCampo(campo, control.errors);
+    }
+    const codigo = this.erroresServidor()[campo]?.[0];
+    return codigo ? mensajeCampo(campo, { [codigo]: true }) : null;
   }
 
   protected guardar(): void {
@@ -74,15 +86,25 @@ export class FormularioDireccion {
       return;
     }
     const v = this.formulario.getRawValue();
-    const datos: DatosDireccion = { ...v, pisoPuerta: v.pisoPuerta.trim() || null };
+    const datos: DatosDireccion = {
+      ...v,
+      destinatario: v.destinatario.trim(),
+      calle: v.calle.trim(),
+      numero: v.numero.trim(),
+      pisoPuerta: v.pisoPuerta.trim() || null,
+      ciudad: v.ciudad.trim(),
+      provincia: v.provincia.trim(),
+    };
     const peticion: Observable<unknown> = this.id ? this.editar(this.id, datos) : this.servicio.crear(datos);
 
     this.guardando.set(true);
     this.error.set(null);
+    this.erroresServidor.set({});
     peticion.subscribe({
       next: () => this.router.navigateByUrl(this.urlVuelta),
       error: (e) => {
         this.guardando.set(false);
+        this.erroresServidor.set(erroresDeCampo(e));
         this.error.set(mensajeDeError(e)); // 409 si está en un pedido en curso o se ha llegado al límite
       },
     });
