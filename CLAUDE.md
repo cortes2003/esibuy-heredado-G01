@@ -155,7 +155,7 @@ Decisiones del PO que el código debe respetar:
 - El historial de búsquedas (recomendaciones) se conserva 2 días (índice TTL).
 - Rendimiento: sin tiempo objetivo numérico; la aplicación y la web deben ser funcionales y rápidas en catálogo, ficha y carrito.
 
-Prefijos de CP: los nuevos son `CP-EST`, `CP-FAV`, `CP-ALE`, `CP-NOT`, `CP-APK`, `CP-PER`, `CP-RCM`, `CP-PAG`, `CP-TAR`, `CP-DIR`, `CP-INF`. Las series existentes continúan: `CP-LOG` desde 46 (la HU-13 usó CP-LOG-29 a 45), `CP-REG` desde 54 (la HU-13 usó CP-REG-53, texto de alta pendiente en `registro.html`) y `CP-SEG` desde 19 (la HU-13 usó CP-SEG-14 a 18; CP-SEG-15 a 18 son la sesión de una cuenta no activa: `ValidadorSesionUsuarioEstadoTest` y `MarcaCredencialesIntegracionMongoTest`). Los tests del flujo de login de la HU-13 están en `LoginFlujoCorreccionesIntegracionMongoTest`, `ServicioAutenticacionCuentaEnRevisionTest`, `ControladorLoginCuentaEnRevisionTest`, `MigracionEstadoEnRevisionMongoTest` y, en el frontend, `login.spec.ts` y `auth.service.spec.ts`. Ya existían `CP-REC` (recuperación de contraseña), así que las recomendaciones usan `CP-RCM`.
+Prefijos de CP (`CP-DIR` ya usado por la HU-15: CP-DIR-01 a CP-DIR-45; los siguientes empiezan en 46): los nuevos son `CP-EST`, `CP-FAV`, `CP-ALE`, `CP-NOT`, `CP-APK`, `CP-PER`, `CP-RCM`, `CP-PAG`, `CP-TAR`, `CP-DIR`, `CP-INF`. Las series existentes continúan: `CP-LOG` desde 46 (la HU-13 usó CP-LOG-29 a 45), `CP-REG` desde 54 (la HU-13 usó CP-REG-53, texto de alta pendiente en `registro.html`) y `CP-SEG` desde 19 (la HU-13 usó CP-SEG-14 a 18; CP-SEG-15 a 18 son la sesión de una cuenta no activa: `ValidadorSesionUsuarioEstadoTest` y `MarcaCredencialesIntegracionMongoTest`). Los tests del flujo de login de la HU-13 están en `LoginFlujoCorreccionesIntegracionMongoTest`, `ServicioAutenticacionCuentaEnRevisionTest`, `ControladorLoginCuentaEnRevisionTest`, `MigracionEstadoEnRevisionMongoTest` y, en el frontend, `login.spec.ts` y `auth.service.spec.ts`. Ya existían `CP-REC` (recuperación de contraseña), así que las recomendaciones usan `CP-RCM`.
 
 ## Integración continua
 
@@ -177,7 +177,6 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
 - Brechas detectadas en el código frente a las HU de mantenimiento (pendientes de implementar):
   - `PerfilDTO` devuelve el DNI completo y el DNI se guarda en texto plano sin validar el formato (HU-12).
   - No existe el 3FA. El login no exige 2FA a ADMIN ni VENDEDOR, y el registro exige 2FA también a CLIENTE, cuando debe ser opcional (HU-14).
-  - `PATRON_TEXTO_SEGURO` (`util/Constantes.java`) acepta direcciones como «223» o «mm» (HU-15).
   - `frontend/src/app/api.config.ts` y varios servicios tienen `http://localhost:8080` fijo, lo que bloquea la app móvil y HTTPS (HU-11, HU-16). `app.cors.allowed-origin` admite un solo origen.
   - Nada pone una cuenta en `EN_REVISION` (ni el alta ni la administración): el estado y su aviso en el login existen, pero falta el flujo que lo asigna.
   - `Producto` no tiene fecha de alta; las recomendaciones usarán la fecha del ObjectId (HU-19).
@@ -200,3 +199,17 @@ Entraron las HU-01, HU-05, HU-13 (completa), HU-17 y HU-18, más el análisis de
 - **Análisis de seguridad.** `analisis-seguridad-esibuy/` (árboles de ataque, casos de mal uso, pruebas e informe) y la skill `.agents/skills/esibuy-security-tutor/`: documentación, no afectan al código.
 - **Cifras de pruebas tras la integración** (según `docs/HU-18-tarjetas.md`): backend ~2719, frontend ~367.
 - **Problemas nuevos.** `docker ps` vacío con Docker Desktop abierto: los contenedores `mongo-esibuy` y `mailpit` pueden estar parados tras reiniciar; `docker compose up -d` o `.\ScriptLanzamiento.ps1`. El cambio de rama con `docs/HistoriasUsuario_Mantenimiento.docx` modificado en local funciona, pero ese fichero no debe entrar en commits de otras HU.
+
+## HU-15: correcciones de la dirección de envío (hecha)
+
+Antes, todos los campos de la dirección solo rechazaban `< > { } $`, así que «223» valía como calle, «232333» como ciudad y «mm» como número. Ahora cada campo restringe caracteres y longitud, en el servidor y en el navegador, y el error sale junto al campo.
+
+- **Reglas** (mismas en backend y frontend; el servidor siempre revalida):
+  - Calle: letras (con tilde, ñ, ü), cifras, espacios y `. , ' ’ - / º ª`; al menos una letra (`º` y `ª` no cuentan); máximo 100.
+  - Ciudad y provincia: letras, espacios y `. , ' ’ -` (sin cifras); al menos una letra; máximo 80. Destinatario: igual; máximo 100.
+  - Número: solo cifras, de 1 a 5 (no vale «12B» ni «s/n»; decisión según el criterio literal «solo admite números»). Piso y puerta: opcional; letras, cifras, espacios y `. , / - º ª`; máximo 30.
+  - Código postal: obligatorio, español 01000-52999.
+- **Backend:** `servicio/ValidadorDireccion` (reglas y códigos por campo), invocado desde `ServicioDireccion.crear/modificar` antes de tocar la base. `SolicitudDireccionDTO` ya no lleva anotaciones de Bean Validation: los errores salen como `{"errores": {campo: [códigos]}}` con `DatosDireccionInvalidosException` (hereda de `DatosInvalidosException`, 400). Códigos nuevos en `CodigoError`: `SIN_LETRAS` y `SOLO_NUMEROS`; se reutilizan `OBLIGATORIO`, `FORMATO_INVALIDO` y `LONGITUD_EXCESIVA`. `ErroresValidacion.lanzarSiHay(fábrica)` admite excepciones distintas a las de registro. `ServicioPedido.validarDireccion` (dirección escrita a mano al pagar) aplica ahora `ValidadorDireccion.esCalleValida/esNombreValido` y devuelve `PedidoInvalidoException` con `MENSAJE_CALLE_NO_VALIDA` o `MENSAJE_CIUDAD_NO_VALIDA`. Un cuerpo sin el booleano `predeterminada` sigue dando 400 de Jackson (comportamiento previo; el formulario siempre lo envía).
+- **Frontend:** `direcciones/reglas-direccion.ts` (`codigoError`, `validadoresDe`, `mensajeCampo`: un único mensaje por código, sirve para el navegador y para el servidor). Lo usan `formulario-direccion` (alta y edición, con los errores del servidor por campo que se quitan al cambiar el campo) y la dirección manual de `cliente/pagar`.
+- **Tests (CP-DIR-01 a 45):** `ValidadorDireccionTest` (01-08, 11-15), `ServicioDireccionTest` (09-10), `ControladorDireccionTest` (16-18), `reglas-direccion.spec.ts` (19-25), `formulario-direccion.spec.ts` (26-30), `pagar-direccion.spec.ts` (31-32), `DireccionesApiIntegracionMongoTest` (33-36 y 41-45, con MongoDB real: guardado recortado, 400 por campo, edición, ajena 404, CSRF, roles, usuario de la sesión y operadores NoSQL), `ServicioPedidoRealizarTest` (37-40).
+- **Sin migración ni cambio de esquema.** Las direcciones ya guardadas con datos que ahora serían inválidos no se tocan: solo fallan al editarlas.
