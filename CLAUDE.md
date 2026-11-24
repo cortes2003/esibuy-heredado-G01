@@ -171,6 +171,7 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
   - `mongorestore` no está en el `PATH` tras instalar MongoDB Database Tools hasta abrir una terminal nueva.
   - `npm start` falla con "Could not find the '@angular/build:dev-server'" si no se han instalado los paquetes: ejecutar `npm install` (o `npm ci`).
   - `npm ci` puede fallar con EPERM si hay un `ng serve` en marcha que bloquea `node_modules`: parar el servidor antes.
+  - El cargador de una línea del `.env` (el `Get-Content ... Set-Item` de arriba) **no quita las comillas**: con `ESIBUY_CORREO_PUERTO="587"` Spring recibe el valor con comillas y no arranca (`Failed to bind properties under 'esibuy.correo.puerto'`; fallan a la vez ~340 tests al lanzar `mvnw verify` con ese entorno). `.\ScriptLanzamiento.ps1` sí las quita, igual que `docker compose`. Para arrancar usa el script; para los tests basta no cargar el `.env` (CI no lo tiene) o quitar las comillas.
   - Si el puerto 8080 está ocupado, ya hay un backend en marcha: identificarlo con `netstat -ano | findstr :8080` antes de arrancar otro.
 - Los documentos `.docx` de `docs/` no están convertidos a Markdown; consultarlos directamente si hace falta el detalle de diseño.
 - Brechas detectadas en el código frente a las HU de mantenimiento (pendientes de implementar):
