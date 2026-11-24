@@ -94,17 +94,28 @@ public class ServicioCatalogo {
     }
 
     public List<ProductoClienteDTO> productosActivos(List<String> idsProductos, boolean clientePremium) {
+        return proyectarProductos(idsProductos, clientePremium, false);
+    }
+
+    public List<ProductoClienteDTO> productosParaRecomendaciones(List<String> idsProductos, boolean clientePremium) {
+        return proyectarProductos(idsProductos, clientePremium, true);
+    }
+
+    private List<ProductoClienteDTO> proyectarProductos(List<String> idsProductos, boolean clientePremium, boolean recomendaciones) {
         if (idsProductos.isEmpty()) {
             return List.of();
         }
         Map<String, Producto> porId = repositorioProducto.findAllById(idsProductos).stream()
                 .filter(producto -> Boolean.TRUE.equals(producto.getVisible()))
+                .filter(producto -> !recomendaciones || clientePremium || !Boolean.TRUE.equals(producto.getSoloPremium()))
                 .collect(Collectors.toMap(Producto::getId, producto -> producto));
         List<Producto> productos = idsProductos.stream().map(porId::get).filter(Objects::nonNull).toList();
         Map<String, String> imagenes = productos.stream().filter(producto -> producto.getImagen() != null)
                 .collect(Collectors.toMap(Producto::getId, Producto::getImagen));
         Map<String, String> nombresCategorias = nombresDeCategorias(productos);
-        Map<String, Puntuacion> puntuaciones = puntuacionesPorProducto(repositorioValoracion.findAll());
+        Map<String, Puntuacion> puntuaciones = puntuacionesPorProducto(recomendaciones
+                ? repositorioValoracion.buscarPorProductos(idsProductos.stream().map(ObjectId::new).toList())
+                : repositorioValoracion.findAll());
         Map<String, String> tiendas = nombresDeTiendas(productos);
         return productos.stream()
                 .map(producto -> aDTO(producto, imagenes, nombresCategorias, clientePremium,

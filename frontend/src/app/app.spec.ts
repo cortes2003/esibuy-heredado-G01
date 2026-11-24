@@ -36,4 +36,33 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('Descubre mejor');
   });
+  for (const rol of ['CLIENTE', 'PREMIUM']) {
+    it(`CP-RCM Home visible con sesión ${rol} y enlace Inicio`, async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      const router = TestBed.inject(Router);
+      const http = TestBed.inject(HttpTestingController);
+      const navegacion = router.navigateByUrl('/');
+      await new Promise(resolve => setTimeout(resolve));
+      http.expectOne(r => r.url.endsWith('/api/auth/me')).flush({ id: 'u1', nombre: 'Ana', email: 'a@example.test', rol });
+      await navegacion;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(fixture.nativeElement.textContent).toContain('Recomendados para ti');
+      const enlaces = Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+      const inicio = enlaces.find(a => a.textContent?.trim() === 'Inicio');
+      expect(inicio?.getAttribute('href')).toBe('/');
+      expect(inicio?.nextElementSibling?.textContent).toContain('Catálogo');
+      await router.navigateByUrl('/login');
+      fixture.detectChanges();
+      inicio?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(router.url).toBe('/');
+      expect(fixture.nativeElement.textContent).toContain('Recomendados para ti');
+      expect(fixture.nativeElement.querySelector('app-home main')).not.toBeNull();
+      http.match(() => true).filter(r => !r.cancelled).forEach(r => r.flush(r.request.url.endsWith('/ids') || r.request.url.endsWith('/recomendaciones') ? [] : {}));
+    });
+  }
+
 });
