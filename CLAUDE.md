@@ -130,8 +130,8 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
 - Administración: `ServicioGestionUsuarios` (no se borra un vendedor con productos), `ServicioProductoAdmin`, `ServicioCategoria`.
 
 Mapa de API (prefijo `/api`):
-- Públicas: `/auth/**`, `/registro/**`, `/public/**`.
-- Cliente: `/cliente/alertas` (GET lista y GET `/{idAlerta}`, HU-05), `/pedidos/{id}/pago` (GET justificante, HU-17), `/catalogo`, `/carrito`, `/favoritos`, `/cliente/listas`, `/cliente/direcciones`, `/metodos-pago`, `/pago`, `/pedidos`, `/cliente/suscripcion/premium`, `/cliente/categorias-favoritas` (GET y PUT, solo CLIENTE y PREMIUM).
+- Públicas: `/auth/**`, `/registro/**`, `/public/**` (incluye `GET /public/recomendaciones`, HU-19).
+- Cliente: `/cliente/alertas` (GET lista y GET `/{idAlerta}`, HU-05), `/pedidos/{id}/pago` (GET justificante, HU-17), `/catalogo`, `/carrito`, `/favoritos`, `/cliente/listas`, `/cliente/direcciones`, `/metodos-pago`, `/pago`, `/pedidos`, `/cliente/suscripcion/premium`, `/cliente/categorias-favoritas` (GET y PUT, solo CLIENTE y PREMIUM), `POST /cliente/busquedas` y `GET /cliente/recomendaciones` (HU-19, solo CLIENTE y PREMIUM).
 - Vendedor: `/vendedor/productos`, `/vendedor/pedidos`, `/vendedor/estadisticas/productos-vendidos` (GET, HU-01).
 - Admin: `/admin/usuarios`, `/admin/categorias`, `/admin/productos`.
 - Sesión y cuenta: `/auth/me`, `/auth/logout`, `/2fa/**`, `/perfil`.
@@ -179,7 +179,6 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
   - No existe el 3FA. El login no exige 2FA a ADMIN ni VENDEDOR, y el registro exige 2FA también a CLIENTE, cuando debe ser opcional (HU-14).
   - `frontend/src/app/api.config.ts` y varios servicios tienen `http://localhost:8080` fijo, lo que bloquea la app móvil y HTTPS (HU-11, HU-16). `app.cors.allowed-origin` admite un solo origen.
   - Nada pone una cuenta en `EN_REVISION` (ni el alta ni la administración): el estado y su aviso en el login existen, pero falta el flujo que lo asigna.
-  - `Producto` no tiene fecha de alta; las recomendaciones usarán la fecha del ObjectId (HU-19).
   - Cuando se implemente una de estas brechas, retirarla de esta lista.
 
 ## HU-18: tarjetas cifradas
@@ -199,6 +198,15 @@ Entraron las HU-01, HU-05, HU-13 (completa), HU-17 y HU-18, más el análisis de
 - **Análisis de seguridad.** `analisis-seguridad-esibuy/` (árboles de ataque, casos de mal uso, pruebas e informe) y la skill `.agents/skills/esibuy-security-tutor/`: documentación, no afectan al código.
 - **Cifras de pruebas tras la integración** (según `docs/HU-18-tarjetas.md`): backend ~2719, frontend ~367.
 - **Problemas nuevos.** `docker ps` vacío con Docker Desktop abierto: los contenedores `mongo-esibuy` y `mailpit` pueden estar parados tras reiniciar; `docker compose up -d` o `.\ScriptLanzamiento.ps1`. El cambio de rama con `docs/HistoriasUsuario_Mantenimiento.docx` modificado en local funciona, pero ese fichero no debe entrar en commits de otras HU.
+
+## Novedades traídas de `develop` el 24-11-2026: HU-19 (recomendaciones)
+
+- **Qué hace.** Home (`/`) muestra hasta 5 productos activos. Visitantes y clientes sin señales: orden por ObjectId descendente (el modelo `Producto` no tiene fecha de alta). Clientes: se suman puntos una vez por señal (`RepositorioRecomendaciones`): producto favorito 50, en lista 40, categoría favorita 30, búsqueda reciente 25, categoría de un favorito 20, de una lista 15 y de un producto comprado 10; desempate por `_id`. Los productos `soloPremium` solo se recomiendan a PREMIUM. Detalle y comprobación manual en la sección «HU-19» de `README.md`.
+- **Endpoints.** `GET /api/public/recomendaciones` (pública, nunca lee preferencias), `GET /api/cliente/recomendaciones` y `POST /api/cliente/busquedas` (solo CLIENTE y PREMIUM; el cliente sale de `Authentication`). Clases: `ControladorRecomendaciones`, `ControladorBusquedas`, `ServicioRecomendaciones`, `ServicioHistorialBusquedas`, `RepositorioRecomendaciones`, `RepositorioBusquedaCliente`, `NormalizadorBusqueda`, `SolicitudBusquedaDTO`. `ServicioCatalogo.productosParaRecomendaciones` proyecta los productos y calcula valoraciones solo de los productos elegidos.
+- **Historial de búsquedas.** Colección nueva `busquedasCliente` (`_id` determinista por cliente y términos, `idCliente` ObjectId, `terminos` 2-100 caracteres, `fecha`). Se consideran las últimas 20 búsquedas distintas de las últimas 48 h; solo búsquedas explícitas del catálogo de clientes autenticados. Índice TTL `busquedas_ttl_48h` (172800 s) e índice `busquedas_cliente_fecha`.
+- **Migración.** `backend/scripts_auxiliares/migracion-recomendaciones.js`: simula por defecto, se aplica con `--eval 'globalThis.HU19_APLICAR=true'`, rechaza índices incompatibles y no borra nada. No se ejecuta al arrancar ni sobre Atlas compartido; `init-esibuy.js` ya crea los índices en bases limpias.
+- **Frontend.** `home/recomendaciones/` y `home/recomendaciones.service.ts`; `catalogo.ts` registra la búsqueda; `portadaGuard` (`core/rol.guard.ts`) ya no manda a los clientes a `/cliente`: clientes y visitantes ven Home con recomendaciones, y el vendedor conserva su destino.
+- **Tests y prefijo.** `CP-RCM`: `ControladorRecomendacionesTest`, `RecomendacionesMongoTest`, `NormalizadorBusquedaTest`, `recomendaciones.spec.ts`, `home.spec.ts`, `app.spec.ts`, `catalogo.spec.ts`.
 
 ## HU-15: correcciones de la dirección de envío (hecha)
 
