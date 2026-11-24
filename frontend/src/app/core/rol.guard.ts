@@ -29,8 +29,7 @@ export const sinAdminGuard: CanActivateFn = async () => {
   return auth.usuario()?.rol === 'ADMIN' ? router.parseUrl('/admin/usuarios') : true;
 };
 
-// La portada solo sirve para elegir entre iniciar sesión o registrarse: un cliente o un vendedor con sesión no la ve
-// y va a su página.
+// HU-19: clientes y visitantes ven las recomendaciones en Home; el vendedor conserva su destino.
 export const portadaGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
@@ -40,7 +39,7 @@ export const portadaGuard: CanActivateFn = async () => {
   switch (auth.usuario()?.rol) {
     case 'CLIENTE':
     case 'PREMIUM':
-      return router.parseUrl('/cliente');
+      return true;
     case 'VENDEDOR':
       return router.parseUrl('/vendedor/productos');
     default:

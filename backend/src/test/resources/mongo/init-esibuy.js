@@ -326,3 +326,7 @@ db.createCollection("alertas", {
 
 db.alertas.createIndex({ "idCliente": 1, "fecha": -1, "_id": -1 }, { name: "alertas_cliente_fecha" });
 db.alertas.createIndex({ "idCliente": 1, "leida": 1 }, { name: "alertas_cliente_leida" });
+
+// HU-19: retencion de busquedas de 48 horas. La identidad determinista evita duplicados por cliente/terminos.
+db.busquedasCliente.createIndex({ fecha: 1 }, { name: 'busquedas_ttl_48h', expireAfterSeconds: 172800 });
+db.busquedasCliente.createIndex({ idCliente: 1, fecha: -1 }, { name: 'busquedas_cliente_fecha' });

@@ -16,6 +16,7 @@
         <a routerLink="/vendedor/estadisticas" routerLinkActive="is-active" ariaCurrentWhenActive="page">Estadísticas</a>
       }
       @if (esCliente()) {
+        <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" (click)="cerrarMenu()">Inicio</a>
         <a routerLink="/cliente" routerLinkActive="is-active" ariaCurrentWhenActive="page">Catálogo</a>
         <a routerLink="/favoritos" routerLinkActive="is-active" ariaCurrentWhenActive="page">Favoritos</a>
         <a routerLink="/listas" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mis listas</a>
@@ -84,6 +85,7 @@
         <a routerLink="/vendedor/estadisticas" routerLinkActive="is-active" ariaCurrentWhenActive="page" (click)="cerrarMenu()">Estadísticas</a>
       }
       @if (esCliente()) {
+        <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" (click)="cerrarMenu()">Inicio</a>
         <a routerLink="/cliente" routerLinkActive="is-active" ariaCurrentWhenActive="page" (click)="cerrarMenu()">Catálogo</a>
         <a routerLink="/favoritos" routerLinkActive="is-active" ariaCurrentWhenActive="page" (click)="cerrarMenu()">Favoritos</a>
         <a routerLink="/listas" routerLinkActive="is-active" ariaCurrentWhenActive="page" (click)="cerrarMenu()">Mis listas</a>

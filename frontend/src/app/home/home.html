@@ -1,13 +1,20 @@
-<main>
+<main [class.home-cliente]="esCliente()">
   <section class="hero">
     <div class="hero-copy">
       <p class="badge">Marketplace privado y seguro</p>
       <h1>Descubre mejor.<br />Compra con confianza.</h1>
       <p class="lead">
-        ESIBuy conecta a clientes y vendedores verificados. Inicia sesión o crea tu cuenta para
-        acceder al marketplace según tu rol.
+        @if (esCliente()) {
+          ESIBuy conecta a clientes y vendedores verificados. Explora el catálogo y descubre productos para ti.
+        } @else {
+          ESIBuy conecta a clientes y vendedores verificados. Inicia sesión o crea tu cuenta para
+          acceder al marketplace según tu rol.
+        }
       </p>
       <div class="hero-ctas">
+        @if (esCliente()) {
+          <a routerLink="/cliente" class="btn btn-coral btn-lg">Ir al catálogo</a>
+        } @else {
         <!-- Mismos destinos que la cabecera: login frente a registro. -->
         <a routerLink="/login" class="btn btn-coral btn-lg">
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -23,6 +30,7 @@
           Iniciar sesión
         </a>
         <a routerLink="/registro" class="btn btn-white btn-lg">Registrarme</a>
+        }
       </div>
 
       <ul class="trust">
@@ -59,6 +67,9 @@
     </div>
   </section>
 
+  <app-recomendaciones />
+
+  @if (!esCliente()) {
   <section class="roles">
     <div class="roles-head">
       <div>
@@ -120,6 +131,8 @@
       </article>
     </div>
   </section>
+
+  }
 
   <section class="api-info" aria-labelledby="about-heading">
     @if (loading()) {

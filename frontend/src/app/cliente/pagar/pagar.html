@@ -99,23 +99,24 @@
               <label>
                 Calle
                 <input formControlName="calle" autocomplete="address-line1" maxlength="100" />
-                @if (invalido('calle')) { <span class="campo-error">Indica la calle.</span> }
+                @if (mensaje('calle'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
               <label>
                 Número
-                <input formControlName="numero" maxlength="10" />
-                @if (invalido('numero')) { <span class="campo-error">Indica el número.</span> }
+                <input formControlName="numero" maxlength="5" inputmode="numeric" />
+                @if (mensaje('numero'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
               <label>
                 Piso y puerta <span class="opcional">(opcional)</span>
                 <input formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30" />
+                @if (mensaje('pisoPuerta'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
             </div>
             <div class="fila">
               <label>
                 Ciudad
                 <input formControlName="ciudad" autocomplete="address-level2" maxlength="80" />
-                @if (invalido('ciudad')) { <span class="campo-error">Indica la ciudad.</span> }
+                @if (mensaje('ciudad'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
               <label>
                 Código postal
@@ -138,12 +139,12 @@
                   <label>
                     Destinatario
                     <input formControlName="destinatario" autocomplete="name" maxlength="100" />
-                    @if (invalido('destinatario')) { <span class="campo-error">Indica quién recibe el pedido.</span> }
+                    @if (mensaje('destinatario'); as texto) { <span class="campo-error">{{ texto }}</span> }
                   </label>
                   <label>
                     Provincia
                     <input formControlName="provincia" autocomplete="address-level1" maxlength="80" />
-                    @if (invalido('provincia')) { <span class="campo-error">Indica la provincia.</span> }
+                    @if (mensaje('provincia'); as texto) { <span class="campo-error">{{ texto }}</span> }
                   </label>
                 </div>
               }

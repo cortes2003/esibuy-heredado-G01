@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 
+import { RecomendacionesService } from '../../home/recomendaciones.service';
 import { Categoria } from '../../admin/categoria.service';
 import { AuthService } from '../../core/auth.service';
 import { ProductoService } from '../../vendedor/producto.service';
@@ -39,6 +40,7 @@ type CampoPrecio = 'precioMinimo' | 'precioMaximo';
   styleUrl: './catalogo.css',
 })
 export class Catalogo implements OnInit {
+  private readonly recomendaciones = inject(RecomendacionesService);
   private readonly catalogoService = inject(CatalogoService);
   private readonly productoService = inject(ProductoService);
   private readonly favoritos = inject(FavoritosService);
@@ -130,6 +132,10 @@ export class Catalogo implements OnInit {
 
   // Cada búsqueda o filtro nuevo vuelve a la primera página
   buscar(): void {
+    const texto = this.busqueda().trim();
+    if (texto && ['CLIENTE', 'PREMIUM'].includes(this.auth.usuario()?.rol ?? '')) {
+      this.recomendaciones.registrarBusqueda(texto).subscribe({ error: () => { /* No bloquear el catalogo. */ } });
+    }
     this.aplicar({ busqueda: this.busqueda().trim() });
   }
 

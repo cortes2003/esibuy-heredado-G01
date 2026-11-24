@@ -42,6 +42,7 @@ public class ServicioDireccion {
 
     
     public DireccionDTO crear(String idUsuario, SolicitudDireccionDTO solicitud) {
+        ValidadorDireccion.validar(solicitud); // 400 por campo antes de tocar la base
         long existentes = repositorio.contarPorUsuario(new ObjectId(idUsuario));
         if (existentes >= MAXIMO_DIRECCIONES) {
             throw new ConflictoNegocioException(CODIGO_LIMITE,
@@ -60,6 +61,7 @@ public class ServicioDireccion {
 
     //  No cambia la marca de predeterminada: para eso esta marcarPredeterminada
     public DireccionDTO modificar(String idUsuario, String idDireccion, SolicitudDireccionDTO solicitud) {
+        ValidadorDireccion.validar(solicitud);
         Direccion direccion = buscarPropia(idUsuario, idDireccion);
         comprobarQueNoEstaEnUso(idUsuario, idDireccion);
         aplicar(direccion, solicitud);
