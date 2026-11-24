@@ -1,0 +1,22 @@
+<section class="recomendaciones" aria-labelledby="titulo-recomendaciones" [attr.aria-busy]="cargando()">
+  <div class="encabezado">
+    <p class="eyebrow">Descubre ESIBuy</p>
+    <h2 id="titulo-recomendaciones">{{ cliente() ? 'Recomendados para ti' : 'Descubre estos productos' }}</h2>
+    <p class="introduccion">{{ cliente() ? 'Una selección para seguir descubriendo lo que te interesa.' : 'Explora nuestra selección. Inicia sesión para ver los detalles.' }}</p>
+  </div>
+  @if (cargando()) {
+    <p class="estado" role="status">Cargando recomendaciones…</p>
+  } @else if (error()) {
+    <div class="estado" role="alert"><p>No se han podido cargar las recomendaciones.</p>
+      <button class="btn btn-white" type="button" (click)="reintentar()">Reintentar</button>
+    </div>
+  } @else if (productos().length === 0) {
+    <p class="estado">Todavía no hay productos para recomendar. Vuelve pronto.</p>
+  } @else {
+    <div class="cuadricula">
+      @for (producto of productos(); track producto.id) {
+        <app-tarjeta-producto [producto]="producto" [visitante]="!cliente()" />
+      }
+    </div>
+  }
+</section>

@@ -28,7 +28,7 @@ export class App {
   // El administrador solo trabaja en su panel: sin portada ni enlaces informativos en la cabecera.
   readonly esAdmin = computed(() => this.auth.usuario()?.rol === 'ADMIN');
   readonly esVendedor = computed(() => this.auth.usuario()?.rol === 'VENDEDOR');
-  // El cliente (Estándar o Premium) solo ve su página: sin portada ni enlaces informativos en la cabecera.
+  // El cliente (Estándar o Premium) dispone de Inicio y de las secciones de compra.
   readonly esCliente = computed(() => {
     const rol = this.auth.usuario()?.rol;
     return rol === 'CLIENTE' || rol === 'PREMIUM';

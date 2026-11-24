@@ -22,6 +22,7 @@ import {
   styleUrl: './tarjeta-producto.css',
 })
 export class TarjetaProducto {
+  readonly visitante = input(false);
   readonly producto = input.required<ProductoCliente>();
   // true al añadirlo a favoritos y false al quitarlo
   readonly cambioFavorito = output<boolean>();

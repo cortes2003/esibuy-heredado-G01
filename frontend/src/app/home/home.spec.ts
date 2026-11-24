@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../core/auth.service';
 import { Home } from './home';
 
 describe('Home', () => {
@@ -21,6 +22,7 @@ describe('Home', () => {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
 
+    httpTesting.expectOne('http://localhost:8080/api/public/recomendaciones').flush([]);
     const request = httpTesting.expectOne('http://localhost:8080/api/public/home');
     expect(request.request.method).toBe('GET');
     request.flush({
@@ -35,6 +37,8 @@ describe('Home', () => {
     const content = fixture.nativeElement as HTMLElement;
     expect(content.textContent).toContain('Plataforma de comercio electrónico segura.');
     expect(content.textContent).toContain('Búsqueda de productos');
+    expect(content.querySelector('.roles')).not.toBeNull();
+    expect(content.querySelector('a[href="/registro"]')).not.toBeNull();
     expect(content.querySelector('a[href="mailto:soporte@esibuy.com"]')).not.toBeNull();
     expect(content.querySelector('a[href="tel:+34 900 000 000"]')).not.toBeNull();
   });
@@ -42,6 +46,7 @@ describe('Home', () => {
   it('shows an error and allows retrying when the request fails', () => {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
+    httpTesting.expectOne('http://localhost:8080/api/public/recomendaciones').flush([]);
     httpTesting.expectOne('http://localhost:8080/api/public/home').error(new ProgressEvent('error'));
     fixture.detectChanges();
 
@@ -59,4 +64,28 @@ describe('Home', () => {
       contacto: { email: 'soporte@esibuy.com', telefono: '+34 900 000 000' },
     });
   });
+  for (const rol of ['CLIENTE', 'PREMIUM'] as const) {
+    it(`oculta el registro y mantiene el contenido de Home para ${rol}`, () => {
+      vi.spyOn(TestBed.inject(AuthService), 'usuario').mockReturnValue({ id: 'u1', nombre: 'Ana', email: 'a@example.test', rol });
+      const fixture = TestBed.createComponent(Home);
+      fixture.detectChanges();
+      httpTesting.expectOne('http://localhost:8080/api/cliente/recomendaciones').flush([]);
+      httpTesting.expectOne(r => r.url.endsWith('/api/favoritos/ids')).flush([]);
+      httpTesting.expectOne('http://localhost:8080/api/public/home').flush({
+        nombre: 'ESIBuy', descripcion: 'Información general', version: '1', caracteristicas: [],
+        contacto: { email: 'soporte@example.test', telefono: '900000000' },
+      });
+      fixture.detectChanges();
+      const content = fixture.nativeElement as HTMLElement;
+      expect(content.querySelector('.roles')).toBeNull();
+      expect(content.querySelector('a[href="/registro"]')).toBeNull();
+      expect(content.textContent).not.toContain('crea tu cuenta');
+      expect(content.textContent).toContain('Ir al catálogo');
+      expect(content.textContent).toContain('Recomendados para ti');
+      expect(content.textContent).toContain('Información general');
+      expect(content.querySelector('h1')).not.toBeNull();
+      expect(content.querySelector('footer')).not.toBeNull();
+    });
+  }
+
 });
