@@ -33,6 +33,9 @@ export interface CategoriasFavoritas {
 }
 
 export interface RespuestaPremium {
+  descripcion?: string;
+  tipo?: string;
+  idMetodoPago?: string;
   perfil: DatosPerfil;
   importe: number;
   ultimosDigitos: string;

@@ -49,6 +49,23 @@ class ControladorMetodoPagoTest {
     @MockitoBean
     private ServicioMetodoPago servicio;
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"PAYPAL", "BIZUM"})
+    @WithMockUser(username = ID_CLIENTE, roles = "CLIENTE")
+    void cpPag08_contactosExigenCsrfYRespondenSinDatosCompletos(String tipo) throws Exception {
+        String cuerpo = tipo.equals("PAYPAL") ? "{\"tipo\":\"PAYPAL\",\"correo\":\"prueba@example.test\"}"
+                : "{\"tipo\":\"BIZUM\",\"telefono\":\"612345678\"}";
+        mockMvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isForbidden());
+        verify(servicio, never()).anadir(anyString(), any());
+        when(servicio.anadir(eq(ID_CLIENTE), any())).thenReturn(new MetodoPagoDTO(ID_METODO, null, null, null,
+                false, com.esibuy.esibuy_backend.modelo.TipoMetodoPago.valueOf(tipo), "contacto oculto"));
+        mockMvc.perform(post(RUTA).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.tipo").value(tipo))
+                .andExpect(jsonPath("$.correo").doesNotExist()).andExpect(jsonPath("$.telefono").doesNotExist())
+                .andExpect(jsonPath("$.contactoCifrado").doesNotExist());
+    }
+
     // ---------- GET ----------
 
     @Test

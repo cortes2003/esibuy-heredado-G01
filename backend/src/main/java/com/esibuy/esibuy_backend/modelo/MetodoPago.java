@@ -21,6 +21,31 @@ public class MetodoPago {
     @Field("pendienteRegistro")
     private Boolean pendienteRegistro;
 
+    private TipoMetodoPago tipo;
+    @JsonIgnore
+    private String contactoCifrado;
+    private String descripcion;
+
+    public static MetodoPago contacto(String id, String cliente, TipoMetodoPago tipo, String cifrado,
+                                      String descripcion, Instant fecha) {
+        MetodoPago metodo = new MetodoPago();
+        metodo.id = id;
+        metodo.idCliente = cliente;
+        metodo.tipo = tipo;
+        metodo.contactoCifrado = cifrado;
+        metodo.descripcion = descripcion;
+        metodo.creadoEn = fecha;
+        metodo.pendienteRegistro = false;
+        return metodo;
+    }
+
+    public TipoMetodoPago getTipo() { return tipo == null ? TipoMetodoPago.TARJETA : tipo; }
+    @JsonIgnore
+    public String getContactoCifrado() { return contactoCifrado; }
+    public String getDescripcion() {
+        return getTipo() == TipoMetodoPago.TARJETA ? "**** **** **** " + ultimosDigitos : descripcion;
+    }
+
     @Id
     private String id;
     @Field(name = "idCliente", targetType = FieldType.OBJECT_ID)
@@ -50,6 +75,7 @@ public class MetodoPago {
                       String caducidad, Instant creadoEn, String numeroCifrado) {
         this(idCliente, titular, ultimosDigitos, caducidad, creadoEn);
         this.id = id;
+        this.tipo = TipoMetodoPago.TARJETA;
         this.numeroCifrado = numeroCifrado;
         this.pendienteRegistro = false;
     }
@@ -58,7 +84,8 @@ public class MetodoPago {
     public String getNumeroCifrado() { return numeroCifrado; }
 
     public boolean isPendienteRegistro() {
-        return Boolean.TRUE.equals(pendienteRegistro) || numeroCifrado == null || numeroCifrado.isBlank();
+        String protegido = getTipo() == TipoMetodoPago.TARJETA ? numeroCifrado : contactoCifrado;
+        return Boolean.TRUE.equals(pendienteRegistro) || protegido == null || protegido.isBlank();
     }
 
     public String getId() {

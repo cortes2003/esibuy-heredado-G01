@@ -43,6 +43,7 @@
 
 <!-- enProceso: si el pedido está en la sección «En proceso». Solo esos tienen seguimiento del envío -->
 <ng-template #tarjetaPedido let-p let-enProceso="enProceso">
+
   <article class="pedido" [class.cancelado]="p.estado === 'CANCELADO'">
     <header class="pedido-cabecera">
       <div>
@@ -78,6 +79,22 @@
         </li>
       }
     </ul>
+
+    <div class="pedido-pago">
+      <div class="pago-informacion">
+        <span class="pago-etiqueta">Método de pago</span>
+        <div class="pago-descripcion" [id]="'metodo-pedido-' + p.id" role="status">
+          @if (justificantes()[p.id]; as descripcion) { {{ descripcion }} }
+          @else { <span class="pago-pendiente">Consulta el método utilizado en este pedido.</span> }
+        </div>
+      </div>
+      <button type="button" class="btn-secundario btn-ver-pago" (click)="verMetodo(p.id)"
+              [attr.aria-controls]="'metodo-pedido-' + p.id"
+              [attr.aria-label]="'Ver método de pago del pedido del ' + fecha(p)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>
+        Ver método de pago
+      </button>
+    </div>
 
     <footer class="pedido-pie">
       <span class="direccion">

@@ -8,7 +8,7 @@
       <dl class="datos-pedido">
         <dt>Pedido</dt><dd>{{ r.pedido.id }}</dd>
         <dt>Total</dt><dd>{{ precio(r.pedido.precioTotal) }}</dd>
-        <dt>Tarjeta</dt><dd>**** **** **** {{ r.ultimosDigitos }}</dd>
+        <dt>Método</dt><dd>{{ r.descripcion ?? ('**** **** **** ' + r.ultimosDigitos) }}</dd>
         <dt>Envío a</dt>
         <dd>{{ r.pedido.direccionEnvio.calle }}, {{ r.pedido.direccionEnvio.codigoPostal }} {{ r.pedido.direccionEnvio.ciudad }}</dd>
       </dl>
@@ -155,8 +155,8 @@
             <h2>Método de pago</h2>
             <a routerLink="/metodos-pago">Gestionar o volver a registrar tarjetas</a>
             @if (tarjetas().length === 0) {
-              <p class="estado">No tienes ninguna tarjeta guardada.</p>
-              <a routerLink="/metodos-pago" class="btn-secundario">Añadir una tarjeta</a>
+              <p class="estado">No tienes ningún método de pago guardado.</p>
+              <a routerLink="/metodos-pago" class="btn-secundario">Añadir un método</a>
             } @else {
               <ul class="tarjetas">
                 @for (t of tarjetas(); track t.id) {
@@ -166,8 +166,8 @@
                              (change)="elegirTarjeta(t.id)" />
                       <span class="icono" aria-hidden="true">💳</span>
                       <span class="datos">
-                        <span class="numero">**** **** **** {{ t.ultimosDigitos }}</span>
-                        <span class="detalle">{{ t.titular }} · Caduca {{ t.caducidad }}</span>
+                        <span class="numero">{{ t.descripcion ?? ('**** **** **** ' + t.ultimosDigitos) }}</span>
+                        <span class="detalle">@if (!t.tipo || t.tipo === 'TARJETA') { {{ t.titular }} · Caduca {{ t.caducidad }} }</span>
               <span class="detalle">Referencia: {{ t.id }}</span>
               @if (t.pendienteRegistro) {
                 <span class="campo-error">Pendiente de volver a registrar. Añade de nuevo esta tarjeta.</span>

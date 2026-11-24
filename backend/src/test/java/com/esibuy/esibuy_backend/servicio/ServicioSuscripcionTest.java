@@ -79,6 +79,22 @@ class ServicioSuscripcionTest {
     }
 
     @Test
+    void cpPag06_premiumAceptaPaypalYBizumPorId() {
+        for (var tipo : java.util.List.of(com.esibuy.esibuy_backend.modelo.TipoMetodoPago.PAYPAL,
+                com.esibuy.esibuy_backend.modelo.TipoMetodoPago.BIZUM)) {
+            existeUsuarioCon(Rol.CLIENTE);
+            var metodo = MetodoPago.contacto(TARJETA, ID, tipo, "cifrado", "contacto oculto", Instant.EPOCH);
+            when(repositorioMetodoPago.buscarDelCliente(new ObjectId(TARJETA), new ObjectId(ID)))
+                    .thenReturn(Optional.of(metodo));
+            when(repositorioUsuario.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
+            when(repositorioPago.save(any(PagoSuscripcion.class))).thenAnswer(i -> i.getArgument(0));
+            var resultado = servicio.pasarAPremium(ID, TARJETA);
+            assertThat(resultado.pago().getIdMetodoPago()).isEqualTo(TARJETA);
+            assertThat(resultado.pago().getTipo()).isEqualTo(tipo);
+        }
+    }
+
+    @Test
     void pasarAPremium_tarjetaPropiaVigente_pasaAPremiumYGuardaJustificante() {
         existeUsuarioCon(Rol.CLIENTE);
         tieneTarjeta("11/26"); // caduca este mes: todavia vale

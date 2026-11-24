@@ -79,7 +79,7 @@ public class ServicioSuscripcion {
         if (tarjeta.isPendienteRegistro()) {
             throw new MetodoPagoInvalidoException("Debes volver a registrar esta tarjeta antes de pagar");
         }
-        if (estaCaducada(tarjeta.getCaducidad())) {
+        if (tarjeta.getTipo() == com.esibuy.esibuy_backend.modelo.TipoMetodoPago.TARJETA && estaCaducada(tarjeta.getCaducidad())) {
             throw new MetodoPagoInvalidoException(MENSAJE_CADUCADA);
         }
 
@@ -87,7 +87,7 @@ public class ServicioSuscripcion {
         usuario.cambiarTipoCliente(Rol.PREMIUM);
         Usuario guardado = repositorioUsuario.save(usuario);
         PagoSuscripcion pago = repositorioPago.save(
-                new PagoSuscripcion(idCliente, tarjeta.getId(), tarjeta.getUltimosDigitos(), precio, reloj.instant()));
+                new PagoSuscripcion(idCliente, tarjeta, precio, reloj.instant()));
         log.info("Cliente pasa a Premium: cliente={} importe={} ultimosDigitos={}", idCliente, precio,
                 tarjeta.getUltimosDigitos());
         return new ResultadoPremium(guardado, pago);
