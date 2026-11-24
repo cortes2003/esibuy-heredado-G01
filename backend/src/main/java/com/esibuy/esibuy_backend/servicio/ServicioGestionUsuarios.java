@@ -183,6 +183,7 @@ public class ServicioGestionUsuarios {
         }
 
         // 2) Buscar al usuario y comprobar su rol
+        errores.lanzarSiHay();
         Usuario usuario = buscarUsuario(id);
 
         boolean esVendedor = usuario.getRoles().contains(Rol.VENDEDOR);

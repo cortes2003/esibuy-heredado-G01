@@ -101,12 +101,15 @@ final class ReglasCampos{
 
     /** Comprueba el formato del DNI: ocho números y una letra. */
     static void validarDni(
-            String campo,
-            String dni,
-            ErroresValidacion errores) {
+        String campo,
+        String dni,
+        ErroresValidacion errores) {
 
         if (dni == null || dni.isBlank()) {
             errores.anadir(campo, CodigoError.OBLIGATORIO);
+        } else if (dni.codePointCount(0, dni.length())
+                > ServicioRegistro.LONGITUD_MAXIMA_CAMPO_TEXTO) {
+            errores.anadir(campo, CodigoError.LONGITUD_EXCESIVA);
         } else if (!FORMATO_DNI.matcher(dni).matches()) {
             errores.anadir(campo, CodigoError.FORMATO_INVALIDO);
         }
@@ -114,18 +117,20 @@ final class ReglasCampos{
 
     /** En vendedores se conserva la compatibilidad con CIF. */
     static void validarDniOCif(
-            String campo,
-            String valor,
-            ErroresValidacion errores) {
+        String campo,
+        String valor,
+        ErroresValidacion errores) {
 
         if (valor == null || valor.isBlank()) {
             errores.anadir(campo, CodigoError.OBLIGATORIO);
+        } else if (valor.codePointCount(0, valor.length())
+                > ServicioRegistro.LONGITUD_MAXIMA_CAMPO_TEXTO) {
+            errores.anadir(campo, CodigoError.LONGITUD_EXCESIVA);
         } else if (!FORMATO_DNI.matcher(valor).matches()
                 && !FORMATO_CIF.matcher(valor).matches()) {
             errores.anadir(campo, CodigoError.FORMATO_INVALIDO);
         }
     }
-
     /** Valida un DNI opcional cuando se proporciona. */
     static void validarDniOpcional(
             String campo,
