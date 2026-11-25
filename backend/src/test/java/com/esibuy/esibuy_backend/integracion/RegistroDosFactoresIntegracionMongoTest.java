@@ -84,6 +84,8 @@ class RegistroDosFactoresIntegracionMongoTest extends IntegracionLoginBase {
     @Autowired
     private GeneradorTotp totp;
     @Autowired
+    private com.esibuy.esibuy_backend.servicio.GeneradorCodigoTercerFactor generadorCorreo;
+    @Autowired
     private CifradorSecretos cifrador;
     @MockitoBean
     private ValidadorDominioEmail validadorDominioEmail;
@@ -262,7 +264,9 @@ class RegistroDosFactoresIntegracionMongoTest extends IntegracionLoginBase {
                 new com.mongodb.client.model.ReplaceOptions().upsert(true));
         QrEscaneado qr = escanearQr(correo);
         String cuerpo = objectMapper.writeValueAsString(ConstructorSolicitudVendedor.unaSolicitudValida().conEmail(correo)
-                .conNombreComercial("Tienda " + UUID.randomUUID()).conCodigoDosFactores(codigoActual(qr)).construir());
+                .conNombreComercial("Tienda " + UUID.randomUUID()).conCodigoDosFactores(codigoActual(qr))
+                .conCodigoTercerFactor(RegistroConDosFactoresDePrueba.codigoDelCorreo(mockMvc, generadorCorreo, qr.sesion(), correo))
+                .construir());
 
         MvcResult resultado = mockMvc.perform(post("/api/auth/registro").session(qr.sesion()).with(csrf()).with(desdeUnaIpNueva())
                 .contentType(MediaType.APPLICATION_JSON).content(cuerpo)).andReturn();
@@ -271,6 +275,8 @@ class RegistroDosFactoresIntegracionMongoTest extends IntegracionLoginBase {
         Document usuario = usuarioPorCorreo(correo);
         assertThat(usuario.getList("rol", String.class)).containsExactly("VENDEDOR");
         assertThat(usuario.get("dosFactores", Document.class).getBoolean("activo")).isTrue();
+        // HU-14: el vendedor nace tambien con el tercer factor activo
+        assertThat(usuario.get("tercerFactor", Document.class).getBoolean("activo")).isTrue();
         assertThat((List<?>) JsonPath.read(cuerpoDe(resultado), "$.codigosRecuperacion")).hasSize(10);
     }
 
@@ -369,14 +375,16 @@ class RegistroDosFactoresIntegracionMongoTest extends IntegracionLoginBase {
     }
 
     @Test
-    void registrar_sinCodigo_devuelveObligatorioYNoCreaLaCuenta() throws Exception { // CP-2FA-515
+    void registrar_clienteSinCodigo_creaLaCuentaSinDosFactores() throws Exception { // CP-2FA-515 (HU-14: opcional en clientes)
         QrEscaneado qr = escanearQr(correoNuevo());
 
         MvcResult resultado = registrarCliente(qr, null);
 
-        assertThat(resultado.getResponse().getStatus()).isEqualTo(400);
-        assertThat(erroresDelCodigo(resultado)).isEqualTo("OBLIGATORIO");
-        assertThat(cuentasCon(qr.correo())).isZero();
+        assertThat(resultado.getResponse().getStatus()).as(cuerpoDe(resultado)).isEqualTo(201);
+        assertThat((List<?>) JsonPath.read(cuerpoDe(resultado), "$.codigosRecuperacion")).isEmpty();
+        Document usuario = usuarioPorCorreo(qr.correo());
+        assertThat(usuario.get("dosFactores")).isNull();
+        assertThat(usuario.get("tercerFactor")).isNull();
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.esibuy.esibuy_backend.controlador;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -59,6 +60,7 @@ import com.esibuy.esibuy_backend.seguridad.PendienteRegistroDosFactores;
 import com.esibuy.esibuy_backend.servicio.AuditoriaSeguridad;
 import com.esibuy.esibuy_backend.servicio.ContextoPeticion;
 import com.esibuy.esibuy_backend.servicio.ServicioRegistro;
+import com.esibuy.esibuy_backend.servicio.ServicioRegistroTercerFactor;
 import com.esibuy.esibuy_backend.util.ConstructorSolicitudCliente;
 import com.esibuy.esibuy_backend.util.ConstructorSolicitudVendedor;
 import com.jayway.jsonpath.JsonPath;
@@ -108,6 +110,8 @@ class ControladorAuthDosFactoresTest {
     @MockitoBean
     private ServicioRegistro servicioRegistro;
     @MockitoBean
+    private ServicioRegistroTercerFactor servicioRegistroTercerFactor;
+    @MockitoBean
     private AuditoriaSeguridad auditoria;
 
     private MockMvc mockMvc;
@@ -119,7 +123,7 @@ class ControladorAuthDosFactoresTest {
                 .apply(springSecurity())
                 .build();
         when(servicioRegistro.registrarCliente(any(SolicitudRegistroClienteDTO.class), any(), any())).thenReturn(RESPUESTA);
-        when(servicioRegistro.registrarVendedor(any(SolicitudRegistroVendedorDTO.class), any(), any())).thenReturn(RESPUESTA);
+        when(servicioRegistro.registrarVendedor(any(SolicitudRegistroVendedorDTO.class), any(), anyBoolean(), any())).thenReturn(RESPUESTA);
     }
 
     // ------------------------------------------------------------------ utilidades
@@ -214,7 +218,7 @@ class ControladorAuthDosFactoresTest {
                 .andExpect(jsonPath("$.codigosRecuperacion", Matchers.hasSize(2)));
 
         verify(servicioRegistro).registrarVendedor(argThat(solicitud -> CODIGO.equals(solicitud.codigoDosFactores())),
-                eq(pendiente), eq(CONTEXTO));
+                eq(pendiente), anyBoolean(), eq(CONTEXTO));
         assertThat(pendienteDe(sesion)).isEmpty();
     }
 

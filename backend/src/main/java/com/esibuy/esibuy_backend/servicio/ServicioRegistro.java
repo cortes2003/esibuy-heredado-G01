@@ -3,6 +3,7 @@ package com.esibuy.esibuy_backend.servicio;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -26,6 +27,7 @@ import com.esibuy.esibuy_backend.excepcion.RegistroNoCompletadoException;
 import com.esibuy.esibuy_backend.excepcion.ServicioNoDisponibleException;
 import com.esibuy.esibuy_backend.modelo.PerfilUsuario;
 import com.esibuy.esibuy_backend.modelo.Rol;
+import com.esibuy.esibuy_backend.modelo.TercerFactor;
 import com.esibuy.esibuy_backend.modelo.Usuario;
 import com.esibuy.esibuy_backend.repositorio.RepositorioCategoria;
 import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
@@ -67,6 +69,7 @@ public class ServicioRegistro {
     private static final String CAMPO_NOMBRE_COMERCIAL = "nombreComercial";
     private static final String CAMPO_CATEGORIA_PRINCIPAL = "categoriaPrincipalId";
     private static final String CAMPO_CODIGO_DOS_FACTORES = "codigoDosFactores";
+    private static final String CAMPO_CODIGO_TERCER_FACTOR = "codigoTercerFactor";
 
     private static final Logger log = LoggerFactory.getLogger(ServicioRegistro.class);
 
@@ -107,15 +110,26 @@ public class ServicioRegistro {
      */
     public RespuestaRegistroDosFactoresDTO registrarCliente(SolicitudRegistroClienteDTO solicitud,
             PendienteRegistroDosFactores pendiente, ContextoPeticion contexto) {
+        return registrarCliente(solicitud, pendiente, false, contexto);
+    }
+
+    /*
+     * HU-14: en un cliente el 2FA es opcional: sin codigoDosFactores la cuenta nace sin el. Si se envia, vale como siempre.
+     * tercerFactor indica que el codigo enviado al correo ya se ha comprobado (ServicioRegistroTercerFactor): la cuenta nace
+     * con el 3FA activo.
+     */
+    public RespuestaRegistroDosFactoresDTO registrarCliente(SolicitudRegistroClienteDTO solicitud,
+            PendienteRegistroDosFactores pendiente, boolean tercerFactor, ContextoPeticion contexto) {
         DatosComunes datos = DatosComunes.de(solicitud);
         String codigo = Normalizador.texto(solicitud.codigoDosFactores());
 
         ErroresValidacion errores = validarFormatoComun(datos, null);
         ReglasCampos.validarDni(CAMPO_DNI, datos.dni(), errores);
         ReglasCampos.validarFechaNacimiento(CAMPO_FECHA_NACIMIENTO, solicitud.fechaNacimiento(), hoy(), errores);
-        exigirCodigo(codigo, errores);
         errores.lanzarSiHay();
-        exigirPendienteVigente(datos.email(), pendiente, contexto);
+        if (codigo != null) {
+            exigirPendienteVigente(datos.email(), pendiente, contexto);
+        }
 
         ErroresValidacion erroresExternos = new ErroresValidacion();
         comprobarDominioEmail(datos.email(), erroresExternos);
@@ -124,11 +138,16 @@ public class ServicioRegistro {
         PerfilUsuario perfil = perfilComun(datos, catalogoAvatares::avatarPorDefectoCliente)
                 .fechaNacimiento(solicitud.fechaNacimiento())
                 .build();
-        return crearCuentaConDosFactores(datos, rolDeCliente(solicitud.tipoCuenta()), perfil, pendiente, codigo, contexto);
+        return crearCuentaConFactores(datos, rolDeCliente(solicitud.tipoCuenta()), perfil, pendiente, codigo, tercerFactor,
+                contexto);
     }
 
+    /*
+     * HU-14: en un vendedor el 2FA y el 3FA son obligatorios. El 3FA exige haber comprobado antes el codigo del correo
+     * (tercerFactor = true); sin el, 400 con codigoTercerFactor = OBLIGATORIO y no se crea nada.
+     */
     public RespuestaRegistroDosFactoresDTO registrarVendedor(SolicitudRegistroVendedorDTO solicitud,
-            PendienteRegistroDosFactores pendiente, ContextoPeticion contexto) {
+            PendienteRegistroDosFactores pendiente, boolean tercerFactor, ContextoPeticion contexto) {
         DatosComunes datos = DatosComunes.de(solicitud);
         String nombreComercial = Normalizador.nombreComercial(solicitud.nombreComercial());
         String categoriaId = Normalizador.texto(solicitud.categoriaPrincipalId());
@@ -139,6 +158,9 @@ public class ServicioRegistro {
         ReglasCampos.validarTextoObligatorio(CAMPO_NOMBRE_COMERCIAL, nombreComercial, LONGITUD_MAXIMA_CAMPO_TEXTO, errores);
         ReglasCampos.validarCategoriaPrincipal(CAMPO_CATEGORIA_PRINCIPAL, categoriaId, errores);
         exigirCodigo(codigo, errores);
+        if (!tercerFactor) {
+            errores.anadir(CAMPO_CODIGO_TERCER_FACTOR, CodigoError.OBLIGATORIO);
+        }
         errores.lanzarSiHay();
         exigirPendienteVigente(datos.email(), pendiente, contexto);
 
@@ -156,7 +178,7 @@ public class ServicioRegistro {
                 .nombreComercial(nombreComercial)
                 .categoriaPrincipalId(categoriaId)
                 .build();
-        return crearCuentaConDosFactores(datos, Rol.VENDEDOR, perfil, pendiente, codigo, contexto);
+        return crearCuentaConFactores(datos, Rol.VENDEDOR, perfil, pendiente, codigo, true, contexto);
     }
 
     private static void exigirCodigo(String codigo, ErroresValidacion errores) {
@@ -222,27 +244,32 @@ public class ServicioRegistro {
      * Cuenta con el 2FA activo, guardada de una vez. El id se asigna antes de guardar porque el secreto se cifra con el: asi la
      * cuenta nunca existe sin 2FA a medio crear. Se usa insert para que un id nunca sobrescriba un documento.
      */
-    private RespuestaRegistroDosFactoresDTO crearCuentaConDosFactores(DatosComunes datos, Rol rol, PerfilUsuario perfil,
-            PendienteRegistroDosFactores pendiente, String codigo, ContextoPeticion contexto) {
-        AltaDosFactores.Verificado verificado;
-        try {
-            verificado = altaDosFactores.verificar(pendiente, codigo);
-        } catch (DatosRegistroInvalidosException e) {
-            auditoria.registrarRegistroDosFactoresFallido(contexto, datos.email(), MotivoFalloDosFactores.CODIGO_INCORRECTO);
-            throw e;
+    private RespuestaRegistroDosFactoresDTO crearCuentaConFactores(DatosComunes datos, Rol rol, PerfilUsuario perfil,
+            PendienteRegistroDosFactores pendiente, String codigo, boolean tercerFactor, ContextoPeticion contexto) {
+        // Sin codigo (solo un cliente) la cuenta nace sin 2FA
+        AltaDosFactores.Verificado verificado = null;
+        if (codigo != null) {
+            try {
+                verificado = altaDosFactores.verificar(pendiente, codigo);
+            } catch (DatosRegistroInvalidosException e) {
+                auditoria.registrarRegistroDosFactoresFallido(contexto, datos.email(), MotivoFalloDosFactores.CODIGO_INCORRECTO);
+                throw e;
+            }
         }
         if (repositorioUsuario.existePorEmail(datos.email())) {
             log.info("Registro rechazado: el email ya pertenece a una cuenta");
             throw new RegistroNoCompletadoException();
         }
         String id = new ObjectId().toHexString();
-        AltaDosFactores.DosFactoresNuevos nuevos = altaDosFactores.crear(verificado, id);
+        AltaDosFactores.DosFactoresNuevos nuevos = verificado == null ? null : altaDosFactores.crear(verificado, id);
+        TercerFactor tercero = tercerFactor ? TercerFactor.activo(reloj.instant()) : null;
         String hash = codificadorContrasena.encode(datos.contrasena());
-        Usuario guardado = guardar(new Usuario(id, datos.email(), hash, rol, perfil, nuevos.dosFactores()));
-        log.info("Cuenta creada con 2FA: id={}, rol={}", guardado.getId(), rol);
+        Usuario guardado = guardar(new Usuario(id, datos.email(), hash, rol, perfil,
+                nuevos == null ? null : nuevos.dosFactores(), tercero));
+        log.info("Cuenta creada: id={}, rol={}, 2FA={}, 3FA={}", guardado.getId(), rol, nuevos != null, tercerFactor);
         auditoria.registrarRegistroDosFactoresCompletado(contexto, datos.email(), guardado.getId());
         return new RespuestaRegistroDosFactoresDTO(guardado.getId(), guardado.getEmail(), perfil.getNombre(),
-                MENSAJE_REGISTRO_CORRECTO, nuevos.codigosRecuperacion());
+                MENSAJE_REGISTRO_CORRECTO, nuevos == null ? List.of() : nuevos.codigosRecuperacion());
     }
 
     /** Un registro simultaneo con el mismo email puede ganar la carrera a la comprobacion previa (CP-REG-41). */

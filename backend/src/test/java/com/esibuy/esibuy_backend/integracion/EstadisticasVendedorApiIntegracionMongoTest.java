@@ -10,6 +10,10 @@ import java.util.List;
 
 import org.bson.Document;
 import org.bson.types.ObjectId;
+import org.springframework.mock.web.MockHttpServletRequest;
+import com.esibuy.esibuy_backend.modelo.Rol;
+import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
+import com.esibuy.esibuy_backend.servicio.ResultadoAutenticacion;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,6 +55,8 @@ class EstadisticasVendedorApiIntegracionMongoTest {
     private MongoTemplate mongo;
     @Autowired
     private PasswordEncoder codificador;
+    @Autowired
+    private EstablecedorSesion establecedorSesion;
 
     @Test
     void devuelveSoloLosProductosDeCadaSesionAunqueSeEnvieElIdAjeno() throws Exception {
@@ -67,8 +73,8 @@ class EstadisticasVendedorApiIntegracionMongoTest {
         guardarPedido(vendedorB, "FINALIZADO", linea(b1, 8));
         guardarPedido(vendedorB, "CANCELADO", linea(b2, 40));
 
-        MockHttpSession sesionA = iniciarSesion(correoA);
-        MockHttpSession sesionB = iniciarSesion(correoB);
+        MockHttpSession sesionA = iniciarSesion(vendedorA, correoA);
+        MockHttpSession sesionB = iniciarSesion(vendedorB, correoB);
 
         comprobarRespuesta(sesionA, vendedorB, a1, "Producto A1", 12, a2, "Producto A2", 3);
         comprobarRespuesta(sesionB, vendedorA, b1, "Producto B1", 8, b2, "Producto B2", 0);
@@ -96,13 +102,13 @@ class EstadisticasVendedorApiIntegracionMongoTest {
                 """.formatted(id.toHexString(), nombre, unidades);
     }
 
-    private MockHttpSession iniciarSesion(String correo) throws Exception {
-        return (MockHttpSession) mockMvc.perform(post("/api/auth/login").with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"email":"%s","contrasena":"%s"}
-                        """.formatted(correo, CONTRASENA)))
-                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+    // HU-14: un vendedor ya no entra solo con la contrasena (exige 2FA), asi que la sesion se crea con el mismo
+    // establecedor que usa el login; lo que se prueba aqui son las estadisticas, no el acceso.
+    private MockHttpSession iniciarSesion(ObjectId id, String correo) {
+        MockHttpServletRequest peticion = new MockHttpServletRequest();
+        establecedorSesion.establecer(peticion,
+                new ResultadoAutenticacion(id.toHexString(), correo, "Tienda de prueba", Rol.VENDEDOR));
+        return (MockHttpSession) peticion.getSession(false);
     }
 
     private ObjectId guardarVendedor(String correo) {

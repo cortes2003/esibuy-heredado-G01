@@ -62,6 +62,8 @@ public class GestorDesafioSegundoFactor {
         if (sesion == null) {
             sesion = peticion.getSession(true);
         }
+        // Un desafio del tercer factor de un intento anterior ya no vale: este login empieza de cero
+        sesion.removeAttribute(GestorDesafioTercerFactor.ATRIBUTO_DESAFIO);
         sesion.setAttribute(ATRIBUTO_DESAFIO, new DesafioSegundoFactor(usuario, reloj.instant(), 0));
         sesion.setMaxInactiveInterval((int) caducidad.toSeconds());
     }

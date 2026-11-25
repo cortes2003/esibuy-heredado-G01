@@ -24,6 +24,7 @@ import com.esibuy.esibuy_backend.seguridad.PendienteRegistroDosFactores;
 import com.esibuy.esibuy_backend.servicio.AuditoriaSeguridad;
 import com.esibuy.esibuy_backend.servicio.ContextoPeticion;
 import com.esibuy.esibuy_backend.servicio.ResolutorIpCliente;
+import com.esibuy.esibuy_backend.servicio.ServicioRegistroTercerFactor;
 import com.esibuy.esibuy_backend.servicio.ServicioRegistro;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -47,9 +48,12 @@ public class ControladorAuth {
     private final GestorRegistroDosFactores gestorRegistro;
     private final ResolutorIpCliente resolutorIp;
     private final AuditoriaSeguridad auditoria;
+    private final ServicioRegistroTercerFactor registroTercerFactor;
 
     public ControladorAuth(ServicioRegistro servicioRegistro, GestorRegistroDosFactores gestorRegistro,
-                           ResolutorIpCliente resolutorIp, AuditoriaSeguridad auditoria) {
+                           ResolutorIpCliente resolutorIp, AuditoriaSeguridad auditoria,
+                           ServicioRegistroTercerFactor registroTercerFactor) {
+        this.registroTercerFactor = registroTercerFactor;
         this.servicioRegistro = servicioRegistro;
         this.gestorRegistro = gestorRegistro;
         this.resolutorIp = resolutorIp;
@@ -67,16 +71,25 @@ public class ControladorAuth {
                 peticion.getHeader(HttpHeaders.USER_AGENT));
         PendienteRegistroDosFactores pendiente = gestorRegistro.vigente(peticion).orElse(null);
 
+        // HU-14: el codigo que se mando al correo (3FA) es obligatorio para un vendedor y opcional para un cliente. Se comprueba
+        // sin consumirlo; solo se descarta cuando la cuenta ya esta creada.
+        boolean conTercerFactor = registroTercerFactor.verificar(peticion, solicitud.email(), solicitud.codigoTercerFactor(),
+                solicitud instanceof SolicitudRegistroVendedorDTO, contexto);
+
         RespuestaRegistroDosFactoresDTO respuesta;
         try {
             respuesta = switch (solicitud) {
-                case SolicitudRegistroClienteDTO cliente -> servicioRegistro.registrarCliente(cliente, pendiente, contexto);
-                case SolicitudRegistroVendedorDTO vendedor -> servicioRegistro.registrarVendedor(vendedor, pendiente, contexto);
+                case SolicitudRegistroClienteDTO cliente -> conTercerFactor
+                        ? servicioRegistro.registrarCliente(cliente, pendiente, true, contexto)
+                        : servicioRegistro.registrarCliente(cliente, pendiente, contexto);
+                case SolicitudRegistroVendedorDTO vendedor ->
+                        servicioRegistro.registrarVendedor(vendedor, pendiente, conTercerFactor, contexto);
             };
         } catch (DatosRegistroInvalidosException e) {
             throw tratarErrorDelCodigo(e, peticion, contexto);
         }
         gestorRegistro.descartar(peticion);
+        registroTercerFactor.descartar(peticion);
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(respuesta);
     }
 

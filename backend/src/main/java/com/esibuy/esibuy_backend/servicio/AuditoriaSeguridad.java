@@ -258,6 +258,113 @@ public class AuditoriaSeguridad implements AlertasSeguridad {
         }
     }
 
+    // Contrasena correcta de una cuenta cuyo rol exige factores (2FA/3FA) que aun no tiene configurados: no entra (HU-14).
+    public void registrarLoginConfiguracionFactoresRequerida(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("LOGIN_CONFIGURACION_FACTORES_REQUERIDA {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    // Cambios en los factores de una cuenta con sesion (HU-14). Nunca se escriben codigos ni secretos.
+    public void registrarDosFactoresDesactivado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("DOS_FACTORES_DESACTIVADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarTercerFactorActivado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("TERCER_FACTOR_ACTIVADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarTercerFactorDesactivado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("TERCER_FACTOR_DESACTIVADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarTercerFactorOperacionRechazada(ContextoPeticion contexto, String idUsuario, String motivo) {
+        if (log.isWarnEnabled()) {
+            log.warn("TERCER_FACTOR_OPERACION_RECHAZADA ip={} userId={} motivo={}",
+                    EnmascaradorDatosLog.texto(contexto.ip()), EnmascaradorDatosLog.texto(idUsuario), motivo);
+        }
+    }
+
+    // Configuracion forzada de factores antes de dar sesion (HU-14).
+    public void registrarConfiguracionFactoresCompletada(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("CONFIGURACION_FACTORES_COMPLETADA {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    // Tercer factor del registro (HU-14): aun no hay cuenta, asi que solo hay correo. Nunca se escribe el codigo.
+    public void registrarRegistroTercerFactorEnviado(ContextoPeticion contexto, String correo) {
+        if (log.isInfoEnabled()) {
+            log.info("REGISTRO_TERCER_FACTOR_ENVIADO {}", datosDeLaPeticion(contexto, correo));
+        }
+    }
+
+    public void registrarRegistroTercerFactorFallido(ContextoPeticion contexto, String correo) {
+        if (log.isWarnEnabled()) {
+            log.warn("REGISTRO_TERCER_FACTOR_FALLIDO {}", datosDeLaPeticion(contexto, correo));
+        }
+    }
+
+    public void registrarRegistroTercerFactorLimitado(ContextoPeticion contexto, String correo) {
+        if (log.isWarnEnabled()) {
+            log.warn("REGISTRO_TERCER_FACTOR_LIMITADO {}", datosDeLaPeticion(contexto, correo));
+        }
+    }
+
+    // Tercer factor (HU-14). Nunca se escribe el codigo: solo quien, cuando y el resultado.
+    public void registrarLoginTercerFactorEnviado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("LOGIN_TERCER_FACTOR_ENVIADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarLoginTercerFactorCorrecto(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("LOGIN_TERCER_FACTOR_CORRECTO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarLoginTercerFactorFallido(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("LOGIN_TERCER_FACTOR_FALLIDO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarLoginTercerFactorAgotado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("LOGIN_TERCER_FACTOR_AGOTADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarLoginTercerFactorReenvioLimitado(ContextoPeticion contexto, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("LOGIN_TERCER_FACTOR_REENVIO_LIMITADO ip={} userId={}", EnmascaradorDatosLog.texto(contexto.ip()),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    // Paso del tercer factor sin un desafio valido (no habia, caduco, ya se uso o se agotaron los intentos). Sin correo ni id.
+    public void registrarLoginTercerFactorNoVigente(ContextoPeticion contexto) {
+        if (log.isWarnEnabled()) {
+            log.warn("LOGIN_TERCER_FACTOR_NO_VIGENTE ip={}", EnmascaradorDatosLog.texto(contexto.ip()));
+        }
+    }
+
     // Segundo paso del login sin un desafio valido (no habia, caduco o la cuenta cambio). Sin correo ni id. Tests: CP-2FA-330.
     public void registrarLoginSegundoFactorNoVigente(ContextoPeticion contexto) {
         if (log.isWarnEnabled()) {

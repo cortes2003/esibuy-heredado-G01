@@ -32,6 +32,9 @@ public class Usuario {
     // Segundo factor (TOTP); null en las cuentas que no lo han activado, que son todas las anteriores a la HdU del 2FA
     @Field("dosFactores")
     private DosFactores dosFactores;
+    // Tercer factor (codigo por correo, HU-14); null en las cuentas que no lo han activado
+    @Field("tercerFactor")
+    private TercerFactor tercerFactor;
 
     // Usado por Spring Data al leer de MongoDB. 
     protected Usuario() {
@@ -52,6 +55,18 @@ public class Usuario {
         this(email, passwordHash, rol, perfil);
         this.id = Objects.requireNonNull(id, "id");
         this.dosFactores = Objects.requireNonNull(dosFactores, "dosFactores");
+    }
+
+    /**
+     * Crea un usuario nuevo con id ya asignado y los factores que haya activado al registrarse (HU-14): cualquiera de los dos
+     * puede ser null (un cliente puede registrarse sin 2FA y sin 3FA).
+     */
+    public Usuario(String id, String email, String passwordHash, Rol rol, PerfilUsuario perfil, DosFactores dosFactores,
+                   TercerFactor tercerFactor) {
+        this(email, passwordHash, rol, perfil);
+        this.id = Objects.requireNonNull(id, "id");
+        this.dosFactores = dosFactores;
+        this.tercerFactor = tercerFactor;
     }
 
     public String getId() {
@@ -98,6 +113,15 @@ public class Usuario {
 
     public boolean tieneDosFactoresActivo() {
         return dosFactores != null && dosFactores.isActivo();
+    }
+
+    // Estado del tercer factor; null si nunca lo ha activado.
+    public TercerFactor getTercerFactor() {
+        return tercerFactor;
+    }
+
+    public boolean tieneTercerFactorActivo() {
+        return tercerFactor != null && tercerFactor.isActivo();
     }
 
     // Sustituye el hash de la contrasena y anota cuando, para invalidar las sesiones iniciadas antes.

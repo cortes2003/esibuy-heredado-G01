@@ -12,6 +12,7 @@ import com.esibuy.esibuy_backend.configuracion.ConfiguracionLogin;
 import com.esibuy.esibuy_backend.seguridad.ConfiguracionSeguridad;
 import com.esibuy.esibuy_backend.servicio.AuditoriaSeguridad;
 import com.esibuy.esibuy_backend.servicio.ServicioRegistro;
+import com.esibuy.esibuy_backend.servicio.ServicioRegistroTercerFactor;
 import com.esibuy.esibuy_backend.util.CapturadorLogs;
 import com.esibuy.esibuy_backend.util.ConstructorSolicitudCliente;
 import com.esibuy.esibuy_backend.util.ConstructorSolicitudVendedor;
@@ -47,6 +48,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -86,6 +88,8 @@ class ControladorAuthTest {
     @MockitoBean
     private ServicioRegistro servicioRegistro;
     @MockitoBean
+    private ServicioRegistroTercerFactor servicioRegistroTercerFactor;
+    @MockitoBean
     private AuditoriaSeguridad auditoria;
 
     private MockMvc mockMvc;
@@ -97,7 +101,7 @@ class ControladorAuthTest {
                 .apply(springSecurity())
                 .build();
         when(servicioRegistro.registrarCliente(any(), any(), any())).thenReturn(RESPUESTA_CLIENTE);
-        when(servicioRegistro.registrarVendedor(any(), any(), any())).thenReturn(RESPUESTA_VENDEDOR);
+        when(servicioRegistro.registrarVendedor(any(), any(), anyBoolean(), any())).thenReturn(RESPUESTA_VENDEDOR);
     }
 
     // ------------------------------------------------------------------ utilidades
@@ -213,7 +217,7 @@ class ControladorAuthTest {
         // Given
         Map<String, Set<CodigoError>> errores =
                 Map.of("categoriaPrincipalId", Set.of(CodigoError.CATEGORIA_INEXISTENTE));
-        when(servicioRegistro.registrarVendedor(any(), any(), any())).thenThrow(new DatosRegistroInvalidosException(errores));
+        when(servicioRegistro.registrarVendedor(any(), any(), anyBoolean(), any())).thenThrow(new DatosRegistroInvalidosException(errores));
 
         // When
         ResultActions resultado = enviar(RUTA_REGISTRO, cuerpoVendedorValido());
@@ -415,7 +419,7 @@ class ControladorAuthTest {
 
         // Then
         verify(servicioRegistro).registrarCliente(argThat(solicitud -> solicitud.tipoCuenta() == TipoCuenta.valueOf(tipo)), any(), any());
-        verify(servicioRegistro, never()).registrarVendedor(any(), any(), any());
+        verify(servicioRegistro, never()).registrarVendedor(any(), any(), anyBoolean(), any());
     }
 
     @Test
@@ -427,7 +431,7 @@ class ControladorAuthTest {
         enviar(RUTA_REGISTRO, cuerpo).andExpect(status().isCreated());
 
         // Then
-        verify(servicioRegistro).registrarVendedor(any(), any(), any());
+        verify(servicioRegistro).registrarVendedor(any(), any(), anyBoolean(), any());
         verify(servicioRegistro, never()).registrarCliente(any(), any(), any());
     }
 
@@ -524,7 +528,7 @@ class ControladorAuthTest {
             throws Exception { // CP-SEG-07
         // Given
         when(servicioRegistro.registrarCliente(any(), any(), any())).thenThrow(new RegistroNoCompletadoException());
-        when(servicioRegistro.registrarVendedor(any(), any(), any())).thenThrow(new RegistroNoCompletadoException());
+        when(servicioRegistro.registrarVendedor(any(), any(), anyBoolean(), any())).thenThrow(new RegistroNoCompletadoException());
         String cuerpo = tipo.equals("CLIENTE") ? cuerpoClienteValido() : cuerpoVendedorValido();
 
         // When
