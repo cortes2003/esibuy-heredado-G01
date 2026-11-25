@@ -22,7 +22,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.esibuy.esibuy_backend.dto.EstadisticasProductosVendidosDTO;
 import com.esibuy.esibuy_backend.dto.EstadisticasProductosVendidosDTO.ProductoVendido;
+import com.esibuy.esibuy_backend.dto.RespuestaRankingValoracionesDTO;
+import com.esibuy.esibuy_backend.dto.RespuestaRankingValoracionesDTO.ProductoValorado;
 import com.esibuy.esibuy_backend.seguridad.ConfiguracionSeguridad;
+import com.esibuy.esibuy_backend.servicio.ServicioEstadisticasValoraciones;
 import com.esibuy.esibuy_backend.servicio.ServicioEstadisticasVendedor;
 
 @WebMvcTest(ControladorEstadisticasVendedor.class)
@@ -30,6 +33,7 @@ import com.esibuy.esibuy_backend.servicio.ServicioEstadisticasVendedor;
 class ControladorEstadisticasVendedorTest {
 
     private static final String RUTA = "/api/vendedor/estadisticas/productos-vendidos";
+    private static final String RUTA_VALORACIONES = "/api/vendedor/estadisticas/valoraciones";
     private static final String VENDEDOR = "64c000000000000000000001";
     private static final String VENDEDOR_AJENO = "64c000000000000000000002";
     private static final String PRODUCTO = "64c000000000000000000021";
@@ -39,6 +43,63 @@ class ControladorEstadisticasVendedorTest {
 
     @MockitoBean
     private ServicioEstadisticasVendedor servicio;
+
+    @MockitoBean
+    private ServicioEstadisticasValoraciones servicioValoraciones;
+
+    @Test
+    @WithMockUser(username = VENDEDOR, roles = "VENDEDOR")
+    void cpEst11DevuelveElDtoDeValoracionesDelPrincipalSinParametros() throws Exception {
+        var fila = new ProductoValorado(PRODUCTO, "Producto propio", 4.5, 2);
+        when(servicioValoraciones.consultar(VENDEDOR)).thenReturn(
+                new RespuestaRankingValoracionesDTO(List.of(fila), List.of(fila), 4.5, 2, 1));
+
+        mockMvc.perform(get(RUTA_VALORACIONES))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {
+                          "mejorValorados": [{"idProducto": "%s", "nombre": "Producto propio",
+                                              "media": 4.5, "numeroValoraciones": 2}],
+                          "peorValorados": [{"idProducto": "%s", "nombre": "Producto propio",
+                                             "media": 4.5, "numeroValoraciones": 2}],
+                          "mediaGlobal": 4.5,
+                          "totalValoraciones": 2,
+                          "productosValorados": 1
+                        }
+                        """.formatted(PRODUCTO, PRODUCTO), JsonCompareMode.STRICT));
+        verify(servicioValoraciones).consultar(VENDEDOR);
+        verifyNoMoreInteractions(servicioValoraciones);
+    }
+
+    @Test
+    @WithMockUser(username = VENDEDOR, roles = "VENDEDOR")
+    void cpEst11ConservaElResultadoVacioDelPrincipalAunqueSeEnvieOtroVendedor() throws Exception {
+        when(servicioValoraciones.consultar(VENDEDOR)).thenReturn(
+                new RespuestaRankingValoracionesDTO(List.of(), List.of(), null, 0, 0));
+
+        mockMvc.perform(get(RUTA_VALORACIONES).param("vendedorId", VENDEDOR_AJENO))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {
+                          "mejorValorados": [],
+                          "peorValorados": [],
+                          "mediaGlobal": null,
+                          "totalValoraciones": 0,
+                          "productosValorados": 0
+                        }
+                        """, JsonCompareMode.STRICT));
+        verify(servicioValoraciones).consultar(VENDEDOR);
+        verifyNoMoreInteractions(servicioValoraciones);
+    }
+
+    @Test
+    @WithMockUser(username = VENDEDOR, roles = "VENDEDOR")
+    void cpEst11ElManejadorGlobalConvierteUnFalloDeValoracionesEn500() throws Exception {
+        when(servicioValoraciones.consultar(VENDEDOR)).thenThrow(new IllegalStateException("Fallo simulado"));
+
+        mockMvc.perform(get(RUTA_VALORACIONES)).andExpect(status().isInternalServerError());
+        verify(servicioValoraciones).consultar(VENDEDOR);
+    }
 
     @Test
     @WithMockUser(username = VENDEDOR, roles = "VENDEDOR")
