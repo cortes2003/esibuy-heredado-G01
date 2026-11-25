@@ -45,6 +45,8 @@ class ServicioProductoEstadoTest {
     private RepositorioProducto repositorioProducto;
     @Mock
     private RepositorioCategoria repositorioCategoria;
+    @Mock
+    private ServicioAlertasDisponibilidad servicioAlertasDisponibilidad;
     @InjectMocks
     private ServicioProductoImpl servicio;
 
@@ -81,6 +83,44 @@ class ServicioProductoEstadoTest {
         assertThat(guardado.getValue().getStock()).isEqualTo(4);
         assertThat(resultado.visible()).isEqualTo(activo);
         assertThat(resultado.categorias()).containsExactly("Hogar");
+    }
+
+    @Test
+    void cpAle08_reactivarProductoDisponibleGeneraDisponibilidad() {
+        when(repositorioProducto.findById(ID_PRODUCTO)).thenReturn(Optional.of(lampara(ID_VENDEDOR, false)));
+        when(repositorioProducto.save(any(Producto.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+        when(repositorioCategoria.findAllById(any()))
+                .thenReturn(List.of(new Categoria(ID_HOGAR, "Hogar", "Muebles y decoración.")));
+
+        servicio.cambiarEstado(ID_VENDEDOR, ID_PRODUCTO, true);
+
+        verify(servicioAlertasDisponibilidad).generar(any(Producto.class));
+    }
+
+    @Test
+    void cpAle08_desactivarProductoNoGeneraDisponibilidad() {
+        when(repositorioProducto.findById(ID_PRODUCTO)).thenReturn(Optional.of(lampara(ID_VENDEDOR, true)));
+        when(repositorioProducto.save(any(Producto.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+        when(repositorioCategoria.findAllById(any()))
+                .thenReturn(List.of(new Categoria(ID_HOGAR, "Hogar", "Muebles y decoración.")));
+
+        servicio.cambiarEstado(ID_VENDEDOR, ID_PRODUCTO, false);
+
+        verify(servicioAlertasDisponibilidad, never()).generar(any(Producto.class));
+    }
+
+    @Test
+    void cpAle08_reactivarProductoSinStockNoGeneraDisponibilidad() {
+        Producto agotado = lampara(ID_VENDEDOR, false);
+        agotado.cambiarStock(0);
+        when(repositorioProducto.findById(ID_PRODUCTO)).thenReturn(Optional.of(agotado));
+        when(repositorioProducto.save(any(Producto.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+        when(repositorioCategoria.findAllById(any()))
+                .thenReturn(List.of(new Categoria(ID_HOGAR, "Hogar", "Muebles y decoración.")));
+
+        servicio.cambiarEstado(ID_VENDEDOR, ID_PRODUCTO, true);
+
+        verify(servicioAlertasDisponibilidad, never()).generar(any(Producto.class));
     }
 
     @Test

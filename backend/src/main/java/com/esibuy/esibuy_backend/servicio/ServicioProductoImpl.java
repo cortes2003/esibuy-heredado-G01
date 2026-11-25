@@ -73,17 +73,25 @@ public class ServicioProductoImpl implements ServicioProducto {
     private final RepositorioProducto repositorioProducto;
     private final RepositorioCategoria repositorioCategoria;
     private final ServicioAlertasNuevosProductos alertasNuevosProductos;
+    private final ServicioAlertasDisponibilidad alertasDisponibilidad;
 
     public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria) {
-        this(repositorioProducto, repositorioCategoria, null);
+        this(repositorioProducto, repositorioCategoria, null, null);
+    }
+
+    public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria,
+                                ServicioAlertasNuevosProductos alertasNuevosProductos) {
+        this(repositorioProducto, repositorioCategoria, alertasNuevosProductos, null);
     }
 
     @Autowired
     public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria,
-                                ServicioAlertasNuevosProductos alertasNuevosProductos) {
+                                ServicioAlertasNuevosProductos alertasNuevosProductos,
+                                ServicioAlertasDisponibilidad alertasDisponibilidad) {
         this.repositorioProducto = repositorioProducto;
         this.repositorioCategoria = repositorioCategoria;
         this.alertasNuevosProductos = alertasNuevosProductos;
+        this.alertasDisponibilidad = alertasDisponibilidad;
     }
 
     // Solo los productos del vendedor que cumplen el filtro, ordenados por nombre con las reglas del espanol, igual
@@ -114,8 +122,14 @@ public class ServicioProductoImpl implements ServicioProducto {
             throw new ProductoInvalidoException(MENSAJE_ESTADO_OBLIGATORIO);
         }
         Producto producto = productoDelVendedor(idVendedor, idProducto);
+        boolean estabaInactivo = !Boolean.TRUE.equals(producto.getVisible());
         producto.cambiarVisibilidad(activo);
-        return guardar(producto);
+        Producto guardado = repositorioProducto.save(producto);
+        if (alertasDisponibilidad != null && estabaInactivo && Boolean.TRUE.equals(activo)
+                && guardado.getStock() != null && guardado.getStock() > 0) {
+            alertasDisponibilidad.generar(guardado);
+        }
+        return aDTO(guardado, nombresDeCategorias(List.of(guardado)));
     }
 
     // Gestion de stock: el vendedor fija las unidades disponibles (las aumenta o las disminuye). Con 0 el producto
@@ -133,8 +147,17 @@ public class ServicioProductoImpl implements ServicioProducto {
             throw new ProductoInvalidoException(MENSAJE_STOCK_MAXIMO);
         }
         Producto producto = productoDelVendedor(idVendedor, idProducto);
-        producto.cambiarStock(stockAGuardar(producto, stock, stockAnterior));
-        return guardar(producto);
+        Integer stockAnteriorReal = producto.getStock();
+        int stockNuevo = stockAGuardar(producto, stock, stockAnterior);
+        producto.cambiarStock(stockNuevo);
+        Producto guardado = repositorioProducto.save(producto);
+        if (alertasDisponibilidad != null
+                && (stockAnteriorReal == null || stockAnteriorReal == 0)
+                && stockNuevo > 0
+                && Boolean.TRUE.equals(guardado.getVisible())) {
+            alertasDisponibilidad.generar(guardado);
+        }
+        return aDTO(guardado, nombresDeCategorias(List.of(guardado)));
     }
 
     // Eliminar producto: lo borra definitivamente. Si estaba en el carrito de algun cliente, el carrito deja de
