@@ -85,6 +85,19 @@ if (-not $listo) {
     } else {
         Write-Host '[AVISO] No se pudo aplicar la migracion del estado EN_REVISION en la base local (puede que aun este vacia). Se continua.' -ForegroundColor Yellow
     }
+
+    # Migracion del validador de usuarios (HU-14: tercerFactor) y aviso de las cuentas ADMIN y VENDEDOR a las que faltan
+    # factores obligatorios. Solo amplia el validador: no cambia documentos ni estados. Mismas garantias que la anterior.
+    $migracionFactores = Join-Path $raiz 'backend\scripts_auxiliares\migracion-factores-hu14.js'
+    docker cp $migracionFactores mongo-esibuy:/tmp/migracion-factores-hu14.js *> $null
+    if ($LASTEXITCODE -eq 0) {
+        docker exec mongo-esibuy mongosh --quiet mongodb://localhost:27017/ESIBuy --file /tmp/migracion-factores-hu14.js *> $null
+    }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host '      validador de usuarios al dia (tercer factor)'
+    } else {
+        Write-Host '[AVISO] No se pudo aplicar la migracion del tercer factor (HU-14) en la base local (puede que aun este vacia). Se continua.' -ForegroundColor Yellow
+    }
 }
 
 # ---------- 3. Backend ----------
