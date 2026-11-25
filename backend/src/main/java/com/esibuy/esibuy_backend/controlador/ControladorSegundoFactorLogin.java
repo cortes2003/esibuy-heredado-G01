@@ -12,19 +12,23 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.esibuy.esibuy_backend.dto.RespuestaConfiguracionFactoresRequeridaDTO;
 import com.esibuy.esibuy_backend.dto.RespuestaLoginDTO;
+import com.esibuy.esibuy_backend.dto.RespuestaTercerFactorRequeridoDTO;
 import com.esibuy.esibuy_backend.dto.SolicitudSegundoFactorLoginDTO;
 import com.esibuy.esibuy_backend.excepcion.CodigoError;
 import com.esibuy.esibuy_backend.excepcion.DatosDosFactoresInvalidosException;
 import com.esibuy.esibuy_backend.excepcion.SegundoFactorNoVigenteException;
 import com.esibuy.esibuy_backend.seguridad.DesafioSegundoFactor;
 import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
+import com.esibuy.esibuy_backend.seguridad.GestorConfiguracionFactores;
 import com.esibuy.esibuy_backend.seguridad.GestorDesafioSegundoFactor;
 import com.esibuy.esibuy_backend.servicio.AuditoriaSeguridad;
 import com.esibuy.esibuy_backend.servicio.ContextoPeticion;
 import com.esibuy.esibuy_backend.servicio.ResolutorIpCliente;
 import com.esibuy.esibuy_backend.servicio.ResultadoAutenticacion;
 import com.esibuy.esibuy_backend.servicio.ServicioDosFactores;
+import com.esibuy.esibuy_backend.servicio.ServicioTercerFactor;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -49,10 +53,15 @@ public class ControladorSegundoFactorLogin {
     private final EstablecedorSesion establecedorSesion;
     private final ResolutorIpCliente resolutorIp;
     private final AuditoriaSeguridad auditoria;
+    private final ServicioTercerFactor servicioTercerFactor;
+    private final GestorConfiguracionFactores gestorConfiguracion;
 
     public ControladorSegundoFactorLogin(ServicioDosFactores servicio, GestorDesafioSegundoFactor gestorDesafio,
                                          EstablecedorSesion establecedorSesion, ResolutorIpCliente resolutorIp,
-                                         AuditoriaSeguridad auditoria) {
+                                         AuditoriaSeguridad auditoria, ServicioTercerFactor servicioTercerFactor,
+                                         GestorConfiguracionFactores gestorConfiguracion) {
+        this.gestorConfiguracion = gestorConfiguracion;
+        this.servicioTercerFactor = servicioTercerFactor;
         this.servicio = servicio;
         this.gestorDesafio = gestorDesafio;
         this.establecedorSesion = establecedorSesion;
@@ -61,7 +70,7 @@ public class ControladorSegundoFactorLogin {
     }
 
     @PostMapping(path = "/verificar", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<RespuestaLoginDTO> verificar(@RequestBody SolicitudSegundoFactorLoginDTO solicitud,
+    public ResponseEntity<Object> verificar(@RequestBody SolicitudSegundoFactorLoginDTO solicitud,
                                                        HttpServletRequest peticion) {
         // Un codigo en la URL acabaria en logs y en el historial: se rechaza aunque el cuerpo sea valido
         if (peticion.getParameter("codigo") != null) {
@@ -91,6 +100,20 @@ public class ControladorSegundoFactorLogin {
         }
 
         gestorDesafio.descartar(peticion);
+        if (usuario.requiereConfiguracion()) {
+            // HU-14: el codigo de la aplicacion era correcto pero a la cuenta le falta configurar algun factor obligatorio (el 3FA):
+            // todavia no hay sesion. El TOTP ya esta superado.
+            gestorConfiguracion.iniciar(peticion, ControladorTercerFactorLogin.sinPasosPendientes(usuario), true);
+            return ResponseEntity.ok(new RespuestaConfiguracionFactoresRequeridaDTO(true,
+                    ControladorLogin.MENSAJE_FALTA_CONFIGURACION));
+        }
+        if (usuario.requiereTercerFactor()) {
+            // HU-14: el TOTP era correcto pero la cuenta tiene el tercer factor: se manda el codigo al correo y todavia
+            // no hay sesion. La sesion definitiva la crea ControladorTercerFactorLogin.
+            servicioTercerFactor.iniciar(peticion, ControladorTercerFactorLogin.sinPasosPendientes(usuario), contexto);
+            return ResponseEntity.ok(new RespuestaTercerFactorRequeridoDTO(true,
+                    ControladorTercerFactorLogin.MENSAJE_FALTA_TERCER_FACTOR));
+        }
         // La sesion definitiva ya no lleva el indicador de segundo factor pendiente
         ResultadoAutenticacion autenticado = new ResultadoAutenticacion(usuario.id(), usuario.email(), usuario.nombre(),
                 usuario.rol(), usuario.avatar());

@@ -56,6 +56,8 @@ class ServicioProductoModificarTest {
     private RepositorioProducto repositorioProducto;
     @Mock
     private RepositorioCategoria repositorioCategoria;
+    @Mock
+    private ServicioAlertasNuevosProductos servicioAlertasNuevosProductos;
     @InjectMocks
     private ServicioProductoImpl servicio;
 
@@ -111,6 +113,7 @@ class ServicioProductoModificarTest {
         assertThat(resultado).isEqualTo(new ProductoCatalogoDTO(ID_PRODUCTO, "Lámpara LED",
                 "Lámpara de sobremesa con luz cálida.", IMAGEN_NUEVA, List.of("Hogar", "Iluminación"), 95.5, 20.0,
                 5.0, 12, true, false));
+        verify(servicioAlertasNuevosProductos, never()).generar(any());
     }
 
     @Test

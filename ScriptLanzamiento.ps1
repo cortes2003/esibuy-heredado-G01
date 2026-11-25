@@ -69,6 +69,15 @@ for ($i = 0; $i -lt 30 -and -not $listo; $i++) {
         Start-Sleep -Seconds 1
     }
 }
+# El puerto lo abre Docker nada mas arrancar el contenedor, antes de que mongod este listo: se confirma con un ping dentro
+# del contenedor (maximo 30 s mas) para que las migraciones de abajo no fallen por llegar demasiado pronto.
+if ($listo) {
+    $listo = $false
+    for ($i = 0; $i -lt 30 -and -not $listo; $i++) {
+        docker exec mongo-esibuy mongosh --quiet mongodb://localhost:27017/ESIBuy --eval 'db.runCommand({ ping: 1 }).ok' *> $null
+        if ($LASTEXITCODE -eq 0) { $listo = $true } else { Start-Sleep -Seconds 1 }
+    }
+}
 if (-not $listo) {
     Write-Host '[AVISO] MongoDB no responde en el puerto 27018 tras 30 s; se continua igualmente.' -ForegroundColor Yellow
 } else {
@@ -84,6 +93,19 @@ if (-not $listo) {
         Write-Host '      validador de usuarios al dia (EN_REVISION)'
     } else {
         Write-Host '[AVISO] No se pudo aplicar la migracion del estado EN_REVISION en la base local (puede que aun este vacia). Se continua.' -ForegroundColor Yellow
+    }
+
+    # Migracion del validador de usuarios (HU-14: tercerFactor) y aviso de las cuentas ADMIN y VENDEDOR a las que faltan
+    # factores obligatorios. Solo amplia el validador: no cambia documentos ni estados. Mismas garantias que la anterior.
+    $migracionFactores = Join-Path $raiz 'backend\scripts_auxiliares\migracion-factores-hu14.js'
+    docker cp $migracionFactores mongo-esibuy:/tmp/migracion-factores-hu14.js *> $null
+    if ($LASTEXITCODE -eq 0) {
+        docker exec mongo-esibuy mongosh --quiet mongodb://localhost:27017/ESIBuy --file /tmp/migracion-factores-hu14.js *> $null
+    }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host '      validador de usuarios al dia (tercer factor)'
+    } else {
+        Write-Host '[AVISO] No se pudo aplicar la migracion del tercer factor (HU-14) en la base local (puede que aun este vacia). Se continua.' -ForegroundColor Yellow
     }
 }
 

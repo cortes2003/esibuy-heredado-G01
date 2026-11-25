@@ -46,4 +46,7 @@ public sealed interface SolicitudRegistro permits SolicitudRegistroClienteDTO, S
 
     /** Codigo TOTP de 6 digitos que prueba que la persona ha configurado su aplicacion autenticadora. */
     String codigoDosFactores();
+
+    /** Codigo de 6 cifras que se mando al correo de la persona (tercer factor, HU-14). Opcional en clientes. */
+    String codigoTercerFactor();
 }

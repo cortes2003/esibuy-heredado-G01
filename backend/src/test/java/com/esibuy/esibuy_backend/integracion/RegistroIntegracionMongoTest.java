@@ -107,6 +107,8 @@ class RegistroIntegracionMongoTest {
     private MongoTemplate mongo;
     @Autowired
     private com.esibuy.esibuy_backend.servicio.GeneradorTotp totp;
+    @Autowired
+    private com.esibuy.esibuy_backend.servicio.GeneradorCodigoTercerFactor generadorCorreo;
 
     @MockitoBean
     private ValidadorDominioEmail validadorDominioEmail;
@@ -129,7 +131,7 @@ class RegistroIntegracionMongoTest {
 
     // El registro exige el 2FA: se hace entero (QR, codigo y alta) con la sesion de un navegador
     private ResultActions registrarCliente(SolicitudRegistroClienteDTO solicitud) throws Exception {
-        return RegistroConDosFactoresDePrueba.registrar(mockMvc, objectMapper, totp, solicitud);
+        return RegistroConDosFactoresDePrueba.registrar(mockMvc, objectMapper, totp, generadorCorreo, solicitud);
     }
 
     private ResultActions registrarCliente(String email) throws Exception {
@@ -137,7 +139,7 @@ class RegistroIntegracionMongoTest {
     }
 
     private ResultActions registrarVendedor(SolicitudRegistroVendedorDTO solicitud) throws Exception {
-        return RegistroConDosFactoresDePrueba.registrar(mockMvc, objectMapper, totp, solicitud);
+        return RegistroConDosFactoresDePrueba.registrar(mockMvc, objectMapper, totp, generadorCorreo, solicitud);
     }
 
     private Document usuarioPorEmail(String email) {

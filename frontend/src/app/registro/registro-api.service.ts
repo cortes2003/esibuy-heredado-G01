@@ -13,6 +13,12 @@ export class RegistroApiService {
     return this.http.post<ActivacionRegistro>(`${API_URL}/auth/registro/2fa`, { email });
   }
 
+  // Tercer factor (HU-14): manda al correo un código de 6 cifras que se escribirá al registrarse. Responde 204 exista o no
+  // una cuenta con ese correo. Pedirlo otra vez reenvía uno nuevo (429 si es pronto).
+  enviarCodigoCorreo(email: string): Observable<void> {
+    return this.http.post<void>(`${API_URL}/auth/registro/3fa`, { email });
+  }
+
   // Segundo paso, un único endpoint para cualquier tipo de cuenta; devuelve 201 si todo va bien. Lleva el primer código del 2FA.
   registrar(solicitud: SolicitudRegistro): Observable<RespuestaRegistro> {
     return this.http.post<RespuestaRegistro>(`${API_URL}/auth/registro`, solicitud);

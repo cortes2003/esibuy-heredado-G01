@@ -98,6 +98,22 @@ db.createCollection("usuarios", {
                   { properties: { activo: { enum: [ false ] } } },
                   { required: [ "secretoCifrado", "activadoEn", "codigosRecuperacion" ], properties: { activo: { enum: [ true ] } } }
                ]
+            },
+            // Tercer factor (3FA, código por correo, HU-14). Debe ser idéntico a la propiedad tercerFactor de
+            // scripts_auxiliares/migracion-factores-hu14.js (lo comprueba un test). Sin secretos: cada código es efímero.
+            tercerFactor: {
+               bsonType: "object",
+               required: [ "activo" ],
+               additionalProperties: false,
+               properties: {
+                  activo: { bsonType: "bool" },
+                  activadoEn: { bsonType: "date" }
+               },
+               // Un 3FA activo siempre tiene fecha de activación
+               anyOf: [
+                  { properties: { activo: { enum: [ false ] } } },
+                  { required: [ "activadoEn" ], properties: { activo: { enum: [ true ] } } }
+               ]
             }
          }
       }

@@ -64,6 +64,7 @@ import com.esibuy.esibuy_backend.servicio.AuditoriaSeguridad;
 import com.esibuy.esibuy_backend.servicio.ContextoPeticion;
 import com.esibuy.esibuy_backend.servicio.ResultadoAutenticacion;
 import com.esibuy.esibuy_backend.servicio.ServicioAutenticacion;
+import com.esibuy.esibuy_backend.servicio.ServicioTercerFactor;
 import com.esibuy.esibuy_backend.servicio.ServicioDosFactores;
 import com.jayway.jsonpath.JsonPath;
 
@@ -115,6 +116,8 @@ class ControladorLoginDosFactoresTest {
     private GestorDesafioSegundoFactor gestor;
     @MockitoBean
     private ServicioAutenticacion servicioAutenticacion;
+    @MockitoBean
+    private ServicioTercerFactor servicioTercerFactor;
     @MockitoBean
     private ServicioDosFactores servicioDosFactores;
     @MockitoBean

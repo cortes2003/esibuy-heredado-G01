@@ -16,6 +16,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.esibuy.esibuy_backend.servicio.Base32;
+import com.esibuy.esibuy_backend.seguridad.GestorRegistroTercerFactor;
+import com.esibuy.esibuy_backend.seguridad.PendienteRegistroTercerFactor;
+import com.esibuy.esibuy_backend.servicio.GeneradorCodigoTercerFactor;
 import com.esibuy.esibuy_backend.servicio.GeneradorTotp;
 import com.jayway.jsonpath.JsonPath;
 import com.mongodb.client.MongoCollection;
@@ -38,8 +41,38 @@ final class RegistroConDosFactoresDePrueba {
     private RegistroConDosFactoresDePrueba() {
     }
 
+    /** Codigo del correo que usan las pruebas: el real solo llega al buzon, asi que se fija su hash en la sesion. */
+    static final String CODIGO_CORREO = "246810";
+
+    /**
+     * Tercer factor del registro (HU-14): pide el codigo por la API como lo haria el navegador y, como el codigo real solo
+     * existe en el correo, sustituye en la sesion el hash por el de CODIGO_CORREO. Devuelve ese codigo, o null si no se concedio.
+     */
+    static String codigoDelCorreo(MockMvc mockMvc, GeneradorCodigoTercerFactor generador, MockHttpSession sesion, String email)
+            throws Exception {
+        MvcResult envio = mockMvc.perform(post("/api/auth/registro/3fa").session(sesion).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"" + email + "\"}")).andReturn();
+        if (envio.getResponse().getStatus() != 204) {
+            return null;
+        }
+        sesion.setAttribute(GestorRegistroTercerFactor.ATRIBUTO_PENDIENTE, new PendienteRegistroTercerFactor(
+                email.trim().toLowerCase(java.util.Locale.ROOT), generador.hash(CODIGO_CORREO), java.time.Instant.now(), 0, 0));
+        return CODIGO_CORREO;
+    }
+
+    /** Como {@link #registrar(MockMvc, ObjectMapper, GeneradorTotp, Object)}, y ademas el codigo del correo si es un vendedor. */
+    static ResultActions registrar(MockMvc mockMvc, ObjectMapper objectMapper, GeneradorTotp totp,
+            GeneradorCodigoTercerFactor generador, Object solicitud) throws Exception {
+        return registrar(mockMvc, objectMapper, totp, generador, solicitud, true);
+    }
+
     static ResultActions registrar(MockMvc mockMvc, ObjectMapper objectMapper, GeneradorTotp totp, Object solicitud)
             throws Exception {
+        return registrar(mockMvc, objectMapper, totp, null, solicitud, false);
+    }
+
+    private static ResultActions registrar(MockMvc mockMvc, ObjectMapper objectMapper, GeneradorTotp totp,
+            GeneradorCodigoTercerFactor generador, Object solicitud, boolean conCorreo) throws Exception {
         Map<String, Object> cuerpo = new HashMap<>(
                 objectMapper.convertValue(solicitud, new TypeReference<Map<String, Object>>() { }));
         MockHttpSession sesion = new MockHttpSession();
@@ -50,6 +83,12 @@ final class RegistroConDosFactoresDePrueba {
         if (qr.getResponse().getStatus() == 200) {
             String secreto = JsonPath.read(qr.getResponse().getContentAsString(), "$.secreto");
             cuerpo.put("codigoDosFactores", totp.codigo(Base32.decodificar(secreto), totp.pasoActual()));
+        }
+        if (conCorreo && "VENDEDOR".equals(cuerpo.get("tipoCuenta")) && email != null) {
+            String codigoCorreo = codigoDelCorreo(mockMvc, generador, sesion, email.toString());
+            if (codigoCorreo != null) {
+                cuerpo.put("codigoTercerFactor", codigoCorreo);
+            }
         }
         return mockMvc.perform(post("/api/auth/registro").session(sesion).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(cuerpo)));

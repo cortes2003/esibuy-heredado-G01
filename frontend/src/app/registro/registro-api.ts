@@ -13,8 +13,11 @@ interface DatosComunes {
   avatar?: string | null;
   contrasena: string;
   repetirContrasena: string;
-  // Primer código de la aplicación autenticadora: prueba que el 2FA está configurado. Es obligatorio.
-  codigoDosFactores: string;
+  // Primer código de la aplicación autenticadora: prueba que el 2FA está configurado. Obligatorio para vendedores y
+  // opcional para clientes (HU-14): sin él, la cuenta nace sin 2FA.
+  codigoDosFactores?: string;
+  // Código de 6 cifras que llegó al correo (3FA). Obligatorio para vendedores y opcional para clientes (HU-14).
+  codigoTercerFactor?: string;
 }
 
 export interface SolicitudRegistroCliente extends DatosComunes {

@@ -30,6 +30,7 @@ import com.esibuy.esibuy_backend.configuracion.FiltroCorrelacionId;
 import com.esibuy.esibuy_backend.excepcion.CuentaEnRevisionException;
 import com.esibuy.esibuy_backend.seguridad.ConfiguracionSeguridad;
 import com.esibuy.esibuy_backend.servicio.ServicioAutenticacion;
+import com.esibuy.esibuy_backend.servicio.ServicioTercerFactor;
 import com.jayway.jsonpath.JsonPath;
 
 /**
@@ -49,6 +50,8 @@ class ControladorLoginCuentaEnRevisionTest {
     private WebApplicationContext contexto;
     @MockitoBean
     private ServicioAutenticacion servicioAutenticacion;
+    @MockitoBean
+    private ServicioTercerFactor servicioTercerFactor;
 
     private MockMvc mockMvc;
 
