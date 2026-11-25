@@ -1,0 +1,36 @@
+.estrellas {
+  position: relative;
+  display: block;
+  width: max-content;
+  margin-top: 0.25rem;
+  color: var(--line);
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.estrellas span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  color: var(--ink);
+}
+
+.eje {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(4rem, 1fr) 6ch;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.eje div {
+  display: flex;
+  justify-content: space-between;
+}
+
+@media (max-width: 760px) {
+  .eje {
+    grid-template-columns: minmax(0, 1fr) minmax(4rem, 1fr) 6ch;
+  }
+}
