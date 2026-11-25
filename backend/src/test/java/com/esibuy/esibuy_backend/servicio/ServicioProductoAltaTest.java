@@ -3,6 +3,7 @@ package com.esibuy.esibuy_backend.servicio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +51,8 @@ class ServicioProductoAltaTest {
     private RepositorioProducto repositorioProducto;
     @Mock
     private RepositorioCategoria repositorioCategoria;
+    @Mock
+    private ServicioAlertasNuevosProductos servicioAlertasNuevosProductos;
     @InjectMocks
     private ServicioProductoImpl servicio;
 
@@ -91,6 +94,10 @@ class ServicioProductoAltaTest {
         // y se devuelve como en el listado, con la categoria por nombre
         assertThat(resultado).isEqualTo(new ProductoCatalogoDTO(ID_PRODUCTO, "Lámpara", "Lámpara de sobremesa.",
                 IMAGEN, List.of("Hogar"), 80.0, null, null, 4, true, false));
+        verify(servicioAlertasNuevosProductos).generar(argThat(persistido ->
+                ID_PRODUCTO.equals(persistido.getId())
+                        && "Lámpara".equals(persistido.getNombre())
+                        && persistido.getVisible().equals(true)));
     }
 
     @Test

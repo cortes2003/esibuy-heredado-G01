@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
 import org.bson.types.ObjectId;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 
@@ -71,10 +72,18 @@ public class ServicioProductoImpl implements ServicioProducto {
     
     private final RepositorioProducto repositorioProducto;
     private final RepositorioCategoria repositorioCategoria;
+    private final ServicioAlertasNuevosProductos alertasNuevosProductos;
 
     public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria) {
+        this(repositorioProducto, repositorioCategoria, null);
+    }
+
+    @Autowired
+    public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria,
+                                ServicioAlertasNuevosProductos alertasNuevosProductos) {
         this.repositorioProducto = repositorioProducto;
         this.repositorioCategoria = repositorioCategoria;
+        this.alertasNuevosProductos = alertasNuevosProductos;
     }
 
     // Solo los productos del vendedor que cumplen el filtro, ordenados por nombre con las reglas del espanol, igual
@@ -169,7 +178,11 @@ public class ServicioProductoImpl implements ServicioProducto {
                 // Si el vendedor no lo indica, lo ven todos los clientes
                 .soloPremium(Boolean.TRUE.equals(datos.soloPremium()))
                 .build();
-        return guardar(producto);
+        Producto guardado = repositorioProducto.save(producto);
+        if (alertasNuevosProductos != null) {
+            alertasNuevosProductos.generar(guardado);
+        }
+        return aDTO(guardado, nombresDeCategorias(List.of(guardado)));
     }
 
     // Modificar producto: el vendedor cambia los datos de uno de sus productos (tambien el stock y el estado) con las

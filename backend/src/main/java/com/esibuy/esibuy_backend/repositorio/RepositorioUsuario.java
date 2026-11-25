@@ -1,7 +1,9 @@
 package com.esibuy.esibuy_backend.repositorio;
 
+import java.util.List;
 import java.util.Optional;
 
+import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 
@@ -39,6 +41,9 @@ public interface RepositorioUsuario extends MongoRepository<Usuario, String> {
     // Solo la marca de cambio de contrasena y el estado del usuario (proyeccion): se consulta en cada peticion autenticada.
     @Query(value = "{ '_id': ?0 }", fields = "{ 'contrasenaCambiadaEn': 1, 'estado': 1 }")
     Optional<Usuario> buscarMarcaDeCredenciales(String id);
+
+    @Query("{ 'categoriasFavoritas': { '$in': ?0 }, 'rol': { '$in': ['CLIENTE', 'PREMIUM'] }, 'estado': 'ACTIVO' }")
+    List<Usuario> buscarClientesPorCategoriasFavoritas(List<ObjectId> categorias);
 
     //listado por defecto de todos los usuarios, sin filtrar por estado
     Page<Usuario> findByEstadoNot(EstadoUsuario estado, Pageable paginacion);
