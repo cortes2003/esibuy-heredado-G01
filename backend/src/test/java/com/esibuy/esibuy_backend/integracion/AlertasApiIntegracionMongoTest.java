@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -223,5 +225,103 @@ class AlertasApiIntegracionMongoTest extends IntegracionLoginBase {
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(respuesta).doesNotContain("Mensaje privado", ajena.id().toHexString(), id.toHexString());
+    }
+
+    @Test
+    void cpAle13_eliminarUnaAlertaPropiaDevuelve204() throws Exception {
+        Cuenta cliente = cuenta(Rol.CLIENTE);
+        ObjectId id = new ObjectId();
+
+        mongo.getCollection("alertas")
+                .insertOne(alerta(cliente, id, 1000, false));
+
+        mvc.perform(delete(RUTA + "/" + id)
+                        .session(cliente.sesion())
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(mongo.getCollection("alertas")
+                .find(Filters.eq("_id", id)).first())
+                .isNull();
+    }
+
+    @Test
+    void cpAle14_noPermiteEliminarAlertaAjena() throws Exception {
+        Cuenta clienteA = cuenta(Rol.CLIENTE);
+        Cuenta clienteB = cuenta(Rol.CLIENTE);
+
+        ObjectId id = new ObjectId();
+        Document aviso = alerta(clienteA, id, 1000, false);
+
+        mongo.getCollection("alertas").insertOne(aviso);
+
+        mvc.perform(delete(RUTA + "/" + id)
+                        .session(clienteB.sesion())
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+
+        assertThat(mongo.getCollection("alertas")
+                .find(Filters.eq("_id", id)).first())
+                .isEqualTo(aviso);
+    }
+
+    @Test
+    void cpAle13_eliminarLeidasConservaLasNoLeidasYLasAjenas()
+            throws Exception {
+        Cuenta clienteA = cuenta(Rol.CLIENTE);
+        Cuenta clienteB = cuenta(Rol.CLIENTE);
+
+        ObjectId leidaA = new ObjectId();
+        ObjectId nuevaA = new ObjectId();
+        ObjectId leidaB = new ObjectId();
+
+        mongo.getCollection("alertas").insertMany(List.of(
+                alerta(clienteA, leidaA, 1000, true),
+                alerta(clienteA, nuevaA, 2000, false),
+                alerta(clienteB, leidaB, 3000, true)
+        ));
+
+        mvc.perform(delete(RUTA + "/leidas")
+                        .session(clienteA.sesion())
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(mongo.getCollection("alertas")
+                .find(Filters.eq("_id", leidaA)).first())
+                .isNull();
+
+        assertThat(mongo.getCollection("alertas")
+                .find(Filters.eq("_id", nuevaA)).first())
+                .isNotNull();
+
+        assertThat(mongo.getCollection("alertas")
+                .find(Filters.eq("_id", leidaB)).first())
+                .isNotNull();
+    }
+
+    @Test
+    void cpAle17_deleteSinCsrfDevuelve403YNoBorra()
+            throws Exception {
+        Cuenta cliente = cuenta(Rol.CLIENTE);
+        ObjectId id = new ObjectId();
+        Document aviso = alerta(cliente, id, 1000, false);
+
+        mongo.getCollection("alertas").insertOne(aviso);
+
+        mvc.perform(delete(RUTA + "/" + id)
+                        .session(cliente.sesion()))
+                .andExpect(status().isForbidden());
+
+        assertThat(mongo.getCollection("alertas")
+                .find(Filters.eq("_id", id)).first())
+                .isEqualTo(aviso);
+
+        mvc.perform(delete(RUTA + "/leidas")
+                        .session(cliente.sesion()))
+                .andExpect(status().isForbidden());
+
+        assertThat(mongo.getCollection("alertas")
+                .find(Filters.eq("_id", id)).first())
+                .isEqualTo(aviso);
     }
 }

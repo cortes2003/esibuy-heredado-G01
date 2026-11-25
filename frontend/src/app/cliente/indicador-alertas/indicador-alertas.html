@@ -71,14 +71,32 @@
                 alerta.fecha | date: 'dd/MM/yyyy HH:mm'
               }}</time>
               <span class="ver-producto">Ver producto <span aria-hidden="true">→</span></span>
-            </a>
+            </a>          
             <button
               type="button"
+              class="boton-eliminar"
               [disabled]="eliminando()"
               [attr.aria-label]="'Eliminar notificación: ' + alerta.mensaje"
               (click)="eliminarAlerta(alerta)"
             >
-              Eliminar
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 6h18" />
+                <path d="M8 6V4h8v2" />
+                <path d="M5 6l1 14h12l1-14" />
+                <path d="M10 10v7" />
+                <path d="M14 10v7" />
+              </svg>
+              <span>Eliminar</span>
             </button>
           </li>
         }
