@@ -3,6 +3,7 @@ package com.esibuy.esibuy_backend.repositorio;
 import java.util.List;
 
 import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.repository.Aggregation;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
@@ -17,7 +18,7 @@ public interface RepositorioValoracion extends MongoRepository<Valoracion, Strin
             + "'foreignField': '_id', 'as': 'producto' } }";
     String EXTRAER_PRODUCTO = "{ '$unwind': '$producto' }";
     String FILTRAR_VENDEDOR = "{ '$match': { 'producto.idVendedor': ?0 } }";
-    String PROYECTAR_PRODUCTO = "{ '$project': { '_id': 0, 'idProducto': { '$toString': '$_id' }, "
+    String PROYECTAR_PRODUCTO = "{ '$project': { '_id': 0, 'identificador': { '$toString': '$_id' }, "
             + "'nombre': '$producto.nombre', 'media': 1, 'numeroValoraciones': 1 } }";
 
     @Query("{ 'idCliente': ?0 }")
@@ -49,7 +50,8 @@ public interface RepositorioValoracion extends MongoRepository<Valoracion, Strin
     })
     ClasificacionValoraciones clasificarPorVendedor(ObjectId idVendedor);
 
-    record ValoracionProducto(String idProducto, String nombre, double media, long numeroValoraciones) {
+    record ValoracionProducto(@Field("identificador") String idProducto, String nombre, double media,
+                              long numeroValoraciones) {
     }
 
     record ClasificacionValoraciones(List<ValoracionProducto> mejorValorados, List<ValoracionProducto> peorValorados,
