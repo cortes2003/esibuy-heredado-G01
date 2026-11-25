@@ -11,7 +11,7 @@ import { AuthService, Usuario } from '../../core/auth.service';
 const RUTA = '/vendedor/estadisticas';
 const API = 'http://localhost:8080/api' + RUTA;
 
-describe('CP-EST-12 · Navegación de estadísticas', () => {
+describe('CP-EST-12 / CP-EST-13 · Navegación de estadísticas', () => {
   const usuario = signal<Usuario | null>(null);
 
   beforeEach(() => {
@@ -61,8 +61,11 @@ describe('CP-EST-12 · Navegación de estadísticas', () => {
     expect(tarjetas[1].textContent).toContain(
       'Consulta tus productos mejor y peor valorados por los clientes',
     );
-    tarjetas[0].focus();
-    expect(document.activeElement).toBe(tarjetas[0]);
+    for (const tarjeta of tarjetas) {
+      tarjeta.focus();
+      expect(document.activeElement).toBe(tarjeta);
+      expect(tarjeta.tabIndex).toBe(0);
+    }
 
     await pulsar(`app-selector-estadisticas a[href="${RUTA}/productos-vendidos"]`);
     expect(router.url).toBe(RUTA + '/productos-vendidos');
@@ -101,4 +104,17 @@ describe('CP-EST-12 · Navegación de estadísticas', () => {
     expect(router.url).toBe('/login');
     TestBed.inject(HttpTestingController).expectNone(API + '/valoraciones');
   });
+
+  it.each(['CLIENTE', 'PREMIUM', 'ADMIN'] as const)(
+    'impide el acceso directo a la sección al rol %s',
+    async (rol) => {
+      usuario.set({ id: 'u1', nombre: 'Usuario', email: 'usuario@example.test', rol });
+      const router = TestBed.inject(Router);
+      for (const ruta of [RUTA, RUTA + '/productos-vendidos', RUTA + '/valoraciones']) {
+        await router.navigateByUrl(ruta);
+        expect(router.url).toBe('/');
+      }
+      TestBed.inject(HttpTestingController).expectNone((peticion) => peticion.url.startsWith(API));
+    },
+  );
 });
