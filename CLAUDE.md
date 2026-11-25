@@ -77,11 +77,11 @@ Los secretos (pepper, clave 2FA, credenciales) no van al repositorio ni a los lo
 
 Backend (requiere Docker en marcha, si no los tests de integración se omiten en silencio):
 ```bash
-cd backend && ./mvnw -B clean verify    # ~2700 pruebas, JaCoCo en target/site/jacoco
+cd backend && ./mvnw -B clean verify    # ~3240 pruebas (con ESIBUY_DNI_CLAVE definida, ver «HU-14»), JaCoCo en target/site/jacoco
 ```
 Frontend:
 ```bash
-cd frontend && npm test -- --watch=false && npm run build    # ~363 pruebas (el build avisa de que el bundle inicial supera el presupuesto de 500 kB: ya ocurría antes, es de HU-16)
+cd frontend && npm test -- --watch=false && npm run build    # ~478 pruebas (el build avisa de que el bundle inicial supera el presupuesto de 500 kB: ya ocurría antes, es de HU-16)
 ```
 Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backend/` y de `frontend/` (requiere VPN UCLM). Proyectos `2026-g04-backend` y `2026-g04-frontend`.
 
@@ -106,7 +106,8 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
 - Sesión por cookie `HttpOnly`, `Secure`, `SameSite=Lax`, `path=/api`. Nunca identificador de sesión en la URL. Se regenera al iniciar sesión.
 - Caducidad: inactividad de 20 min (clientes) o 15 min (vendedores y admins); absoluta 8 h o 6 h. Tras cambiar la contraseña se invalidan sesiones anteriores. Una sesión abierta también deja de valer en cuanto la cuenta ya no está `ACTIVO` (la desactiva o bloquea un admin, o pasa a revisión): `ValidadorSesionUsuario` lo comprueba en cada petición autenticada (401 y sesión invalidada).
 - Contraseñas: Argon2id + pepper (HMAC-SHA256). Política de 12 a 128 caracteres con mayúscula, minúscula, número y especial, normalización NFC, listas de contraseñas comunes y filtradas, consulta a Pwned Passwords (k-anonimato).
-- 2FA TOTP obligatorio al crear cuenta (RFC 6238, compatible con Google Authenticator), AES-256-GCM con claves versionadas, un código no reutilizable.
+- 2FA TOTP (RFC 6238, compatible con Google Authenticator), AES-256-GCM con claves versionadas, un código no reutilizable. **Obligatorio para ADMIN y VENDEDOR** (sin él no hay sesión: configuración forzada en el login); opcional para CLIENTE y PREMIUM, que pueden activarlo y desactivarlo desde `/perfil`.
+- 3FA (HU-14): código de 6 cifras de un solo uso enviado por correo, 10 min, guardado solo como HMAC con el pepper, 5 intentos y 3 reenvíos. **Obligatorio para ADMIN y VENDEDOR**; opcional para CLIENTE y PREMIUM. Orden del login: contraseña → TOTP → código del correo.
 - Límites de fuerza bruta en login, registro, recuperación, restablecimiento y 2FA (`Limitador*`).
 - Token CSRF obligatorio en POST, PUT, PATCH y DELETE.
 - Cuerpo de petición máximo 16 KB (2 MB en el alta de producto). Jackson rechaza propiedades desconocidas.
@@ -114,7 +115,7 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
 
 ## Funcionalidades (dónde mirar)
 
-- Registro en dos pasos (secreto TOTP en sesión, luego alta): `ControladorRegistroDosFactores`, `ServicioRegistro`, `AltaDosFactores`.
+- Registro (cliente: 2FA y 3FA opcionales; vendedor: obligatorios; el 3FA verifica el correo con un código antes de crear la cuenta): `ControladorRegistroDosFactores`, `ControladorRegistroTercerFactor`, `ServicioRegistro`, `ServicioRegistroTercerFactor`, `AltaDosFactores`. Ver «HU-14».
 - Login y 2FA: `ControladorLogin`, `ServicioAutenticacion`, `ControladorSegundoFactorLogin`, `EstablecedorSesion`, `PoliticaSesion`. Reglas de la HU-13 ya implementadas:
   - Usuario y contraseña se comprueban en el primer paso; el error es genérico (401 «Credenciales invalidas») y no revela si la cuenta existe. `DESACTIVADO` y `BLOQUEADO` también reciben el rechazo genérico.
   - `EN_REVISION` con la contraseña **correcta**: 403 `{"codigo":"CUENTA_EN_REVISION","mensaje":...}` (`CuentaEnRevisionException`), sin sesión ni desafío 2FA, sin sumar fallo al limitador y con el evento de auditoría `LOGIN_CUENTA_EN_REVISION`. Con la contraseña incorrecta, el rechazo genérico de siempre (suma fallo). El frontend no reintenta ese 403 como si fuera un token CSRF caducado (`auth.service.ts`) y muestra el aviso `.aviso-revision` en `login`.
@@ -134,7 +135,7 @@ Mapa de API (prefijo `/api`):
 - Cliente: `/cliente/alertas` (GET lista y GET `/{idAlerta}`, HU-05), `/pedidos/{id}/pago` (GET justificante, HU-17), `/catalogo`, `/carrito`, `/favoritos`, `/cliente/listas`, `/cliente/direcciones`, `/metodos-pago`, `/pago`, `/pedidos`, `/cliente/suscripcion/premium`, `/cliente/categorias-favoritas` (GET y PUT, solo CLIENTE y PREMIUM), `POST /cliente/busquedas` y `GET /cliente/recomendaciones` (HU-19, solo CLIENTE y PREMIUM).
 - Vendedor: `/vendedor/productos`, `/vendedor/pedidos`, `/vendedor/estadisticas/productos-vendidos` (GET, HU-01).
 - Admin: `/admin/usuarios`, `/admin/categorias`, `/admin/productos`.
-- Sesión y cuenta: `/auth/me`, `/auth/logout`, `/2fa/**`, `/perfil`.
+- Sesión y cuenta: `/auth/me`, `/auth/logout`, `/2fa/**` (incluye `POST /2fa/desactivar`), `/3fa/**` y `GET /factores` (HU-14, factores desde el perfil), `/perfil`. Públicas del login con factores: `POST /auth/2fa/verificar`, `POST /auth/3fa/verificar|reenviar`, `POST /auth/configuracion-factores/**`, `POST /auth/registro/3fa`.
 
 Rutas del frontend: `/` `/login` `/registro` `/recuperar-contrasena` `/restablecer-contrasena` (públicas); `/cliente` `/favoritos` `/listas` `/carrito` `/pagar` `/pedidos` `/direcciones` (cliente/premium); `/perfil` `/cuenta/seguridad` (cualquier sesión); `/perfil/premium` (cliente); `/vendedor/...` (vendedor); `/admin/...` (admin).
 
@@ -148,7 +149,7 @@ Documentos en `docs/` (.docx): `HistoriasUsuario_Mantenimiento.docx` (HU-01 a HU
 
 Decisiones del PO que el código debe respetar:
 - Tercer factor (3FA): código de un solo uso enviado por correo (`EnviadorCorreo`), caducidad corta, guardado con hash o cifrado.
-- 2FA obligatorio para ADMIN y VENDEDOR; opcional para CLIENTE.
+- 2FA y 3FA obligatorios para ADMIN y VENDEDOR; opcionales para CLIENTE y PREMIUM (hecho en HU-14).
 - Si se agotan los intentos del código 2FA, el usuario vuelve al inicio del login. Un código incorrecto mantiene el paso. (Hecho en HU-13.)
 - Se añade el estado `EN_REVISION` a `EstadoUsuario` para la cuenta en revisión. Con contraseña correcta muestra un aviso descriptivo; con contraseña incorrecta, la respuesta sigue siendo genérica. (Hecho en HU-13.)
 - El número completo de la tarjeta se guarda cifrado (AES-256-GCM, clave versionada), nunca en texto plano. Pagos y pedidos referencian el id del método de pago, nunca los 4 últimos dígitos.
@@ -175,7 +176,6 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
   - Si el puerto 8080 está ocupado, ya hay un backend en marcha: identificarlo con `netstat -ano | findstr :8080` antes de arrancar otro.
 - Los documentos `.docx` de `docs/` no están convertidos a Markdown; consultarlos directamente si hace falta el detalle de diseño.
 - Brechas detectadas en el código frente a las HU de mantenimiento (pendientes de implementar):
-  - No existe el 3FA. El login no exige 2FA a ADMIN ni VENDEDOR, y el registro exige 2FA también a CLIENTE, cuando debe ser opcional (HU-14).
   - `frontend/src/app/api.config.ts` y varios servicios tienen `http://localhost:8080` fijo, lo que bloquea la app móvil y HTTPS (HU-11, HU-16). `app.cors.allowed-origin` admite un solo origen.
   - Nada pone una cuenta en `EN_REVISION` (ni el alta ni la administración): el estado y su aviso en el login existen, pero falta el flujo que lo asigna.
   - Cuando se implemente una de estas brechas, retirarla de esta lista.
@@ -234,9 +234,9 @@ Antes, todos los campos de la dirección solo rechazaban `< > { } $`, así que �
 - **Tests.** Backend: `CifradorDniTest`, `DniProtegidoTest`, `ProteccionDniDTOTest` (la respuesta del perfil no expone el DNI completo) y `ReglasCamposTest`. En el frontend, ampliados los tests de registro y de edición de usuarios.
 - **Impacto en otras HU.** `ServicioRegistro` y `ServicioGestionUsuarios` cambiaron de contexto (validación de DNI): la HU-14 toca ambos al adaptar el alta por rol.
 
-## HU-14: registro y autenticación reforzada, 2FA y 3FA (en curso)
+## HU-14: registro y autenticación reforzada, 2FA y 3FA (hecha)
 
-Decisiones: 2FA (TOTP) y 3FA (código por correo) **obligatorios solo para ADMIN y VENDEDOR**; opcionales para CLIENTE y PREMIUM. Un ADMIN o VENDEDOR sin los factores configurados no obtiene sesión: debe configurarlos (T14.5). La regla vive en `servicio/PoliticaFactores` (`exigeSegundoFactor`, `exigeTercerFactor`, `puedeDesactivarFactores`; falla cerrado con rol nulo). Prefijo de CP nuevo: `CP-3FA` (01 a 72 usados hasta T14.2); además `CP-SEG-19 a 22` y `CP-LOG-46 a 72`.
+Decisiones: 2FA (TOTP) y 3FA (código por correo) **obligatorios solo para ADMIN y VENDEDOR**; opcionales para CLIENTE y PREMIUM. Un ADMIN o VENDEDOR sin los factores configurados no obtiene sesión: debe configurarlos (T14.5). La regla vive en `servicio/PoliticaFactores` (`exigeSegundoFactor`, `exigeTercerFactor`, `puedeDesactivarFactores`; falla cerrado con rol nulo). Prefijo de CP nuevo: `CP-3FA` (01 a 200); además `CP-SEG-19 a 45`, `CP-LOG-46 a 113` y `CP-REG-54 a 76`. Los siguientes empiezan en `CP-3FA-201`, `CP-SEG-46`, `CP-LOG-114` y `CP-REG-77`.
 
 - **T14.1 (hecha).** `ServicioAutenticacion` devuelve `ResultadoAutenticacion.requiereConfiguracion` cuando el rol exige un factor que la cuenta no tiene activo. `ControladorLogin` responde 200 `{"configuracionRequerida":true,"mensaje":...}` (`RespuestaConfiguracionFactoresRequeridaDTO`) sin sesión ni datos del usuario; auditoría `LOGIN_CONFIGURACION_FACTORES_REQUERIDA`. Solo se revela tras acertar la contraseña de una cuenta ACTIVA. Frontend: `ErrorAutenticacion` de tipo `configuracion` y aviso en `login`. Mientras no esté T14.5 no existe la pantalla para configurar: esas cuentas no pueden entrar.
 - **T14.2 (hecha): 3FA por correo en el login.** Reutiliza el SMTP existente (Mailpit en desarrollo, `ESIBUY_SMTP_*` en producción) con `NotificadorCorreo` y `PlantillasCorreo.codigoTercerFactor`; sin proveedor ni dependencia nuevos.
@@ -267,4 +267,7 @@ Decisiones: 2FA (TOTP) y 3FA (código por correo) **obligatorios solo para ADMIN
   - **Tests:** backend `ConfiguracionFactoresIntegracionMongoTest` (extremo a extremo con MongoDB real y correos grabados, CP-3FA-179 a 190), `RepositorioTercerFactorIntegracionMongoTest` (91 a 95), `GestoresDeConfiguracionDeFactoresTest` (96 a 99, 103 a 108), `ServicioFactoresCuentaTest` (109 a 124), `ServicioConfiguracionFactoresTest` (129 a 145), `ControladorConfiguracionFactoresTest` (151 a 160), `ControladorFactoresCuentaTest` (166 a 178); frontend `login.spec.ts` (CP-LOG-54, 81 a 90), `auth.service.spec.ts` (CP-LOG-73 a 80) y `factores-perfil.spec.ts` (CP-3FA-191 a 200).
 - **T14.6 (hecha): pruebas de autenticación por rol.** `LoginPorRolIntegracionMongoTest` (MongoDB real, CP-LOG-91 a 113): matriz rol (CLIENTE, PREMIUM, VENDEDOR, ADMIN) × 2FA × 3FA con lo que responde el primer paso del login (sesión, `requiereSegundoFactor`, `requiereTercerFactor` o `configuracionRequerida`) y comprobación de que, salvo el login completo, la sesión no da acceso a nada (401). Además: ADMIN sin factores en cuenta DESACTIVADA o BLOQUEADA recibe el rechazo genérico (ni se abre configuración), EN_REVISION recibe su aviso, contraseña incorrecta no delata que el rol exige factores, ADMIN con solo 3FA configura el 2FA y después se le pide su código del correo, y un cliente nunca entra en la configuración forzada.
 - **T14.7 (hecha): impedir accesos sin completar los factores.** `AccesoSinFactoresIntegracionMongoTest` (MongoDB real y correos grabados, CP-SEG-23 a 34) ataca el flujo de un ADMIN con los dos factores: solo contraseña, contraseña + TOTP sin código del correo, saltarse el paso de la aplicación llamando directamente a `/api/auth/3fa/**`, saltarse la contraseña, reutilizar el código del correo (vale una vez), usar el código de un inicio de sesión anterior o de otra persona, probar el código correcto tras el quinto fallo, repetir un TOTP ya usado y bloquear la cuenta entre el último factor y el primer acceso (`ValidadorSesionUsuario` invalida la sesión). En todos, `/api/auth/me`, `/api/factores` y `/api/admin/usuarios` responden 401, y al completar el último factor la sesión cambia de identificador. No hizo falta cambiar código de producción. La caducidad de 10 min del código se prueba con reloj controlado (`ServicioTercerFactorTest`, CP-3FA-25 y 26).
+- **T14.8 (hecha): protección de secretos y códigos.** `ProteccionDeSecretosTercerFactorTest` (CP-SEG-35 a 41) y `SecretosTercerFactorIntegracionMongoTest` (CP-SEG-42 a 45, MongoDB real con los loggers `com.esibuy` al máximo): el código del correo solo existe en claro en el cuerpo del correo; en la sesión solo hay su HMAC con el pepper (serializado no lo contiene); ningún `toString` de solicitudes, desafíos o pendientes muestra códigos, hashes ni correos; ningún método de auditoría del 3FA tiene parámetro para un código; ni contraseñas, ni el secreto del 2FA, ni los códigos de recuperación, ni los TOTP, ni los códigos del correo aparecen en los logs; ninguna respuesta HTTP lleva el código del correo; y la cuenta guardada solo tiene `tercerFactor.activo` y `activadoEn`. No hizo falta cambiar código de producción. Se compara el código con `MessageDigest.isEqual` (tiempo constante).
+- **Cómo ejecutar la suite de pruebas:** hace falta `ESIBUY_DNI_CLAVE` (HU-12). En PowerShell, sin tocar el `.env`: `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $env:ESIBUY_DNI_CLAVE = [Convert]::ToBase64String($b)` y luego `.\mvnw.cmd -B clean verify`. Con eso quedan 2 fallos que no son de la HU-14 (`CategoriasFavoritasIntegracionMongoTest`, ver abajo).
+- **Migración y arranque:** `ScriptLanzamiento.ps1` aplica `migracion-factores-hu14.js` a la base local. Tras traer la HU-14 a una base existente, los ADMIN y VENDEDOR que no tengan los dos factores verán la configuración forzada en su próximo login (no se les bloquea ni se cambia su estado). No hay variables de entorno nuevas de la HU-14 (usa `ESIBUY_PEPPER` y el SMTP ya existentes; las propiedades `esibuy.tercerfactor.*` tienen valores por defecto).
 - **Problemas conocidos de `develop` (no son de la HU-14).** La HU-12 exige `ESIBUY_DNI_CLAVE` sin valor por defecto ni clave en `src/test/resources`: sin esa variable fallan ~348 pruebas de integración al arrancar el contexto. Para ejecutar la suite basta una clave Base64 de 32 bytes aleatoria en el entorno del proceso (`$env:ESIBUY_DNI_CLAVE`). Además `CategoriasFavoritasIntegracionMongoTest` (2 casos) compara el DNI en claro y falla porque ahora se guarda cifrado.
