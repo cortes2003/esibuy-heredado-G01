@@ -72,9 +72,12 @@ class CategoriasFavoritasIntegracionMongoTest extends IntegracionLoginBase {
         return usuarios().find(Filters.eq("_id", id)).first();
     }
 
-    private static Document sinFavoritas(Document documento) {
+    private static Document sinFavoritasNiDni(Document documento) {
         Document copia = new Document(documento);
         copia.remove("categoriasFavoritas");
+        Document perfil = new Document(copia.get("perfil", Document.class));
+        perfil.remove("dni");
+        copia.put("perfil", perfil);
         return copia;
     }
 
@@ -102,15 +105,17 @@ class CategoriasFavoritasIntegracionMongoTest extends IntegracionLoginBase {
 
         assertThat(documento(id).getList("categoriasFavoritas", ObjectId.class))
                 .containsExactly(CATEGORIA_A, CATEGORIA_B);
-        assertThat(sinFavoritas(documento(id))).isEqualTo(antiguo);
+        assertThat(sinFavoritasNiDni(documento(id))).isEqualTo(sinFavoritasNiDni(antiguo));
+        assertThat(documento(id).get("perfil", Document.class).getString("dni")).startsWith("dni:");
         Usuario recuperado = repositorio.findById(id.toHexString()).orElseThrow();
+        assertThat(recuperado.getPerfil().getDni()).isEqualTo("12345678Z");
         assertThat(recuperado.getCategoriasFavoritas()).containsExactly(CATEGORIA_A.toHexString(), CATEGORIA_B.toHexString());
 
         recuperado.actualizarCategoriasFavoritas(List.of());
         repositorio.save(recuperado);
 
         assertThat(documento(id)).containsEntry("categoriasFavoritas", List.of());
-        assertThat(sinFavoritas(documento(id))).isEqualTo(antiguo);
+        assertThat(sinFavoritasNiDni(documento(id))).isEqualTo(sinFavoritasNiDni(antiguo));
     }
 
     @Test
@@ -122,7 +127,8 @@ class CategoriasFavoritasIntegracionMongoTest extends IntegracionLoginBase {
         repositorio.save(repositorio.findById(id.toHexString()).orElseThrow());
 
         assertThat(documento(id)).doesNotContainKey("categoriasFavoritas");
-        assertThat(documento(id)).isEqualTo(antiguo);
+        assertThat(sinFavoritasNiDni(documento(id))).isEqualTo(sinFavoritasNiDni(antiguo));
+        assertThat(documento(id).get("perfil", Document.class).getString("dni")).startsWith("dni:");
     }
 
     private static Stream<Arguments> estructurasInvalidas() {
