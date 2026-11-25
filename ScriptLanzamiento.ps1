@@ -69,6 +69,15 @@ for ($i = 0; $i -lt 30 -and -not $listo; $i++) {
         Start-Sleep -Seconds 1
     }
 }
+# El puerto lo abre Docker nada mas arrancar el contenedor, antes de que mongod este listo: se confirma con un ping dentro
+# del contenedor (maximo 30 s mas) para que las migraciones de abajo no fallen por llegar demasiado pronto.
+if ($listo) {
+    $listo = $false
+    for ($i = 0; $i -lt 30 -and -not $listo; $i++) {
+        docker exec mongo-esibuy mongosh --quiet mongodb://localhost:27017/ESIBuy --eval 'db.runCommand({ ping: 1 }).ok' *> $null
+        if ($LASTEXITCODE -eq 0) { $listo = $true } else { Start-Sleep -Seconds 1 }
+    }
+}
 if (-not $listo) {
     Write-Host '[AVISO] MongoDB no responde en el puerto 27018 tras 30 s; se continua igualmente.' -ForegroundColor Yellow
 } else {

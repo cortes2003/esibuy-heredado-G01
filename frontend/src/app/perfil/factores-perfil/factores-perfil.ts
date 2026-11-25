@@ -66,11 +66,6 @@ type Paso = 'contrasena' | 'codigo';
             }
           </li>
         </ul>
-        @if (e.dosFactoresObligatorio || e.tercerFactorObligatorio) {
-          <p class="ayuda" id="aviso-obligatorios">
-            En las cuentas de administrador y vendedor estos factores son obligatorios y no se pueden desactivar.
-          </p>
-        }
       } @else if (error() && !operacion()) {
         <p class="error-factores" aria-live="polite">{{ error() }}</p>
         <button type="button" class="btn btn-ghost" (click)="cargar()">Reintentar</button>
@@ -83,55 +78,72 @@ type Paso = 'contrasena' | 'codigo';
       }
 
       @if (operacion(); as op) {
-        <form class="operacion" (submit)="enviar($event)" id="formulario-factores">
-          @if (paso() === 'contrasena') {
-            <p class="ayuda">
-              {{ op === 'dos-factores-desactivar'
-                ? 'Para desactivarla escribe tu contraseña y un código de tu aplicación autenticadora (o de recuperación).'
-                : 'Por seguridad, escribe tu contraseña. Te enviaremos un código al correo para confirmar el cambio.' }}
-            </p>
-            <label class="campo">
-              Contraseña
-              <input type="password" name="contrasena" autocomplete="current-password" required [(ngModel)]="contrasena" />
-            </label>
-            @for (texto of mensajesCampo('contrasena'); track texto) {
-              <p class="error-campo">{{ texto }}</p>
+        <div class="tarjeta-operacion">
+          <p class="ceja">Confirmación de seguridad</p>
+          <h3 class="titulo-operacion">{{ titulo(op) }}</h3>
+          <form (submit)="enviar($event)" id="formulario-factores">
+            @if (paso() === 'contrasena') {
+              <p class="intro">
+                {{ op === 'dos-factores-desactivar'
+                  ? 'Para desactivarla escribe tu contraseña y un código de tu aplicación autenticadora (o de recuperación).'
+                  : 'Por seguridad, escribe tu contraseña. Te enviaremos un código al correo para confirmar el cambio.' }}
+              </p>
+              <div class="campo-grupo">
+                <label class="campo">
+                  Contraseña
+                  <span class="entrada">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M6 9V7a4 4 0 0 1 8 0v2M5 9h10v8H5V9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                    </svg>
+                    <input type="password" name="contrasena" autocomplete="current-password" required placeholder="Tu contraseña actual" [(ngModel)]="contrasena" />
+                  </span>
+                </label>
+                @for (texto of mensajesCampo('contrasena'); track texto) {
+                  <p class="error-campo">{{ texto }}</p>
+                }
+              </div>
             }
-          }
-          @if (paso() === 'codigo' || op === 'dos-factores-desactivar') {
-            @if (op !== 'dos-factores-desactivar') {
-              <p class="ayuda">Te hemos enviado un código de 6 dígitos a tu correo. Caduca a los 10 minutos.</p>
+            @if (paso() === 'codigo' || op === 'dos-factores-desactivar') {
+              @if (op !== 'dos-factores-desactivar') {
+                <p class="intro">Te hemos enviado un código de 6 dígitos a tu correo. Caduca a los 10 minutos.</p>
+              }
+              <div class="campo-grupo">
+                <label class="campo">
+                  {{ op === 'dos-factores-desactivar' ? 'Código de verificación' : 'Código recibido por correo' }}
+                  <span class="entrada">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M3 6.5 10 11l7-4.5M4 15h12V5H4v10Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                    </svg>
+                    <input
+                      type="text"
+                      name="codigo"
+                      autocomplete="one-time-code"
+                      spellcheck="false"
+                      [attr.inputmode]="op === 'dos-factores-desactivar' ? 'text' : 'numeric'"
+                      maxlength="24"
+                      required
+                      placeholder="123 456"
+                      [(ngModel)]="codigo"
+                    />
+                  </span>
+                </label>
+                @for (texto of mensajesCampo('codigo'); track texto) {
+                  <p class="error-campo">{{ texto }}</p>
+                }
+              </div>
             }
-            <label class="campo">
-              {{ op === 'dos-factores-desactivar' ? 'Código de verificación' : 'Código recibido por correo' }}
-              <input
-                type="text"
-                name="codigo"
-                autocomplete="one-time-code"
-                spellcheck="false"
-                [attr.inputmode]="op === 'dos-factores-desactivar' ? 'text' : 'numeric'"
-                maxlength="24"
-                required
-                [(ngModel)]="codigo"
-              />
-            </label>
-            @for (texto of mensajesCampo('codigo'); track texto) {
-              <p class="error-campo">{{ texto }}</p>
+            @if (error(); as texto) {
+              <p class="error" role="alert">{{ texto }}</p>
             }
-          }
-          @if (error(); as texto) {
-            <p class="error" role="alert">{{ texto }}</p>
-          }
-          <div class="acciones">
-            <button type="submit" class="btn btn-coral" [disabled]="enviando()">
+            <button type="submit" class="btn btn-coral btn-ancho" [disabled]="enviando()">
               {{ enviando() ? 'Comprobando…' : textoDelBoton(op) }}
             </button>
             @if (paso() === 'codigo' && op !== 'dos-factores-desactivar') {
-              <button type="button" class="btn btn-ghost" [disabled]="enviando()" (click)="reenviar()">No me ha llegado: enviar otro</button>
+              <button type="button" class="olvido" [disabled]="enviando()" (click)="reenviar()">No me ha llegado: enviar otro código</button>
             }
-            <button type="button" class="btn btn-ghost" (click)="cancelar()">Cancelar</button>
-          </div>
-        </form>
+            <button type="button" class="btn btn-ghost btn-ancho" (click)="cancelar()">Cancelar</button>
+          </form>
+        </div>
       }
     </section>
   `,
@@ -143,8 +155,25 @@ type Paso = 'contrasena' | 'codigo';
     .estado { margin-left: 0.5rem; font-size: 0.85rem; opacity: 0.75; }
     .estado.activo { opacity: 1; font-weight: 600; }
     .ayuda { margin: 0.25rem 0 0; font-size: 0.9rem; }
-    .operacion { margin-top: 1rem; display: grid; gap: 0.75rem; max-width: 28rem; }
-    .acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .tarjeta-operacion { margin-top: 1rem; padding: 1.5rem 1.4rem 1.3rem; background: var(--paper); border-radius: 1.2rem;
+      box-shadow: var(--shadow); max-width: 28rem; }
+    .ceja { margin: 0 0 0.35rem; color: var(--coral); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    .titulo-operacion { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
+    .intro { margin: 0.35rem 0 1.1rem; color: var(--muted); font-size: 0.95rem; }
+    form { display: grid; gap: 0.9rem; }
+    .campo-grupo { display: grid; gap: 0.35rem; }
+    .campo { display: grid; gap: 0.35rem; font-size: 0.82rem; font-weight: 700; }
+    .entrada { position: relative; display: block; }
+    .entrada svg { position: absolute; left: 0.9rem; top: 50%; width: 1.05rem; height: 1.05rem; transform: translateY(-50%); color: #9a958c; }
+    .entrada input { width: 100%; border: 1px solid var(--line); border-radius: 999px; padding: 0.85rem 1rem 0.85rem 2.5rem;
+      background: white; color: var(--ink); }
+    .entrada input:focus { outline: 2px solid var(--coral-soft); border-color: #f0b9a8; }
+    .error, .error-campo { color: #a3281c; font-size: 0.82rem; font-weight: 600; }
+    .error { margin: 0; padding: 0.75rem 0.95rem; background: #fdecea; border-radius: 0.85rem; }
+    .olvido { justify-self: end; border: 0; background: none; padding: 0; color: var(--coral); font-size: 0.84rem; font-weight: 700; cursor: pointer; }
+    .olvido:hover, .olvido:focus-visible { text-decoration: underline; }
+    .olvido:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-ancho { width: 100%; }
   `,
 })
 export class FactoresPerfil {
@@ -183,6 +212,13 @@ export class FactoresPerfil {
   cancelar(): void {
     this.limpiar();
     this.operacion.set(null);
+  }
+
+  titulo(operacion: Operacion): string {
+    if (operacion === 'dos-factores-desactivar') {
+      return 'Desactivar la verificación en dos pasos';
+    }
+    return operacion === 'tercer-factor-activar' ? 'Activar el código por correo' : 'Desactivar el código por correo';
   }
 
   textoDelBoton(operacion: Operacion): string {

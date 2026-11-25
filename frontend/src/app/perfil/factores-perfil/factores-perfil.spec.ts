@@ -99,7 +99,7 @@ describe('FactoresPerfil', () => {
     expect(html.querySelector('#estado-dos-factores')?.textContent).toContain('obligatoria');
     expect(html.querySelector('#estado-tercer-factor')?.textContent).toContain('obligatorio');
     expect(html.querySelectorAll('button, a.btn').length).toBe(0);
-    expect(html.querySelector('#aviso-obligatorios')).not.toBeNull();
+    expect(html.querySelector('#aviso-obligatorios')).toBeNull();
   });
 
   it('desactivar el 2FA pide contraseña y código, lo envía y vuelve a consultar el estado', async () => { // CP-3FA-194
