@@ -275,7 +275,8 @@ class ServicioAutenticacionRechazoTest extends ServicioAutenticacionBaseTest {
         assertThat(new SolicitudLoginDTO(EMAIL, CONTRASENA).toString()).doesNotContain(CONTRASENA);
         assertThat(Arrays.stream(ResultadoAutenticacion.class.getRecordComponents())
                 .map(componente -> componente.getName()))
-                .containsExactlyInAnyOrder("id", "email", "nombre", "rol", "avatar", "requiereSegundoFactor");
+                .containsExactlyInAnyOrder("id", "email", "nombre", "rol", "avatar", "requiereSegundoFactor",
+                        "requiereConfiguracion");
     }
 
     // ------------------------------------------------------------------ CP-BLQ-09

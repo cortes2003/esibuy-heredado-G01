@@ -144,6 +144,20 @@ describe('Login', () => {
     expect(html.querySelector('.error')).not.toBeNull();
   });
 
+  it('rol con factores obligatorios sin configurar: muestra el aviso y no entra ni pasa al código', async () => {
+    // HU-14 (CP-LOG-54)
+    auth.login.mockRejectedValue(
+      new ErrorAutenticacion('configuracion', 'Tu cuenta debe configurar la verificacion en dos pasos antes de poder entrar'),
+    );
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    const { componente, html } = await enviar();
+
+    expect(html.querySelector('.error')?.textContent).toContain('configurar la verificacion en dos pasos');
+    expect(componente.pideCodigo()).toBe(false);
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
   describe('segundo paso (2FA)', () => {
     async function enPasoDelCodigo() {
       auth.login.mockResolvedValue(null);

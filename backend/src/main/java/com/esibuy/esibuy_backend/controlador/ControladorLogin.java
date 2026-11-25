@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.esibuy.esibuy_backend.dto.RespuestaConfiguracionFactoresRequeridaDTO;
 import com.esibuy.esibuy_backend.dto.RespuestaLoginDTO;
 import com.esibuy.esibuy_backend.dto.RespuestaSegundoFactorRequeridoDTO;
 import com.esibuy.esibuy_backend.dto.SolicitudLoginDTO;
@@ -36,6 +37,8 @@ public class ControladorLogin {
 
     static final String MENSAJE_LOGIN_CORRECTO = "Inicio de sesion correcto";
     private static final String MENSAJE_FALTA_SEGUNDO_FACTOR = "Falta el codigo de la verificacion en dos pasos";
+    private static final String MENSAJE_FALTA_CONFIGURACION =
+            "Tu cuenta debe configurar la verificacion en dos pasos antes de poder entrar";
 
     private final ServicioAutenticacion servicioAutenticacion;
     private final EstablecedorSesion establecedorSesion;
@@ -64,6 +67,11 @@ public class ControladorLogin {
                 peticion.getHeader(HttpHeaders.USER_AGENT));
 
         ResultadoAutenticacion resultado = servicioAutenticacion.autenticar(solicitud, contexto);
+        if (resultado.requiereConfiguracion()) {
+            // HU-14: el rol exige factores que la cuenta aun no tiene. Sin sesion ni datos del usuario.
+            return ResponseEntity.ok(new RespuestaConfiguracionFactoresRequeridaDTO(true,
+                    MENSAJE_FALTA_CONFIGURACION));
+        }
         if (resultado.requiereSegundoFactor()) {
             gestorDesafio.iniciar(peticion, resultado);
             return ResponseEntity.ok(new RespuestaSegundoFactorRequeridoDTO(true, MENSAJE_FALTA_SEGUNDO_FACTOR));

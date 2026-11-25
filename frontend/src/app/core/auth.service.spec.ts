@@ -46,6 +46,21 @@ describe('AuthService', () => {
   }
 
   describe('login', () => {
+    // HU-14 (CP-LOG-53): un rol con factores obligatorios sin configurar no obtiene sesión
+    it('si el rol exige factores sin configurar, no hay sesión y se informa con un error de configuración', async () => {
+      const promesa = servicio.login('admin@ejemplo.es', 'Clave-segura-1').catch((error) => error);
+      await servirToken('token-1');
+      http.expectOne(`${API}/api/auth/login`).flush({
+        configuracionRequerida: true,
+        mensaje: 'Tu cuenta debe configurar la verificacion en dos pasos antes de poder entrar',
+      });
+
+      const error = await promesa;
+      expect(error).toBeInstanceOf(ErrorAutenticacion);
+      expect(error.tipo).toBe('configuracion');
+      expect(servicio.usuario()).toBeNull();
+    });
+
     it('pide el token CSRF, envía solo email y contrasena con credenciales y guarda al usuario', async () => {
       const promesa = servicio.login(USUARIO.email, 'Clave-segura-1');
       await servirToken('token-1');

@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.text.Normalizer;
+import java.time.Instant;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -17,10 +19,13 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InOrder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.esibuy.esibuy_backend.dto.SolicitudLoginDTO;
+import com.esibuy.esibuy_backend.modelo.DosFactores;
 import com.esibuy.esibuy_backend.modelo.EstadoUsuario;
 import com.esibuy.esibuy_backend.modelo.Rol;
+import com.esibuy.esibuy_backend.modelo.Usuario;
 
 /**
  * Camino feliz de la autenticación.
@@ -42,14 +47,23 @@ class ServicioAutenticacionCaminoFelizTest extends ServicioAutenticacionBaseTest
     void autenticar_credencialesCorrectasDeCadaTipoDeUsuario_devuelveResultadoConRolUnico( // CP-LOG-01
             Rol rol) {
         // Given: cliente, premium, vendedor o administrador, con la cuenta activa y la contraseña correcta
-        dadoUsuarioRegistrado(usuario(rol, EstadoUsuario.ACTIVO));
+        // (HU-14: ADMIN y VENDEDOR solo entran con el 2FA activo, asi que se les da uno)
+        Usuario usuario = usuario(rol, EstadoUsuario.ACTIVO);
+        boolean exigeDosFactores = PoliticaFactores.exigeSegundoFactor(rol);
+        if (exigeDosFactores) {
+            ReflectionTestUtils.setField(usuario, "dosFactores", DosFactores.activo("1:" + "A".repeat(64),
+                    Instant.parse("2026-10-20T10:00:00Z"), GeneradorTotp.NINGUN_PASO,
+                    List.of(DosFactores.CodigoRecuperacion.nuevo("a".repeat(64)))));
+        }
+        dadoUsuarioRegistrado(usuario);
         dadaContrasenaCorrecta();
 
         // When
         ResultadoAutenticacion resultado = servicio.autenticar(new SolicitudLoginDTO(EMAIL, CONTRASENA), CONTEXTO);
 
         // Then: id, email, nombre y un único rol (premium nunca como cliente más premium)
-        assertThat(resultado).isEqualTo(new ResultadoAutenticacion(ID_USUARIO, EMAIL, NOMBRE, rol));
+        assertThat(resultado).isEqualTo(new ResultadoAutenticacion(ID_USUARIO, EMAIL, NOMBRE, rol, null,
+                exigeDosFactores));
     }
 
     // ------------------------------------------------------------------ CP-LOG-05

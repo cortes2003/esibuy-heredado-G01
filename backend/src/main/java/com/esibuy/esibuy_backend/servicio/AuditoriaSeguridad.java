@@ -258,6 +258,14 @@ public class AuditoriaSeguridad implements AlertasSeguridad {
         }
     }
 
+    // Contrasena correcta de una cuenta cuyo rol exige factores (2FA/3FA) que aun no tiene configurados: no entra (HU-14).
+    public void registrarLoginConfiguracionFactoresRequerida(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("LOGIN_CONFIGURACION_FACTORES_REQUERIDA {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
     // Segundo paso del login sin un desafio valido (no habia, caduco o la cuenta cambio). Sin correo ni id. Tests: CP-2FA-330.
     public void registrarLoginSegundoFactorNoVigente(ContextoPeticion contexto) {
         if (log.isWarnEnabled()) {

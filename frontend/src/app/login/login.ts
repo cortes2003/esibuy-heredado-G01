@@ -149,6 +149,10 @@ export class Login {
       case 'desafio':
         this.error.set(error.message);
         break;
+      case 'configuracion':
+        // La cuenta debe configurar sus factores antes de entrar (HU-14): no hay sesión
+        this.error.set(error.message);
+        break;
       case 'revision':
         // Sin el error genérico: el aviso explica el estado y los siguientes pasos
         this.cuentaEnRevision.set(true);

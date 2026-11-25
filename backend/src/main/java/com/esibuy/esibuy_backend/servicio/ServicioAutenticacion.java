@@ -118,10 +118,17 @@ public class ServicioAutenticacion {
         }
 
         limitador.registrarExito(email);
+        // Un rol con factores obligatorios (ADMIN y VENDEDOR, HU-14) que aun no tiene el 2FA activo no entra solo con la
+        // contrasena: debe configurarlos. Es el servidor quien lo decide, no la interfaz.
+        boolean segundoFactor = usuario.tieneDosFactoresActivo();
+        if (PoliticaFactores.exigeSegundoFactor(rol.get()) && !segundoFactor) {
+            auditoria.registrarLoginConfiguracionFactoresRequerida(contexto, email, usuario.getId());
+            return new ResultadoAutenticacion(usuario.getId(), usuario.getEmail(), usuario.getPerfil().getNombre(),
+                    rol.get(), usuario.getPerfil().getAvatarUrl(), false, true);
+        }
         // Con el 2FA activo la contrasena sola no es un login correcto: falta el codigo del segundo paso, que es el que
         // audita LOGIN_CORRECTO. Solo se llega aqui con una cuenta ACTIVA y la contrasena buena, asi que decir que falta el
         // segundo factor no revela nada a quien no la sepa.
-        boolean segundoFactor = usuario.tieneDosFactoresActivo();
         if (segundoFactor) {
             auditoria.registrarLoginPrimerFactorCorrecto(contexto, email, usuario.getId());
         } else {

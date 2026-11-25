@@ -19,7 +19,16 @@ export interface Usuario {
 
 // 'desafio': el segundo paso del login ya no es válido (caducó o se agotaron los intentos): hay que volver a escribir la contraseña.
 // 'revision': la contraseña era correcta pero la cuenta está en revisión y todavía no puede entrar (HU-13).
-export type TipoError = 'credenciales' | 'validacion' | 'bloqueado' | 'servidor' | 'red' | 'desafio' | 'revision';
+// 'configuracion': la contraseña era correcta pero el rol exige factores (2FA/3FA) que la cuenta aún no tiene configurados (HU-14).
+export type TipoError =
+  | 'credenciales'
+  | 'validacion'
+  | 'bloqueado'
+  | 'servidor'
+  | 'red'
+  | 'desafio'
+  | 'revision'
+  | 'configuracion';
 
 // Código con el que el backend avisa de una cuenta en revisión (403 del login).
 const CODIGO_CUENTA_EN_REVISION = 'CUENTA_EN_REVISION';
@@ -54,6 +63,13 @@ interface RespuestaLogin extends Usuario {
 // no hay sesión; falta el código. No lleva ningún dato del usuario.
 interface RespuestaSegundoFactorRequerido {
   requiereSegundoFactor: true;
+  mensaje: string;
+}
+
+// Respuesta del primer paso cuando el rol (ADMIN o VENDEDOR) exige factores que la cuenta aún no tiene (HU-14): tampoco hay
+// sesión. No lleva ningún dato del usuario.
+interface RespuestaConfiguracionRequerida {
+  configuracionRequerida: true;
   mensaje: string;
 }
 
@@ -92,7 +108,7 @@ export class AuthService {
     try {
       // El backend rechaza con 400 cualquier campo que no sea email y contrasena.
       const respuesta = await this.enviarConCsrf((cabeceras) =>
-        this.http.post<RespuestaLogin | RespuestaSegundoFactorRequerido>(
+        this.http.post<RespuestaLogin | RespuestaSegundoFactorRequerido | RespuestaConfiguracionRequerida>(
           `${this.api}/api/auth/login`,
           { email, contrasena },
           { headers: cabeceras },
@@ -102,6 +118,9 @@ export class AuthService {
       this.csrf = null;
       if ('requiereSegundoFactor' in respuesta) {
         return null;
+      }
+      if ('configuracionRequerida' in respuesta) {
+        throw new ErrorAutenticacion('configuracion', respuesta.mensaje);
       }
       return this.iniciarSesionLocal(respuesta);
     } catch (error) {
