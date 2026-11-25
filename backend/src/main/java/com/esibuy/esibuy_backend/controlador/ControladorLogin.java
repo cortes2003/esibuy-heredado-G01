@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.esibuy.esibuy_backend.dto.RespuestaConfiguracionFactoresRequeridaDTO;
 import com.esibuy.esibuy_backend.dto.RespuestaLoginDTO;
 import com.esibuy.esibuy_backend.dto.RespuestaSegundoFactorRequeridoDTO;
+import com.esibuy.esibuy_backend.dto.RespuestaTercerFactorRequeridoDTO;
 import com.esibuy.esibuy_backend.dto.SolicitudLoginDTO;
 import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
 import com.esibuy.esibuy_backend.seguridad.GestorDesafioSegundoFactor;
@@ -24,6 +25,7 @@ import com.esibuy.esibuy_backend.servicio.ContextoPeticion;
 import com.esibuy.esibuy_backend.servicio.ResolutorIpCliente;
 import com.esibuy.esibuy_backend.servicio.ResultadoAutenticacion;
 import com.esibuy.esibuy_backend.servicio.ServicioAutenticacion;
+import com.esibuy.esibuy_backend.servicio.ServicioTercerFactor;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -44,9 +46,12 @@ public class ControladorLogin {
     private final EstablecedorSesion establecedorSesion;
     private final GestorDesafioSegundoFactor gestorDesafio;
     private final ResolutorIpCliente resolutorIp;
+    private final ServicioTercerFactor servicioTercerFactor;
 
     public ControladorLogin(ServicioAutenticacion servicioAutenticacion, EstablecedorSesion establecedorSesion,
-                            GestorDesafioSegundoFactor gestorDesafio, ResolutorIpCliente resolutorIp) {
+                            GestorDesafioSegundoFactor gestorDesafio, ResolutorIpCliente resolutorIp,
+                            ServicioTercerFactor servicioTercerFactor) {
+        this.servicioTercerFactor = servicioTercerFactor;
         this.servicioAutenticacion = servicioAutenticacion;
         this.establecedorSesion = establecedorSesion;
         this.gestorDesafio = gestorDesafio;
@@ -75,6 +80,12 @@ public class ControladorLogin {
         if (resultado.requiereSegundoFactor()) {
             gestorDesafio.iniciar(peticion, resultado);
             return ResponseEntity.ok(new RespuestaSegundoFactorRequeridoDTO(true, MENSAJE_FALTA_SEGUNDO_FACTOR));
+        }
+        if (resultado.requiereTercerFactor()) {
+            // Sin TOTP, pero con el tercer factor: se manda el codigo al correo y no hay sesion hasta que se escriba
+            servicioTercerFactor.iniciar(peticion, ControladorTercerFactorLogin.sinPasosPendientes(resultado), contexto);
+            return ResponseEntity.ok(new RespuestaTercerFactorRequeridoDTO(true,
+                    ControladorTercerFactorLogin.MENSAJE_FALTA_TERCER_FACTOR));
         }
         establecedorSesion.establecer(peticion, resultado);
 

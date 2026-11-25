@@ -21,6 +21,7 @@ import com.esibuy.esibuy_backend.modelo.DosFactores;
 import com.esibuy.esibuy_backend.modelo.DosFactores.CodigoRecuperacion;
 import com.esibuy.esibuy_backend.modelo.EstadoUsuario;
 import com.esibuy.esibuy_backend.modelo.Rol;
+import com.esibuy.esibuy_backend.modelo.TercerFactor;
 import com.esibuy.esibuy_backend.modelo.Usuario;
 
 /**
@@ -61,7 +62,9 @@ class ServicioAutenticacionFactoresPorRolTest extends ServicioAutenticacionBaseT
     @ParameterizedTest(name = "rol {0}")
     @EnumSource(value = Rol.class, names = {"ADMIN", "VENDEDOR"})
     void autenticar_rolObligatorioConDosFactoresActivo_pideElCodigoSinPedirConfigurar(Rol rol) { // CP-LOG-47
-        dadoUsuarioRegistrado(conDosFactores(rol));
+        Usuario usuario = conDosFactores(rol);
+        ReflectionTestUtils.setField(usuario, "tercerFactor", TercerFactor.activo(ACTIVADO));
+        dadoUsuarioRegistrado(usuario);
         dadaContrasenaCorrecta();
 
         ResultadoAutenticacion resultado = servicio.autenticar(new SolicitudLoginDTO(EMAIL, CONTRASENA), CONTEXTO);

@@ -266,6 +266,49 @@ public class AuditoriaSeguridad implements AlertasSeguridad {
         }
     }
 
+    // Tercer factor (HU-14). Nunca se escribe el codigo: solo quien, cuando y el resultado.
+    public void registrarLoginTercerFactorEnviado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("LOGIN_TERCER_FACTOR_ENVIADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarLoginTercerFactorCorrecto(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("LOGIN_TERCER_FACTOR_CORRECTO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarLoginTercerFactorFallido(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("LOGIN_TERCER_FACTOR_FALLIDO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarLoginTercerFactorAgotado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("LOGIN_TERCER_FACTOR_AGOTADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarLoginTercerFactorReenvioLimitado(ContextoPeticion contexto, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("LOGIN_TERCER_FACTOR_REENVIO_LIMITADO ip={} userId={}", EnmascaradorDatosLog.texto(contexto.ip()),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    // Paso del tercer factor sin un desafio valido (no habia, caduco, ya se uso o se agotaron los intentos). Sin correo ni id.
+    public void registrarLoginTercerFactorNoVigente(ContextoPeticion contexto) {
+        if (log.isWarnEnabled()) {
+            log.warn("LOGIN_TERCER_FACTOR_NO_VIGENTE ip={}", EnmascaradorDatosLog.texto(contexto.ip()));
+        }
+    }
+
     // Segundo paso del login sin un desafio valido (no habia, caduco o la cuenta cambio). Sin correo ni id. Tests: CP-2FA-330.
     public void registrarLoginSegundoFactorNoVigente(ContextoPeticion contexto) {
         if (log.isWarnEnabled()) {

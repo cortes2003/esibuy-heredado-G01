@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { apiInterceptor } from './api.interceptor';
-import { AuthService, ErrorAutenticacion } from './auth.service';
+import { AuthService, ErrorAutenticacion, TERCER_FACTOR } from './auth.service';
 
 const API = 'http://localhost:8080';
 const USUARIO = { id: '665f1c2e', email: 'ana@ejemplo.es', nombre: 'Ana', rol: 'CLIENTE' as const };
@@ -155,6 +155,72 @@ describe('AuthService', () => {
       await servirToken('token-2');
       http.expectOne(`${API}/api/auth/login`).flush({}, { status: 403, statusText: 'Forbidden' });
       expect(((await promesa) as ErrorAutenticacion).tipo).toBe('servidor');
+    });
+  });
+
+  // HU-14 (CP-LOG-67 a CP-LOG-72): tercer factor
+  describe('tercer factor', () => {
+    it('login: si solo falta el código del correo, devuelve TERCER_FACTOR y no hay sesión', async () => {
+      const promesa = servicio.login(USUARIO.email, 'Clave-segura-1'); // CP-LOG-67
+      await servirToken('token-1');
+      http.expectOne(`${API}/api/auth/login`).flush({ requiereTercerFactor: true, mensaje: 'Falta el codigo' });
+
+      expect(await promesa).toBe(TERCER_FACTOR);
+      expect(servicio.usuario()).toBeNull();
+    });
+
+    it('verificarSegundoFactor: con 3FA devuelve TERCER_FACTOR sin iniciar sesión', async () => {
+      const promesa = servicio.verificarSegundoFactor('123456'); // CP-LOG-68
+      await servirToken('token-1');
+      http.expectOne(`${API}/api/auth/2fa/verificar`).flush({ requiereTercerFactor: true, mensaje: 'Falta' });
+
+      expect(await promesa).toBe(TERCER_FACTOR);
+      expect(servicio.usuario()).toBeNull();
+    });
+
+    it('verificarTercerFactor: envía solo el código con CSRF y guarda al usuario', async () => {
+      const promesa = servicio.verificarTercerFactor('048213'); // CP-LOG-69
+      await servirToken('token-1');
+      const peticion = http.expectOne(`${API}/api/auth/3fa/verificar`);
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.headers.get('X-CSRF-TOKEN')).toBe('token-1');
+      expect(peticion.request.body).toEqual({ codigo: '048213' });
+      peticion.flush({ ...USUARIO, mensaje: 'Inicio de sesion correcto' });
+
+      expect(await promesa).toEqual(USUARIO);
+      expect(servicio.usuario()).toEqual(USUARIO);
+    });
+
+    it('verificarTercerFactor: un código incorrecto es un error de validación por campo', async () => {
+      const promesa = servicio.verificarTercerFactor('000000').catch((error) => error); // CP-LOG-70
+      await servirToken('token-1');
+      http
+        .expectOne(`${API}/api/auth/3fa/verificar`)
+        .flush({ errores: { codigo: ['CODIGO_INCORRECTO'] } }, { status: 400, statusText: 'Bad Request' });
+
+      const error = await promesa;
+      expect(error).toBeInstanceOf(ErrorAutenticacion);
+      expect(error.tipo).toBe('validacion');
+      expect(error.detalle.errores).toEqual({ codigo: ['CODIGO_INCORRECTO'] });
+    });
+
+    it('verificarTercerFactor: un 401 es un desafío caducado o agotado, no unas credenciales incorrectas', async () => {
+      const promesa = servicio.verificarTercerFactor('000000').catch((error) => error); // CP-LOG-71
+      await servirToken('token-1');
+      http.expectOne(`${API}/api/auth/3fa/verificar`).flush({}, { status: 401, statusText: 'Unauthorized' });
+
+      expect((await promesa).tipo).toBe('desafio');
+    });
+
+    it('reenviarTercerFactor: hace POST con CSRF y sin cuerpo', async () => {
+      const promesa = servicio.reenviarTercerFactor(); // CP-LOG-72
+      await servirToken('token-1');
+      const peticion = http.expectOne(`${API}/api/auth/3fa/reenviar`);
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.headers.get('X-CSRF-TOKEN')).toBe('token-1');
+      peticion.flush(null, { status: 204, statusText: 'No Content' });
+
+      await promesa;
     });
   });
 

@@ -2,15 +2,22 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
-import { AuthService, ErrorAutenticacion } from '../core/auth.service';
+import { AuthService, ErrorAutenticacion, TERCER_FACTOR } from '../core/auth.service';
 import { Login } from './login';
 
 describe('Login', () => {
-  const auth = { login: vi.fn(), verificarSegundoFactor: vi.fn() };
+  const auth = {
+    login: vi.fn(),
+    verificarSegundoFactor: vi.fn(),
+    verificarTercerFactor: vi.fn(),
+    reenviarTercerFactor: vi.fn(),
+  };
 
   beforeEach(async () => {
     auth.login.mockReset();
     auth.verificarSegundoFactor.mockReset();
+    auth.verificarTercerFactor.mockReset();
+    auth.reenviarTercerFactor.mockReset();
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
@@ -156,6 +163,108 @@ describe('Login', () => {
     expect(html.querySelector('.error')?.textContent).toContain('configurar la verificacion en dos pasos');
     expect(componente.pideCodigo()).toBe(false);
     expect(navegar).not.toHaveBeenCalled();
+  });
+
+  // HU-14 (CP-LOG-60 a CP-LOG-66): tercer factor, el código que llega al correo
+  describe('tercer paso (código por correo)', () => {
+    async function enPasoDelCorreo() {
+      auth.login.mockResolvedValue(TERCER_FACTOR);
+      const vista = await enviar();
+      expect(vista.componente.pideCorreo()).toBe(true);
+      return vista;
+    }
+
+    it('cuenta con solo 3FA: tras la contraseña pide el código del correo, sin pedir el de la aplicación', async () => {
+      const { componente, html } = await enPasoDelCorreo(); // CP-LOG-60
+
+      expect(componente.pideCodigo()).toBe(false);
+      expect(html.querySelector('input[name="codigoCorreo"]')).not.toBeNull();
+      expect(html.querySelector('input[name="codigo"]')).toBeNull();
+      expect(html.querySelector('input[name="contrasena"]')).toBeNull();
+    });
+
+    it('con 2FA y 3FA: el código de la aplicación lleva al paso del correo', async () => {
+      auth.login.mockResolvedValue(null); // CP-LOG-61
+      auth.verificarSegundoFactor.mockResolvedValue(TERCER_FACTOR);
+      const { componente, fixture, html } = await enviar();
+      componente.codigo = '123456';
+
+      await componente.enviarCodigo(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(componente.pideCodigo()).toBe(false);
+      expect(componente.pideCorreo()).toBe(true);
+      expect(html.querySelector('input[name="codigoCorreo"]')).not.toBeNull();
+    });
+
+    it('un código correcto crea la sesión y lleva a la zona del rol', async () => {
+      auth.verificarTercerFactor.mockResolvedValue({ id: '1', email: 'a@e.es', nombre: 'A', rol: 'VENDEDOR' }); // CP-LOG-62
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const { componente } = await enPasoDelCorreo();
+      componente.codigoCorreo = '048213';
+
+      await componente.enviarCodigoCorreo(new Event('submit'));
+
+      expect(auth.verificarTercerFactor).toHaveBeenCalledWith('048213');
+      expect(navegar).toHaveBeenCalledWith('/vendedor/productos');
+      expect(componente.codigoCorreo).toBe('');
+    });
+
+    it('un código incorrecto mantiene el paso y muestra el error junto al campo', async () => {
+      auth.verificarTercerFactor.mockRejectedValue(
+        new ErrorAutenticacion('validacion', 'Revisa los datos introducidos.', {
+          errores: { codigo: ['CODIGO_INCORRECTO'] },
+        }),
+      ); // CP-LOG-63
+      const { componente, fixture, html } = await enPasoDelCorreo();
+      componente.codigoCorreo = '000000';
+
+      await componente.enviarCodigoCorreo(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(componente.pideCorreo()).toBe(true);
+      expect(html.querySelector('input[name="codigoCorreo"]')).not.toBeNull();
+      expect(html.querySelector('.error-campo')?.textContent).toContain('El código no es correcto');
+    });
+
+    it('al agotar los intentos o caducar vuelve al inicio del login', async () => {
+      auth.verificarTercerFactor.mockRejectedValue(
+        new ErrorAutenticacion('desafio', 'Se han agotado los intentos o el código ha caducado. Vuelve a iniciar sesión.'),
+      ); // CP-LOG-64
+      const { componente, fixture, html } = await enPasoDelCorreo();
+      componente.codigoCorreo = '000000';
+
+      await componente.enviarCodigoCorreo(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(componente.pideCorreo()).toBe(false);
+      expect(html.querySelector('input[name="contrasena"]')).not.toBeNull();
+      expect(html.querySelector('.error')?.textContent).toContain('intentos');
+      expect(componente.codigoCorreo).toBe('');
+    });
+
+    it('«enviar otro código» pide uno nuevo y lo avisa, sin salir del paso', async () => {
+      auth.reenviarTercerFactor.mockResolvedValue(undefined); // CP-LOG-65
+      const { componente, fixture, html } = await enPasoDelCorreo();
+
+      await componente.reenviarCodigoCorreo();
+      fixture.detectChanges();
+
+      expect(auth.reenviarTercerFactor).toHaveBeenCalledTimes(1);
+      expect(componente.pideCorreo()).toBe(true);
+      expect(html.querySelector('.exito')?.textContent).toContain('código nuevo');
+    });
+
+    it('si es pronto para reenviar, avisa de que hay que esperar', async () => {
+      auth.reenviarTercerFactor.mockRejectedValue(new ErrorAutenticacion('bloqueado', 'x', { reintentarEnSegundos: 40 })); // CP-LOG-66
+      const { componente, fixture, html } = await enPasoDelCorreo();
+
+      await componente.reenviarCodigoCorreo();
+      fixture.detectChanges();
+
+      expect(componente.pideCorreo()).toBe(true);
+      expect(html.querySelector('.error')?.textContent).toContain('Espera un minuto');
+    });
   });
 
   describe('segundo paso (2FA)', () => {

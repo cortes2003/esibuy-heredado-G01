@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 
 import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
 import com.esibuy.esibuy_backend.seguridad.GestorDesafioSegundoFactor;
+import com.esibuy.esibuy_backend.seguridad.GestorDesafioTercerFactor;
 import com.esibuy.esibuy_backend.seguridad.GestorRegistroDosFactores;
 import com.esibuy.esibuy_backend.seguridad.PoliticaSesion;
 import com.esibuy.esibuy_backend.servicio.ResolutorIpCliente;
@@ -52,6 +53,13 @@ public class ConfiguracionLogin {
             @Value("${esibuy.dosfactores.caducidad-activacion}") Duration caducidad,
             @Value("${esibuy.dosfactores.max-intentos-desafio}") int maxIntentos, Clock reloj) {
         return new GestorRegistroDosFactores(caducidad, maxIntentos, reloj);
+    }
+
+    @Bean
+    public GestorDesafioTercerFactor gestorDesafioTercerFactor(
+            @Value("${esibuy.tercerfactor.validez}") Duration validez,
+            @Value("${esibuy.tercerfactor.max-intentos}") int maxIntentos, Clock reloj) {
+        return new GestorDesafioTercerFactor(validez, maxIntentos, reloj);
     }
 
     @Bean

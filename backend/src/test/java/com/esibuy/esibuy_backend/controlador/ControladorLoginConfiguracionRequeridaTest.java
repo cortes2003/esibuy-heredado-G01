@@ -34,6 +34,7 @@ import com.esibuy.esibuy_backend.seguridad.ConfiguracionSeguridad;
 import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
 import com.esibuy.esibuy_backend.servicio.ResultadoAutenticacion;
 import com.esibuy.esibuy_backend.servicio.ServicioAutenticacion;
+import com.esibuy.esibuy_backend.servicio.ServicioTercerFactor;
 import com.jayway.jsonpath.JsonPath;
 
 /**
@@ -53,6 +54,8 @@ class ControladorLoginConfiguracionRequeridaTest {
     private WebApplicationContext contexto;
     @MockitoBean
     private ServicioAutenticacion servicioAutenticacion;
+    @MockitoBean
+    private ServicioTercerFactor servicioTercerFactor;
 
     private MockMvc mockMvc;
 

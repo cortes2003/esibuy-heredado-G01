@@ -66,6 +66,15 @@ interface RespuestaSegundoFactorRequerido {
   mensaje: string;
 }
 
+// Respuesta cuando solo falta el tercer factor (HU-14): se ha mandado un código al correo de la cuenta y todavía no hay sesión.
+interface RespuestaTercerFactorRequerido {
+  requiereTercerFactor: true;
+  mensaje: string;
+}
+
+// Paso que sigue en el login cuando la contraseña (o el código de la aplicación) era correcta pero aún no hay sesión.
+export const TERCER_FACTOR = 'TERCER_FACTOR' as const;
+
 // Respuesta del primer paso cuando el rol (ADMIN o VENDEDOR) exige factores que la cuenta aún no tiene (HU-14): tampoco hay
 // sesión. No lleva ningún dato del usuario.
 interface RespuestaConfiguracionRequerida {
@@ -102,13 +111,15 @@ export class AuthService {
     }
   }
 
-  // Devuelve el usuario si ha entrado, o null si la cuenta tiene la verificación en dos pasos: en ese caso todavía no hay
-  // sesión y hay que pedir el código y llamar a verificarSegundoFactor.
-  async login(email: string, contrasena: string): Promise<Usuario | null> {
+  // Devuelve el usuario si ha entrado; null si la cuenta tiene la verificación en dos pasos (hay que pedir el código y llamar a
+  // verificarSegundoFactor); o TERCER_FACTOR si solo falta el código que se ha enviado al correo (verificarTercerFactor).
+  async login(email: string, contrasena: string): Promise<Usuario | null | typeof TERCER_FACTOR> {
     try {
       // El backend rechaza con 400 cualquier campo que no sea email y contrasena.
       const respuesta = await this.enviarConCsrf((cabeceras) =>
-        this.http.post<RespuestaLogin | RespuestaSegundoFactorRequerido | RespuestaConfiguracionRequerida>(
+        this.http.post<
+          RespuestaLogin | RespuestaSegundoFactorRequerido | RespuestaConfiguracionRequerida | RespuestaTercerFactorRequerido
+        >(
           `${this.api}/api/auth/login`,
           { email, contrasena },
           { headers: cabeceras },
@@ -122,19 +133,30 @@ export class AuthService {
       if ('configuracionRequerida' in respuesta) {
         throw new ErrorAutenticacion('configuracion', respuesta.mensaje);
       }
+      if ('requiereTercerFactor' in respuesta) {
+        return TERCER_FACTOR;
+      }
       return this.iniciarSesionLocal(respuesta);
     } catch (error) {
       throw this.traducirError(error);
     }
   }
 
-  // Segundo paso del login: el código de la aplicación autenticadora (o uno de recuperación). Crea la sesión definitiva.
-  async verificarSegundoFactor(codigo: string): Promise<Usuario> {
+  // Segundo paso del login: el código de la aplicación autenticadora (o uno de recuperación). Crea la sesión definitiva, o
+  // devuelve TERCER_FACTOR si la cuenta tiene además el código por correo (que ya se ha enviado).
+  async verificarSegundoFactor(codigo: string): Promise<Usuario | typeof TERCER_FACTOR> {
     try {
       const respuesta = await this.enviarConCsrf((cabeceras) =>
-        this.http.post<RespuestaLogin>(`${this.api}/api/auth/2fa/verificar`, { codigo }, { headers: cabeceras }),
+        this.http.post<RespuestaLogin | RespuestaTercerFactorRequerido>(
+          `${this.api}/api/auth/2fa/verificar`,
+          { codigo },
+          { headers: cabeceras },
+        ),
       );
       this.csrf = null; // la sesión definitiva es otra: el token anterior ya no vale
+      if ('requiereTercerFactor' in respuesta) {
+        return TERCER_FACTOR;
+      }
       return this.iniciarSesionLocal(respuesta);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) {
@@ -144,6 +166,39 @@ export class AuthService {
           'desafio',
           'Se han agotado los intentos o la verificación ha caducado. Vuelve a iniciar sesión.',
         );
+      }
+      throw this.traducirError(error);
+    }
+  }
+
+  // Tercer paso del login (HU-14): el código de seis cifras que llegó al correo. Crea la sesión definitiva.
+  async verificarTercerFactor(codigo: string): Promise<Usuario> {
+    try {
+      const respuesta = await this.enviarConCsrf((cabeceras) =>
+        this.http.post<RespuestaLogin>(`${this.api}/api/auth/3fa/verificar`, { codigo }, { headers: cabeceras }),
+      );
+      this.csrf = null;
+      return this.iniciarSesionLocal(respuesta);
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) {
+        throw new ErrorAutenticacion(
+          'desafio',
+          'Se han agotado los intentos o el código ha caducado. Vuelve a iniciar sesión.',
+        );
+      }
+      throw this.traducirError(error);
+    }
+  }
+
+  // Pide otro código al correo (como mucho 3 veces y no antes de un minuto desde el último).
+  async reenviarTercerFactor(): Promise<void> {
+    try {
+      await this.enviarConCsrf((cabeceras) =>
+        this.http.post<void>(`${this.api}/api/auth/3fa/reenviar`, null, { headers: cabeceras }),
+      );
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) {
+        throw new ErrorAutenticacion('desafio', 'El código ha caducado. Vuelve a iniciar sesión.');
       }
       throw this.traducirError(error);
     }

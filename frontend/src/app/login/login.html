@@ -9,7 +9,51 @@
       <p class="exito" role="status">Contraseña restablecida. Ya puedes iniciar sesión con la nueva.</p>
     }
 
-    @if (pideCodigo()) {
+    @if (pideCorreo()) {
+      <!-- Tercer paso (HU-14): se ha enviado un código de un solo uso al correo de la cuenta. -->
+      <form (submit)="enviarCodigoCorreo($event)">
+        <p class="intro">Te hemos enviado un código de 6 dígitos a tu correo. Escríbelo aquí; caduca a los 10 minutos.</p>
+
+        <label class="campo">
+          Código recibido por correo
+          <span class="entrada">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3 6.5 10 11l7-4.5M4 15h12V5H4v10Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+            </svg>
+            <input
+              type="text"
+              name="codigoCorreo"
+              required
+              autocomplete="one-time-code"
+              inputmode="numeric"
+              spellcheck="false"
+              maxlength="7"
+              placeholder="123 456"
+              [(ngModel)]="codigoCorreo"
+            />
+          </span>
+          @for (mensaje of mensajesCampo('codigo'); track mensaje) {
+            <span class="error-campo">{{ mensaje }}</span>
+          }
+        </label>
+
+        @if (error(); as mensajeError) {
+          <p class="error" role="alert">{{ mensajeError }}</p>
+        }
+        @if (reenviado()) {
+          <p class="exito" role="status">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
+        }
+
+        <button type="submit" class="btn btn-coral btn-ancho" [disabled]="enviando()">
+          {{ enviando() ? 'Comprobando...' : 'Verificar y entrar' }}
+        </button>
+
+        <button type="button" class="olvido" [disabled]="enviando()" (click)="reenviarCodigoCorreo()">
+          No me ha llegado: enviar otro código
+        </button>
+        <button type="button" class="olvido" (click)="volverALaContrasena()">Volver</button>
+      </form>
+    } @else if (pideCodigo()) {
       <!-- Segundo paso: la contraseña era correcta y la cuenta tiene la verificación en dos pasos. -->
       <form (submit)="enviarCodigo($event)">
         <p class="intro">

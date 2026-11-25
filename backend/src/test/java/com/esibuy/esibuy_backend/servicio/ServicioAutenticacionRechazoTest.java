@@ -276,7 +276,7 @@ class ServicioAutenticacionRechazoTest extends ServicioAutenticacionBaseTest {
         assertThat(Arrays.stream(ResultadoAutenticacion.class.getRecordComponents())
                 .map(componente -> componente.getName()))
                 .containsExactlyInAnyOrder("id", "email", "nombre", "rol", "avatar", "requiereSegundoFactor",
-                        "requiereConfiguracion");
+                        "requiereConfiguracion", "requiereTercerFactor");
     }
 
     // ------------------------------------------------------------------ CP-BLQ-09

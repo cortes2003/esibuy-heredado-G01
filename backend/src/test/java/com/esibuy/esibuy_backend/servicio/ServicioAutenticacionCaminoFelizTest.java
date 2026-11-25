@@ -25,6 +25,7 @@ import com.esibuy.esibuy_backend.dto.SolicitudLoginDTO;
 import com.esibuy.esibuy_backend.modelo.DosFactores;
 import com.esibuy.esibuy_backend.modelo.EstadoUsuario;
 import com.esibuy.esibuy_backend.modelo.Rol;
+import com.esibuy.esibuy_backend.modelo.TercerFactor;
 import com.esibuy.esibuy_backend.modelo.Usuario;
 
 /**
@@ -54,6 +55,8 @@ class ServicioAutenticacionCaminoFelizTest extends ServicioAutenticacionBaseTest
             ReflectionTestUtils.setField(usuario, "dosFactores", DosFactores.activo("1:" + "A".repeat(64),
                     Instant.parse("2026-10-20T10:00:00Z"), GeneradorTotp.NINGUN_PASO,
                     List.of(DosFactores.CodigoRecuperacion.nuevo("a".repeat(64)))));
+            ReflectionTestUtils.setField(usuario, "tercerFactor",
+                    TercerFactor.activo(Instant.parse("2026-10-20T10:00:00Z")));
         }
         dadoUsuarioRegistrado(usuario);
         dadaContrasenaCorrecta();
@@ -63,7 +66,7 @@ class ServicioAutenticacionCaminoFelizTest extends ServicioAutenticacionBaseTest
 
         // Then: id, email, nombre y un único rol (premium nunca como cliente más premium)
         assertThat(resultado).isEqualTo(new ResultadoAutenticacion(ID_USUARIO, EMAIL, NOMBRE, rol, null,
-                exigeDosFactores));
+                exigeDosFactores, false, exigeDosFactores));
     }
 
     // ------------------------------------------------------------------ CP-LOG-05

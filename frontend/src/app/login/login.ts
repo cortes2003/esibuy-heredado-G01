@@ -2,7 +2,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { AuthService, ErrorAutenticacion, Rol } from '../core/auth.service';
+import { AuthService, ErrorAutenticacion, Rol, TERCER_FACTOR } from '../core/auth.service';
 
 // Textos para los códigos de validación que devuelve el backend (400).
 const TEXTOS_DE_VALIDACION: Record<string, string> = {
@@ -51,6 +51,10 @@ export class Login {
   // El código es uno de recuperación (16 caracteres) en lugar del que muestra la aplicación (6 dígitos).
   readonly usaRecuperacion = signal(false);
   codigo = '';
+  // Tercer paso (HU-14): se ha enviado un código al correo de la cuenta y falta escribirlo.
+  readonly pideCorreo = signal(false);
+  codigoCorreo = '';
+  readonly reenviado = signal(false);
   // Aviso de que la contraseña se acaba de restablecer (la pantalla de restablecimiento llega aquí con ese dato).
   readonly contrasenaRestablecida = signal(history.state?.restablecida === true);
 
@@ -77,6 +81,11 @@ export class Login {
         this.pideCodigo.set(true);
         return;
       }
+      if (usuario === TERCER_FACTOR) {
+        // Contraseña correcta y la cuenta solo tiene el código por correo: ya se ha enviado
+        this.pideCorreo.set(true);
+        return;
+      }
       await this.router.navigateByUrl(RUTA_TRAS_LOGIN[usuario.rol]);
     } catch (error) {
       if (!(error instanceof ErrorAutenticacion)) {
@@ -99,6 +108,12 @@ export class Login {
     try {
       const usuario = await this.auth.verificarSegundoFactor(this.codigo);
       this.codigo = '';
+      if (usuario === TERCER_FACTOR) {
+        // El código de la aplicación era correcto; falta el que se ha enviado al correo
+        this.pideCodigo.set(false);
+        this.pideCorreo.set(true);
+        return;
+      }
       await this.router.navigateByUrl(RUTA_TRAS_LOGIN[usuario.rol]);
     } catch (error) {
       if (!(error instanceof ErrorAutenticacion)) {
@@ -119,6 +134,66 @@ export class Login {
     }
   }
 
+  async enviarCodigoCorreo(evento: Event): Promise<void> {
+    evento.preventDefault();
+    if (this.enviando()) {
+      return;
+    }
+    this.error.set(null);
+    this.erroresCampo.set({});
+    this.reenviado.set(false);
+    this.enviando.set(true);
+    try {
+      const usuario = await this.auth.verificarTercerFactor(this.codigoCorreo);
+      this.codigoCorreo = '';
+      await this.router.navigateByUrl(RUTA_TRAS_LOGIN[usuario.rol]);
+    } catch (error) {
+      if (!(error instanceof ErrorAutenticacion)) {
+        throw error;
+      }
+      if (error.tipo === 'validacion') {
+        // Código incorrecto o vacío: se queda en este paso, con el error junto al campo
+        this.erroresCampo.set(error.detalle.errores ?? {});
+        return;
+      }
+      if (error.tipo === 'desafio') {
+        // Caducó o se agotaron los intentos: se vuelve a empezar por la contraseña
+        this.volverALaContrasena();
+      }
+      this.mostrar(error);
+    } finally {
+      this.enviando.set(false);
+    }
+  }
+
+  // Pide otro código al correo.
+  async reenviarCodigoCorreo(): Promise<void> {
+    if (this.enviando()) {
+      return;
+    }
+    this.error.set(null);
+    this.reenviado.set(false);
+    this.enviando.set(true);
+    try {
+      await this.auth.reenviarTercerFactor();
+      this.reenviado.set(true);
+    } catch (error) {
+      if (!(error instanceof ErrorAutenticacion)) {
+        throw error;
+      }
+      if (error.tipo === 'desafio') {
+        this.volverALaContrasena();
+      }
+      this.error.set(
+        error.tipo === 'bloqueado'
+          ? 'Todavía no puedes pedir otro código. Espera un minuto o revisa tu correo.'
+          : error.message,
+      );
+    } finally {
+      this.enviando.set(false);
+    }
+  }
+
   // Cambia entre el código de la aplicación y uno de recuperación.
   alternarRecuperacion(): void {
     this.usaRecuperacion.set(!this.usaRecuperacion());
@@ -130,6 +205,9 @@ export class Login {
   // Vuelve al formulario de correo y contraseña (el desafío pendiente se sustituye al iniciar sesión de nuevo).
   volverALaContrasena(): void {
     this.pideCodigo.set(false);
+    this.pideCorreo.set(false);
+    this.reenviado.set(false);
+    this.codigoCorreo = '';
     this.usaRecuperacion.set(false);
     this.codigo = '';
     this.error.set(null);

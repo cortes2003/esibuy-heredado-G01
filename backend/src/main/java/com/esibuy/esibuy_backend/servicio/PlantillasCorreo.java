@@ -68,6 +68,30 @@ public class PlantillasCorreo {
         return new MensajeCorreo(destinatario, "Tu cuenta de ESIBuy está pendiente de activación", cuerpo);
     }
 
+    /** Codigo de un solo uso del tercer factor (HU-14). Seis cifras; sin enlaces. */
+    public MensajeCorreo codigoTercerFactor(String destinatario, String codigo, Duration validez) {
+        if (codigo == null || !codigo.matches("\\d{6}")) {
+            throw new IllegalArgumentException("El codigo del tercer factor no tiene el formato esperado");
+        }
+        if (validez == null || validez.isZero() || validez.isNegative()) {
+            throw new IllegalArgumentException("La validez del codigo debe ser positiva");
+        }
+        String cuerpo = """
+                Hola,
+
+                Tu código de verificación para iniciar sesión en ESIBuy es:
+
+                %s
+
+                Caduca en %d minutos y solo puede usarse una vez. No lo compartas con nadie: el equipo de ESIBuy nunca te lo pedirá.
+
+                Si no has intentado iniciar sesión, alguien conoce tu contraseña: cámbiala cuanto antes.
+
+                El equipo de ESIBuy
+                """.formatted(codigo, Math.max(1, validez.toMinutes()));
+        return new MensajeCorreo(destinatario, "Tu código de verificación de ESIBuy", cuerpo);
+    }
+
     /** Aviso de que se ha activado la verificacion en dos pasos. Sin enlaces, secretos ni codigos. */
     public MensajeCorreo dosFactoresActivado(String destinatario) {
         String cuerpo = """
