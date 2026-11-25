@@ -136,7 +136,7 @@ class ServicioRegistroDosFactoresAltaTest extends ServicioRegistroBaseTest {
                 PENDIENTE.secretoCifrado(), PENDIENTE.creadoEn(), 0);
         when(altaDosFactores.verificar(deVendedor, CODIGO)).thenReturn(VERIFICADO);
 
-        RespuestaRegistroDosFactoresDTO respuesta = servicio.registrarVendedor(solicitud, deVendedor, CONTEXTO);
+        RespuestaRegistroDosFactoresDTO respuesta = servicio.registrarVendedor(solicitud, deVendedor, true, CONTEXTO);
 
         Usuario usuario = usuarioInsertado();
         assertThat(usuario.getRoles()).containsExactly(Rol.VENDEDOR);
@@ -180,11 +180,12 @@ class ServicioRegistroDosFactoresAltaTest extends ServicioRegistroBaseTest {
     @NullAndEmptySource
     @ValueSource(strings = {" ", "   "})
     void registrar_sinCodigo_devuelveObligatorioSinTocarNada(String codigo) { // CP-2FA-463
-        SolicitudRegistroClienteDTO solicitud = ConstructorSolicitudCliente.unaSolicitudValida()
+        // HU-14: el 2FA es opcional en un cliente (ver ServicioRegistroFactoresPorRolTest); en un vendedor sigue siendo obligatorio
+        SolicitudRegistroVendedorDTO solicitud = ConstructorSolicitudVendedor.unaSolicitudValida()
                 .conCodigoDosFactores(codigo).construir();
 
         DatosRegistroInvalidosException e = assertThrows(DatosRegistroInvalidosException.class,
-                () -> servicio.registrarCliente(solicitud, PENDIENTE, CONTEXTO));
+                () -> servicio.registrarVendedor(solicitud, PENDIENTE, true, CONTEXTO));
 
         esperaErrores(e, Map.of(CAMPO, Set.of(CodigoError.OBLIGATORIO)));
         verifyNoInteractions(validadorDominioEmail, altaDosFactores);
@@ -193,11 +194,11 @@ class ServicioRegistroDosFactoresAltaTest extends ServicioRegistroBaseTest {
 
     @Test
     void registrar_sinCodigoYConOtrosCamposInvalidos_devuelveTodosLosErroresAlMismoTiempo() { // CP-2FA-464
-        SolicitudRegistroClienteDTO solicitud = ConstructorSolicitudCliente.unaSolicitudValida()
+        SolicitudRegistroVendedorDTO solicitud = ConstructorSolicitudVendedor.unaSolicitudValida()
                 .conNombre("").conCodigoDosFactores(null).construir();
 
         DatosRegistroInvalidosException e = assertThrows(DatosRegistroInvalidosException.class,
-                () -> servicio.registrarCliente(solicitud, PENDIENTE, CONTEXTO));
+                () -> servicio.registrarVendedor(solicitud, PENDIENTE, true, CONTEXTO));
 
         esperaErrores(e, Map.of("nombre", Set.of(CodigoError.OBLIGATORIO), CAMPO, Set.of(CodigoError.OBLIGATORIO)));
         verifyNoInteractions(altaDosFactores);
@@ -265,7 +266,7 @@ class ServicioRegistroDosFactoresAltaTest extends ServicioRegistroBaseTest {
         when(repositorioUsuario.existePorNombreComercial(anyString())).thenReturn(true);
 
         DatosRegistroInvalidosException e = assertThrows(DatosRegistroInvalidosException.class,
-                () -> servicio.registrarVendedor(ConstructorSolicitudVendedor.unaSolicitudValida().construir(), deVendedor, CONTEXTO));
+                () -> servicio.registrarVendedor(ConstructorSolicitudVendedor.unaSolicitudValida().construir(), deVendedor, true, CONTEXTO));
 
         esperaErrores(e, Map.of("nombreComercial", Set.of(CodigoError.NOMBRE_COMERCIAL_DUPLICADO)));
         verifyNoInteractions(altaDosFactores);

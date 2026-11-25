@@ -57,6 +57,18 @@ public class Usuario {
         this.dosFactores = Objects.requireNonNull(dosFactores, "dosFactores");
     }
 
+    /**
+     * Crea un usuario nuevo con id ya asignado y los factores que haya activado al registrarse (HU-14): cualquiera de los dos
+     * puede ser null (un cliente puede registrarse sin 2FA y sin 3FA).
+     */
+    public Usuario(String id, String email, String passwordHash, Rol rol, PerfilUsuario perfil, DosFactores dosFactores,
+                   TercerFactor tercerFactor) {
+        this(email, passwordHash, rol, perfil);
+        this.id = Objects.requireNonNull(id, "id");
+        this.dosFactores = dosFactores;
+        this.tercerFactor = tercerFactor;
+    }
+
     public String getId() {
         return id;
     }

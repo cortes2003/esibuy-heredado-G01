@@ -489,3 +489,23 @@ form {
 .codigos-registro .btn-ancho {
   margin-top: 0.4rem;
 }
+
+/* HU-14: factores de autenticacion adicionales en el formulario de registro */
+.factores {
+  border: 1px solid var(--borde, #d8dde6);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.factores legend {
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+
+.aviso-factores {
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+}

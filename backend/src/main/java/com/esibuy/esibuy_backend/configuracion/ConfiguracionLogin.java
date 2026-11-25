@@ -12,6 +12,7 @@ import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
 import com.esibuy.esibuy_backend.seguridad.GestorDesafioSegundoFactor;
 import com.esibuy.esibuy_backend.seguridad.GestorDesafioTercerFactor;
 import com.esibuy.esibuy_backend.seguridad.GestorRegistroDosFactores;
+import com.esibuy.esibuy_backend.seguridad.GestorRegistroTercerFactor;
 import com.esibuy.esibuy_backend.seguridad.PoliticaSesion;
 import com.esibuy.esibuy_backend.servicio.ResolutorIpCliente;
 
@@ -60,6 +61,13 @@ public class ConfiguracionLogin {
             @Value("${esibuy.tercerfactor.validez}") Duration validez,
             @Value("${esibuy.tercerfactor.max-intentos}") int maxIntentos, Clock reloj) {
         return new GestorDesafioTercerFactor(validez, maxIntentos, reloj);
+    }
+
+    @Bean
+    public GestorRegistroTercerFactor gestorRegistroTercerFactor(
+            @Value("${esibuy.tercerfactor.validez}") Duration validez,
+            @Value("${esibuy.tercerfactor.max-intentos}") int maxIntentos, Clock reloj) {
+        return new GestorRegistroTercerFactor(validez, maxIntentos, reloj);
     }
 
     @Bean

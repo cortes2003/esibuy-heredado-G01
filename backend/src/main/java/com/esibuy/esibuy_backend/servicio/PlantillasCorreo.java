@@ -92,6 +92,30 @@ public class PlantillasCorreo {
         return new MensajeCorreo(destinatario, "Tu código de verificación de ESIBuy", cuerpo);
     }
 
+    /** Codigo de un solo uso para verificar el correo al registrarse con el tercer factor (HU-14). Sin enlaces. */
+    public MensajeCorreo codigoTercerFactorRegistro(String destinatario, String codigo, Duration validez) {
+        if (codigo == null || !codigo.matches("\\d{6}")) {
+            throw new IllegalArgumentException("El codigo del tercer factor no tiene el formato esperado");
+        }
+        if (validez == null || validez.isZero() || validez.isNegative()) {
+            throw new IllegalArgumentException("La validez del codigo debe ser positiva");
+        }
+        String cuerpo = """
+                Hola,
+
+                Tu código para verificar este correo y terminar tu registro en ESIBuy es:
+
+                %s
+
+                Caduca en %d minutos y solo puede usarse una vez. No lo compartas con nadie.
+
+                Si no has empezado tú el registro, ignora este mensaje: no se creará ninguna cuenta.
+
+                El equipo de ESIBuy
+                """.formatted(codigo, Math.max(1, validez.toMinutes()));
+        return new MensajeCorreo(destinatario, "Verifica tu correo para registrarte en ESIBuy", cuerpo);
+    }
+
     /** Aviso de que se ha activado la verificacion en dos pasos. Sin enlaces, secretos ni codigos. */
     public MensajeCorreo dosFactoresActivado(String destinatario) {
         String cuerpo = """

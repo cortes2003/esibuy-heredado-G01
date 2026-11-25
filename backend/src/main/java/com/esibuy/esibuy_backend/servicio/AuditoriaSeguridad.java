@@ -266,6 +266,25 @@ public class AuditoriaSeguridad implements AlertasSeguridad {
         }
     }
 
+    // Tercer factor del registro (HU-14): aun no hay cuenta, asi que solo hay correo. Nunca se escribe el codigo.
+    public void registrarRegistroTercerFactorEnviado(ContextoPeticion contexto, String correo) {
+        if (log.isInfoEnabled()) {
+            log.info("REGISTRO_TERCER_FACTOR_ENVIADO {}", datosDeLaPeticion(contexto, correo));
+        }
+    }
+
+    public void registrarRegistroTercerFactorFallido(ContextoPeticion contexto, String correo) {
+        if (log.isWarnEnabled()) {
+            log.warn("REGISTRO_TERCER_FACTOR_FALLIDO {}", datosDeLaPeticion(contexto, correo));
+        }
+    }
+
+    public void registrarRegistroTercerFactorLimitado(ContextoPeticion contexto, String correo) {
+        if (log.isWarnEnabled()) {
+            log.warn("REGISTRO_TERCER_FACTOR_LIMITADO {}", datosDeLaPeticion(contexto, correo));
+        }
+    }
+
     // Tercer factor (HU-14). Nunca se escribe el codigo: solo quien, cuando y el resultado.
     public void registrarLoginTercerFactorEnviado(ContextoPeticion contexto, String correo, String idUsuario) {
         if (log.isInfoEnabled()) {
