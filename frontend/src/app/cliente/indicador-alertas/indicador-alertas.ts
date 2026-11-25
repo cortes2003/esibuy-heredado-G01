@@ -3,10 +3,12 @@ import { Component, ElementRef, computed, effect, inject, signal, viewChild } fr
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { AlertasService } from '../alertas.service';
+import { DialogoConfirmacion } from '../../admin/dialogo-confirmacion/dialogo-confirmacion';
+import { Alerta } from '../alertas.service';
 
 @Component({
   selector: 'app-indicador-alertas',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, DialogoConfirmacion],
   templateUrl: './indicador-alertas.html',
   styleUrl: './indicador-alertas.css',
   host: {
@@ -42,4 +44,63 @@ export class IndicadorAlertas {
   cerrarFuera(evento: Event): void {
     if (!this.elemento.nativeElement.contains(evento.target as Node)) this.cerrar(false);
   }
+
+
+  readonly confirmandoBorrado = signal(false);
+  readonly eliminando = signal(false);
+  readonly errorEliminacion = signal('');
+
+  readonly hayLeidas = computed(() =>
+    this.servicio.alertas().some((alerta) => alerta.leida),
+  );
+
+  eliminarAlerta(alerta: Alerta): void {
+    if (this.eliminando()) return;
+
+    this.errorEliminacion.set('');
+    this.eliminando.set(true);
+
+    this.servicio.eliminarAlerta(alerta.id).subscribe({
+      next: () => {
+        this.eliminando.set(false);
+        this.servicio.recargar();
+      },
+      error: () => {
+        this.eliminando.set(false);
+        this.errorEliminacion.set('No se pudo eliminar la notificación.');
+      },
+    });
+  }
+
+  confirmarEliminarLeidas(): void {
+    if (this.eliminando()) return;
+
+    this.errorEliminacion.set('');
+    this.confirmandoBorrado.set(true);
+  }
+
+  cancelarEliminarLeidas(): void {
+    if (this.eliminando()) return;
+    this.confirmandoBorrado.set(false);
+  }
+
+  eliminarLeidas(): void {
+    if (this.eliminando()) return;
+
+    this.errorEliminacion.set('');
+    this.eliminando.set(true);
+
+    this.servicio.eliminarLeidas().subscribe({
+      next: () => {
+        this.eliminando.set(false);
+        this.confirmandoBorrado.set(false);
+        this.servicio.recargar();
+      },
+      error: () => {
+        this.eliminando.set(false);
+        this.errorEliminacion.set('No se pudieron eliminar las notificaciones leídas.');
+      },
+    });
+  }
+
 }

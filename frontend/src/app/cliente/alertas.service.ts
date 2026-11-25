@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { API_URL } from '../core/api';
 import { AuthService } from '../core/auth.service';
+import { Observable } from 'rxjs';
 
 export interface Alerta {
   id: string;
@@ -75,4 +76,15 @@ export class AlertasService {
   recargar(): void {
     this.revision.update((valor) => valor + 1);
   }
+
+  eliminarAlerta(idAlerta: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.url}/${encodeURIComponent(idAlerta)}`,
+    );
+  }
+
+  eliminarLeidas(): Observable<void> {
+    return this.http.delete<void>(`${this.url}/leidas`);
+  }
+
 }
