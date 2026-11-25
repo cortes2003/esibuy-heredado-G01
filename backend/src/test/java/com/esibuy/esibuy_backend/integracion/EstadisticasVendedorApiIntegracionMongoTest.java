@@ -6,11 +6,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Base64;
 import java.util.List;
 
 import org.bson.Document;
 import org.bson.types.ObjectId;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,27 +25,48 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.mongodb.MongoDBContainer;
 
 import com.esibuy.esibuy_backend.util.ConstructorSolicitudCliente;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("mongoDisponible")
 class EstadisticasVendedorApiIntegracionMongoTest {
 
     private static final String RUTA = "/api/vendedor/estadisticas/productos-vendidos";
+    private static final String RUTA_VALORACIONES = "/api/vendedor/estadisticas/valoraciones";
     private static final String CONTRASENA = ConstructorSolicitudCliente.CONTRASENA_VALIDA;
 
-    @Container
-    static final MongoDBContainer MONGO = new MongoDBContainer("mongo:7.0");
+    private static MongoDBContainer contenedor;
+
+    static boolean mongoDisponible() {
+        return Integer.getInteger("esibuy.test.mongo.localPort") != null
+                || DockerClientFactory.instance().isDockerAvailable();
+    }
 
     @DynamicPropertySource
     static void configurarMongo(DynamicPropertyRegistry registro) {
-        registro.add("spring.mongodb.uri", () -> MONGO.getReplicaSetUrl("estadisticas_api_prueba"));
+        String baseDatos = "estadisticas_api_" + new ObjectId().toHexString();
+        Integer puertoLocal = Integer.getInteger("esibuy.test.mongo.localPort");
+        if (puertoLocal == null) {
+            contenedor = new MongoDBContainer("mongo:7.0");
+            contenedor.start();
+            registro.add("spring.mongodb.uri", () -> contenedor.getReplicaSetUrl(baseDatos));
+        } else {
+            registro.add("spring.mongodb.uri",
+                    () -> "mongodb://127.0.0.1:" + puertoLocal + "/" + baseDatos + "?serverSelectionTimeoutMS=5000");
+        }
         registro.add("esibuy.seguridad.pepper", () -> "pepper-de-integracion");
+        registro.add("esibuy.dni.clave", () -> Base64.getEncoder().encodeToString(new byte[32]));
+    }
+
+    @AfterAll
+    static void cerrarMongo() {
+        if (contenedor != null) {
+            contenedor.stop();
+        }
     }
 
     @Autowired
@@ -72,6 +96,54 @@ class EstadisticasVendedorApiIntegracionMongoTest {
 
         comprobarRespuesta(sesionA, vendedorB, a1, "Producto A1", 12, a2, "Producto A2", 3);
         comprobarRespuesta(sesionB, vendedorA, b1, "Producto B1", 8, b2, "Producto B2", 0);
+    }
+
+    @Test
+    void cpEst15AislaRankingsYTotalesDeValoracionesPorSesion() throws Exception {
+        String correoA = "valoraciones-a@ejemplo.es";
+        String correoB = "valoraciones-b@ejemplo.es";
+        ObjectId vendedorA = guardarVendedor(correoA);
+        ObjectId vendedorB = guardarVendedor(correoB);
+        ObjectId a1 = guardarProducto(vendedorA, "Valorado A1");
+        ObjectId a2 = guardarProducto(vendedorA, "Valorado A2");
+        ObjectId b1 = guardarProducto(vendedorB, "Valorado B1");
+        ObjectId b2 = guardarProducto(vendedorB, "Valorado B2");
+
+        guardarValoraciones(a1, 5, 4);
+        guardarValoraciones(a2, 3);
+        guardarValoraciones(b1, 2, 2, 1);
+        guardarValoraciones(b2, 1);
+
+        comprobarValoraciones(iniciarSesion(correoA), vendedorB,
+                filaValorada(a1, "Valorado A1", 4.5, 2), filaValorada(a2, "Valorado A2", 3, 1), 4, 3);
+        comprobarValoraciones(iniciarSesion(correoB), vendedorA,
+                filaValorada(b1, "Valorado B1", 5.0 / 3, 3), filaValorada(b2, "Valorado B2", 1, 1), 1.5, 4);
+    }
+
+    private void comprobarValoraciones(MockHttpSession sesion, ObjectId ajeno, String mejor, String peor,
+                                       double media, int total) throws Exception {
+        String esperado = """
+                {"mejorValorados":[%s,%s],"peorValorados":[%s,%s],"mediaGlobal":%s,
+                 "totalValoraciones":%d,"productosValorados":2}
+                """.formatted(mejor, peor, peor, mejor, media, total);
+
+        mockMvc.perform(get(RUTA_VALORACIONES).session(sesion)).andExpect(status().isOk())
+                .andExpect(content().json(esperado, JsonCompareMode.STRICT));
+        mockMvc.perform(get(RUTA_VALORACIONES).session(sesion).param("vendedorId", ajeno.toHexString()))
+                .andExpect(status().isOk()).andExpect(content().json(esperado, JsonCompareMode.STRICT));
+    }
+
+    private String filaValorada(ObjectId producto, String nombre, double media, int recuento) {
+        return """
+                {"idProducto":"%s","nombre":"%s","media":%s,"numeroValoraciones":%d}
+                """.formatted(producto.toHexString(), nombre, media, recuento);
+    }
+
+    private void guardarValoraciones(ObjectId producto, int... puntuaciones) {
+        for (int puntos : puntuaciones) {
+            mongo.getCollection("valoraciones").insertOne(new Document("idProducto", producto)
+                    .append("idCliente", new ObjectId()).append("idPedido", new ObjectId()).append("puntos", puntos));
+        }
     }
 
     private void comprobarRespuesta(MockHttpSession sesion, ObjectId ajeno,

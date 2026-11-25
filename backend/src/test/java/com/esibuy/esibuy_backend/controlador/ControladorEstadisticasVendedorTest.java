@@ -4,6 +4,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -12,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -49,7 +52,7 @@ class ControladorEstadisticasVendedorTest {
 
     @Test
     @WithMockUser(username = VENDEDOR, roles = "VENDEDOR")
-    void cpEst11DevuelveElDtoDeValoracionesDelPrincipalSinParametros() throws Exception {
+    void cpEst11Y14DevuelveSoloDatosAgregadosDelVendedorAutenticado() throws Exception {
         var fila = new ProductoValorado(PRODUCTO, "Producto propio", 4.5, 2);
         when(servicioValoraciones.consultar(VENDEDOR)).thenReturn(
                 new RespuestaRankingValoracionesDTO(List.of(fila), List.of(fila), 4.5, 2, 1));
@@ -143,6 +146,20 @@ class ControladorEstadisticasVendedorTest {
     void sinAutenticacionDevuelve401() throws Exception {
         mockMvc.perform(get(RUTA)).andExpect(status().isUnauthorized());
         verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void cpEst14RechazaValoracionesSinSesion() throws Exception {
+        mockMvc.perform(get(RUTA_VALORACIONES)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(servicioValoraciones);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CLIENTE", "PREMIUM", "ADMIN"})
+    void cpEst14RechazaValoracionesParaOtrosRoles(String rol) throws Exception {
+        mockMvc.perform(get(RUTA_VALORACIONES).with(user(VENDEDOR).roles(rol)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(servicioValoraciones);
     }
 
     @Test
