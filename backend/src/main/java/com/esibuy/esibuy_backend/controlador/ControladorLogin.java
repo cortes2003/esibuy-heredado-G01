@@ -20,6 +20,7 @@ import com.esibuy.esibuy_backend.dto.RespuestaSegundoFactorRequeridoDTO;
 import com.esibuy.esibuy_backend.dto.RespuestaTercerFactorRequeridoDTO;
 import com.esibuy.esibuy_backend.dto.SolicitudLoginDTO;
 import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
+import com.esibuy.esibuy_backend.seguridad.GestorConfiguracionFactores;
 import com.esibuy.esibuy_backend.seguridad.GestorDesafioSegundoFactor;
 import com.esibuy.esibuy_backend.servicio.ContextoPeticion;
 import com.esibuy.esibuy_backend.servicio.ResolutorIpCliente;
@@ -39,7 +40,7 @@ public class ControladorLogin {
 
     static final String MENSAJE_LOGIN_CORRECTO = "Inicio de sesion correcto";
     private static final String MENSAJE_FALTA_SEGUNDO_FACTOR = "Falta el codigo de la verificacion en dos pasos";
-    private static final String MENSAJE_FALTA_CONFIGURACION =
+    static final String MENSAJE_FALTA_CONFIGURACION =
             "Tu cuenta debe configurar la verificacion en dos pasos antes de poder entrar";
 
     private final ServicioAutenticacion servicioAutenticacion;
@@ -47,10 +48,12 @@ public class ControladorLogin {
     private final GestorDesafioSegundoFactor gestorDesafio;
     private final ResolutorIpCliente resolutorIp;
     private final ServicioTercerFactor servicioTercerFactor;
+    private final GestorConfiguracionFactores gestorConfiguracion;
 
     public ControladorLogin(ServicioAutenticacion servicioAutenticacion, EstablecedorSesion establecedorSesion,
                             GestorDesafioSegundoFactor gestorDesafio, ResolutorIpCliente resolutorIp,
-                            ServicioTercerFactor servicioTercerFactor) {
+                            ServicioTercerFactor servicioTercerFactor, GestorConfiguracionFactores gestorConfiguracion) {
+        this.gestorConfiguracion = gestorConfiguracion;
         this.servicioTercerFactor = servicioTercerFactor;
         this.servicioAutenticacion = servicioAutenticacion;
         this.establecedorSesion = establecedorSesion;
@@ -72,14 +75,17 @@ public class ControladorLogin {
                 peticion.getHeader(HttpHeaders.USER_AGENT));
 
         ResultadoAutenticacion resultado = servicioAutenticacion.autenticar(solicitud, contexto);
-        if (resultado.requiereConfiguracion()) {
-            // HU-14: el rol exige factores que la cuenta aun no tiene. Sin sesion ni datos del usuario.
-            return ResponseEntity.ok(new RespuestaConfiguracionFactoresRequeridaDTO(true,
-                    MENSAJE_FALTA_CONFIGURACION));
-        }
         if (resultado.requiereSegundoFactor()) {
+            // Primero el codigo de la aplicacion; si ademas falta configurar algun factor, se hara despues (ver el segundo paso)
             gestorDesafio.iniciar(peticion, resultado);
             return ResponseEntity.ok(new RespuestaSegundoFactorRequeridoDTO(true, MENSAJE_FALTA_SEGUNDO_FACTOR));
+        }
+        if (resultado.requiereConfiguracion()) {
+            // HU-14: el rol exige factores que la cuenta aun no tiene. Sin sesion ni datos del usuario: solo una configuracion
+            // pendiente en la sesion anonima, con la que se pueden usar /api/auth/configuracion-factores/**
+            gestorConfiguracion.iniciar(peticion, ControladorTercerFactorLogin.sinPasosPendientes(resultado), false);
+            return ResponseEntity.ok(new RespuestaConfiguracionFactoresRequeridaDTO(true,
+                    MENSAJE_FALTA_CONFIGURACION));
         }
         if (resultado.requiereTercerFactor()) {
             // Sin TOTP, pero con el tercer factor: se manda el codigo al correo y no hay sesion hasta que se escriba

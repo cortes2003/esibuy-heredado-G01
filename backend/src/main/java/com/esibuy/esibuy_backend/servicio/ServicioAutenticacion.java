@@ -124,10 +124,13 @@ public class ServicioAutenticacion {
         boolean tercerFactor = usuario.tieneTercerFactorActivo();
         boolean faltaSegundo = PoliticaFactores.exigeSegundoFactor(rol.get()) && !segundoFactor;
         boolean faltaTercero = PoliticaFactores.exigeTercerFactor(rol.get()) && !tercerFactor;
-        if (faltaSegundo || faltaTercero) {
+        // Los factores que la cuenta YA tiene se piden igualmente antes de configurar los que faltan: configurar el 3FA no puede
+        // servir para saltarse el codigo de la aplicacion de quien ya tiene el 2FA.
+        boolean configuracion = faltaSegundo || faltaTercero;
+        if (configuracion) {
             auditoria.registrarLoginConfiguracionFactoresRequerida(contexto, email, usuario.getId());
             return new ResultadoAutenticacion(usuario.getId(), usuario.getEmail(), usuario.getPerfil().getNombre(),
-                    rol.get(), usuario.getPerfil().getAvatarUrl(), false, true);
+                    rol.get(), usuario.getPerfil().getAvatarUrl(), segundoFactor, true, tercerFactor);
         }
         // Con el 2FA activo la contrasena sola no es un login correcto: falta el codigo del segundo paso, que es el que
         // audita LOGIN_CORRECTO. Solo se llega aqui con una cuenta ACTIVA y la contrasena buena, asi que decir que falta el

@@ -74,6 +74,20 @@ interface RespuestaTercerFactorRequerido {
 
 // Paso que sigue en el login cuando la contraseña (o el código de la aplicación) era correcta pero aún no hay sesión.
 export const TERCER_FACTOR = 'TERCER_FACTOR' as const;
+// La cuenta (ADMIN o VENDEDOR) no tiene todos los factores que su rol exige: hay que configurarlos antes de obtener sesión (HU-14).
+export const CONFIGURAR = 'CONFIGURAR' as const;
+
+// Qué le falta configurar a quien está en la configuración forzada de factores.
+export interface EstadoConfiguracion {
+  faltaDosFactores: boolean;
+  faltaTercerFactor: boolean;
+}
+
+// Lo que necesita la persona para dar de alta la cuenta en su aplicación autenticadora.
+export interface ActivacionConfiguracion {
+  uri: string;
+  secreto: string;
+}
 
 // Respuesta del primer paso cuando el rol (ADMIN o VENDEDOR) exige factores que la cuenta aún no tiene (HU-14): tampoco hay
 // sesión. No lleva ningún dato del usuario.
@@ -113,7 +127,7 @@ export class AuthService {
 
   // Devuelve el usuario si ha entrado; null si la cuenta tiene la verificación en dos pasos (hay que pedir el código y llamar a
   // verificarSegundoFactor); o TERCER_FACTOR si solo falta el código que se ha enviado al correo (verificarTercerFactor).
-  async login(email: string, contrasena: string): Promise<Usuario | null | typeof TERCER_FACTOR> {
+  async login(email: string, contrasena: string): Promise<Usuario | null | typeof TERCER_FACTOR | typeof CONFIGURAR> {
     try {
       // El backend rechaza con 400 cualquier campo que no sea email y contrasena.
       const respuesta = await this.enviarConCsrf((cabeceras) =>
@@ -131,7 +145,7 @@ export class AuthService {
         return null;
       }
       if ('configuracionRequerida' in respuesta) {
-        throw new ErrorAutenticacion('configuracion', respuesta.mensaje);
+        return CONFIGURAR;
       }
       if ('requiereTercerFactor' in respuesta) {
         return TERCER_FACTOR;
@@ -144,16 +158,19 @@ export class AuthService {
 
   // Segundo paso del login: el código de la aplicación autenticadora (o uno de recuperación). Crea la sesión definitiva, o
   // devuelve TERCER_FACTOR si la cuenta tiene además el código por correo (que ya se ha enviado).
-  async verificarSegundoFactor(codigo: string): Promise<Usuario | typeof TERCER_FACTOR> {
+  async verificarSegundoFactor(codigo: string): Promise<Usuario | typeof TERCER_FACTOR | typeof CONFIGURAR> {
     try {
       const respuesta = await this.enviarConCsrf((cabeceras) =>
-        this.http.post<RespuestaLogin | RespuestaTercerFactorRequerido>(
+        this.http.post<RespuestaLogin | RespuestaTercerFactorRequerido | RespuestaConfiguracionRequerida>(
           `${this.api}/api/auth/2fa/verificar`,
           { codigo },
           { headers: cabeceras },
         ),
       );
       this.csrf = null; // la sesión definitiva es otra: el token anterior ya no vale
+      if ('configuracionRequerida' in respuesta) {
+        return CONFIGURAR;
+      }
       if ('requiereTercerFactor' in respuesta) {
         return TERCER_FACTOR;
       }
@@ -166,6 +183,64 @@ export class AuthService {
           'desafio',
           'Se han agotado los intentos o la verificación ha caducado. Vuelve a iniciar sesión.',
         );
+      }
+      throw this.traducirError(error);
+    }
+  }
+
+  // ---------------------------------------------------------------- configuración forzada de factores (HU-14)
+  // Solo valen con una configuración pendiente en la sesión, que abre el login. Un 401 es que caducó (o que no hay): se vuelve a
+  // empezar por la contraseña. Ninguna lleva datos de la cuenta: la cuenta es la de esa configuración.
+
+  async estadoConfiguracion(): Promise<EstadoConfiguracion> {
+    return this.configuracion((c) => this.http.post<EstadoConfiguracion>(`${this.api}/api/auth/configuracion-factores/estado`, null, { headers: c }));
+  }
+
+  // Pide el QR de la aplicación autenticadora. Todavía no cambia nada en la cuenta.
+  async iniciarConfiguracionDosFactores(): Promise<ActivacionConfiguracion> {
+    return this.configuracion((c) =>
+      this.http.post<ActivacionConfiguracion>(`${this.api}/api/auth/configuracion-factores/2fa/activacion`, null, { headers: c }),
+    );
+  }
+
+  // Confirma con el primer código. Devuelve los códigos de recuperación, que no se vuelven a mostrar.
+  async confirmarConfiguracionDosFactores(codigo: string): Promise<string[]> {
+    const respuesta = await this.configuracion((c) =>
+      this.http.post<{ codigosRecuperacion: string[] }>(`${this.api}/api/auth/configuracion-factores/2fa/confirmar`, { codigo }, { headers: c }),
+    );
+    return respuesta.codigosRecuperacion;
+  }
+
+  // Manda (o reenvía) al correo de la cuenta el código que activa el tercer factor.
+  async enviarCodigoConfiguracion(reenviar = false): Promise<void> {
+    const ruta = reenviar ? '3fa/reenviar' : '3fa/enviar';
+    await this.configuracion((c) => this.http.post<void>(`${this.api}/api/auth/configuracion-factores/${ruta}`, null, { headers: c }));
+  }
+
+  async confirmarCodigoConfiguracion(codigo: string): Promise<void> {
+    await this.configuracion((c) =>
+      this.http.post<void>(`${this.api}/api/auth/configuracion-factores/3fa/confirmar`, { codigo }, { headers: c }),
+    );
+  }
+
+  // Termina la configuración: da la sesión (usuario) o, si la cuenta ya tenía el código por correo, pide ese código (TERCER_FACTOR).
+  async completarConfiguracion(): Promise<Usuario | typeof TERCER_FACTOR> {
+    const respuesta = await this.configuracion((c) =>
+      this.http.post<RespuestaLogin | RespuestaTercerFactorRequerido>(`${this.api}/api/auth/configuracion-factores/completar`, null, { headers: c }),
+    );
+    this.csrf = null; // la sesión definitiva (o el desafío del login) es otra: el token anterior ya no vale
+    if ('requiereTercerFactor' in respuesta) {
+      return TERCER_FACTOR;
+    }
+    return this.iniciarSesionLocal(respuesta);
+  }
+
+  private async configuracion<T>(peticion: (cabeceras: HttpHeaders) => Observable<T>): Promise<T> {
+    try {
+      return await this.enviarConCsrf(peticion);
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) {
+        throw new ErrorAutenticacion('desafio', 'La configuración ha caducado. Vuelve a iniciar sesión.');
       }
       throw this.traducirError(error);
     }

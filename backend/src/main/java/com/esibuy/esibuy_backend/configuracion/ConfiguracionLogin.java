@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.esibuy.esibuy_backend.seguridad.EstablecedorSesion;
+import com.esibuy.esibuy_backend.seguridad.GestorActivacionTercerFactor;
+import com.esibuy.esibuy_backend.seguridad.GestorConfiguracionFactores;
 import com.esibuy.esibuy_backend.seguridad.GestorDesafioSegundoFactor;
 import com.esibuy.esibuy_backend.seguridad.GestorDesafioTercerFactor;
 import com.esibuy.esibuy_backend.seguridad.GestorRegistroDosFactores;
@@ -56,11 +58,27 @@ public class ConfiguracionLogin {
         return new GestorRegistroDosFactores(caducidad, maxIntentos, reloj);
     }
 
+    // Variante para confirmar cambios en la cuenta (activar o desactivar el 3FA): otro atributo y respeta la sesion autenticada
     @Bean
+    public GestorActivacionTercerFactor gestorActivacionTercerFactor(
+            @Value("${esibuy.tercerfactor.validez}") Duration validez,
+            @Value("${esibuy.tercerfactor.max-intentos}") int maxIntentos, Clock reloj) {
+        return new GestorActivacionTercerFactor(validez, maxIntentos, reloj);
+    }
+
+    @Bean
+    @org.springframework.context.annotation.Primary
     public GestorDesafioTercerFactor gestorDesafioTercerFactor(
             @Value("${esibuy.tercerfactor.validez}") Duration validez,
             @Value("${esibuy.tercerfactor.max-intentos}") int maxIntentos, Clock reloj) {
         return new GestorDesafioTercerFactor(validez, maxIntentos, reloj);
+    }
+
+    // Configuracion forzada de factores antes de dar sesion (HU-14): caduca como la activacion del 2FA
+    @Bean
+    public GestorConfiguracionFactores gestorConfiguracionFactores(
+            @Value("${esibuy.dosfactores.caducidad-activacion}") Duration caducidad, Clock reloj) {
+        return new GestorConfiguracionFactores(caducidad, reloj);
     }
 
     @Bean

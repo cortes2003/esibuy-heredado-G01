@@ -92,6 +92,74 @@ public class PlantillasCorreo {
         return new MensajeCorreo(destinatario, "Tu código de verificación de ESIBuy", cuerpo);
     }
 
+    /** Codigo del tercer factor para confirmar un cambio en la seguridad de la cuenta (activarlo, desactivarlo...). */
+    public MensajeCorreo codigoTercerFactorCuenta(String destinatario, String codigo, Duration validez) {
+        if (codigo == null || !codigo.matches("\\d{6}")) {
+            throw new IllegalArgumentException("El codigo del tercer factor no tiene el formato esperado");
+        }
+        if (validez == null || validez.isZero() || validez.isNegative()) {
+            throw new IllegalArgumentException("La validez del codigo debe ser positiva");
+        }
+        String cuerpo = """
+                Hola,
+
+                Tu código para confirmar un cambio en la seguridad de tu cuenta de ESIBuy es:
+
+                %s
+
+                Caduca en %d minutos y solo puede usarse una vez. No lo compartas con nadie: el equipo de ESIBuy nunca te lo pedirá.
+
+                Si no has pedido este cambio, alguien ha entrado en tu cuenta: cambia tu contraseña cuanto antes.
+
+                El equipo de ESIBuy
+                """.formatted(codigo, Math.max(1, validez.toMinutes()));
+        return new MensajeCorreo(destinatario, "Confirma el cambio de seguridad en tu cuenta de ESIBuy", cuerpo);
+    }
+
+    /** Aviso de que se ha activado el codigo por correo (3FA) en la cuenta. Sin codigos ni enlaces. */
+    public MensajeCorreo tercerFactorActivado(String destinatario) {
+        String cuerpo = """
+                Hola,
+
+                Se ha activado el código de verificación por correo en tu cuenta de ESIBuy. Desde ahora, al iniciar sesión \
+                te enviaremos un código a este correo.
+
+                Si no has sido tú, cambia tu contraseña cuanto antes y revisa la seguridad de tu cuenta.
+
+                El equipo de ESIBuy
+                """;
+        return new MensajeCorreo(destinatario, "Código por correo activado en tu cuenta de ESIBuy", cuerpo);
+    }
+
+    /** Aviso de que se ha desactivado el codigo por correo (3FA) de la cuenta. */
+    public MensajeCorreo tercerFactorDesactivado(String destinatario) {
+        String cuerpo = """
+                Hola,
+
+                Se ha desactivado el código de verificación por correo en tu cuenta de ESIBuy.
+
+                Si no has sido tú, cambia tu contraseña cuanto antes y vuelve a activarlo desde tu perfil.
+
+                El equipo de ESIBuy
+                """;
+        return new MensajeCorreo(destinatario, "Código por correo desactivado en tu cuenta de ESIBuy", cuerpo);
+    }
+
+    /** Aviso de que se ha desactivado la verificacion en dos pasos de la cuenta. */
+    public MensajeCorreo dosFactoresDesactivado(String destinatario) {
+        String cuerpo = """
+                Hola,
+
+                Se ha desactivado la verificación en dos pasos en tu cuenta de ESIBuy. Ya no se te pedirá el código de tu \
+                aplicación autenticadora al iniciar sesión.
+
+                Si no has sido tú, cambia tu contraseña cuanto antes y vuelve a activarla desde tu perfil.
+
+                El equipo de ESIBuy
+                """;
+        return new MensajeCorreo(destinatario, "Verificación en dos pasos desactivada en tu cuenta de ESIBuy", cuerpo);
+    }
+
     /** Codigo de un solo uso para verificar el correo al registrarse con el tercer factor (HU-14). Sin enlaces. */
     public MensajeCorreo codigoTercerFactorRegistro(String destinatario, String codigo, Duration validez) {
         if (codigo == null || !codigo.matches("\\d{6}")) {

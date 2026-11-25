@@ -50,8 +50,9 @@ class ServicioAutenticacionTercerFactorTest extends ServicioAutenticacionBaseTes
 
         ResultadoAutenticacion resultado = servicio.autenticar(new SolicitudLoginDTO(EMAIL, CONTRASENA), CONTEXTO);
 
+        // Falta el 3FA: hay que configurarlo, pero antes se pide el codigo de la aplicacion que ya tiene (no se salta el 2FA)
         assertThat(resultado.requiereConfiguracion()).isTrue();
-        assertThat(resultado.requiereSegundoFactor()).isFalse();
+        assertThat(resultado.requiereSegundoFactor()).isTrue();
         assertThat(resultado.requiereTercerFactor()).isFalse();
         verify(auditoria).registrarLoginConfiguracionFactoresRequerida(CONTEXTO, EMAIL, ID_USUARIO);
     }

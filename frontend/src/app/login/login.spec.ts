@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
-import { AuthService, ErrorAutenticacion, TERCER_FACTOR } from '../core/auth.service';
+import { AuthService, CONFIGURAR, ErrorAutenticacion, TERCER_FACTOR } from '../core/auth.service';
 import { Login } from './login';
 
 describe('Login', () => {
@@ -11,6 +11,12 @@ describe('Login', () => {
     verificarSegundoFactor: vi.fn(),
     verificarTercerFactor: vi.fn(),
     reenviarTercerFactor: vi.fn(),
+    estadoConfiguracion: vi.fn(),
+    iniciarConfiguracionDosFactores: vi.fn(),
+    confirmarConfiguracionDosFactores: vi.fn(),
+    enviarCodigoConfiguracion: vi.fn(),
+    confirmarCodigoConfiguracion: vi.fn(),
+    completarConfiguracion: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -18,6 +24,12 @@ describe('Login', () => {
     auth.verificarSegundoFactor.mockReset();
     auth.verificarTercerFactor.mockReset();
     auth.reenviarTercerFactor.mockReset();
+    auth.estadoConfiguracion.mockReset();
+    auth.iniciarConfiguracionDosFactores.mockReset();
+    auth.confirmarConfiguracionDosFactores.mockReset();
+    auth.enviarCodigoConfiguracion.mockReset();
+    auth.confirmarCodigoConfiguracion.mockReset();
+    auth.completarConfiguracion.mockReset();
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
@@ -151,18 +163,193 @@ describe('Login', () => {
     expect(html.querySelector('.error')).not.toBeNull();
   });
 
-  it('rol con factores obligatorios sin configurar: muestra el aviso y no entra ni pasa al código', async () => {
-    // HU-14 (CP-LOG-54)
-    auth.login.mockRejectedValue(
-      new ErrorAutenticacion('configuracion', 'Tu cuenta debe configurar la verificacion en dos pasos antes de poder entrar'),
-    );
-    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  // HU-14, T14.5 (CP-LOG-54 y CP-LOG-81 a CP-LOG-90): configuración forzada de factores
+  describe('configuración forzada de factores (ADMIN y VENDEDOR)', () => {
+    const QR = { uri: 'otpauth://totp/ESIBuy:admin?secret=ABC', secreto: 'ABC' };
 
-    const { componente, html } = await enviar();
+    async function escribirCodigo(fixture: { detectChanges(): void; whenStable(): Promise<unknown> }, html: HTMLElement, valor: string) {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const entrada = html.querySelector<HTMLInputElement>('input[name="codigoConfiguracion"]')!;
+      entrada.value = valor;
+      entrada.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
 
-    expect(html.querySelector('.error')?.textContent).toContain('configurar la verificacion en dos pasos');
-    expect(componente.pideCodigo()).toBe(false);
-    expect(navegar).not.toHaveBeenCalled();
+    function enviarFormulario(fixture: { detectChanges(): void }, html: HTMLElement) {
+      html.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+
+    async function enPasoDelQr(faltaTercero = true) {
+      auth.login.mockResolvedValue(CONFIGURAR);
+      auth.estadoConfiguracion.mockResolvedValue({ faltaDosFactores: true, faltaTercerFactor: faltaTercero });
+      auth.iniciarConfiguracionDosFactores.mockResolvedValue(QR);
+      const vista = await enviar();
+      vista.fixture.detectChanges();
+      return vista;
+    }
+
+    it('tras la contraseña, una cuenta sin factores no entra: se muestra el QR del 2FA, sin pedir el código ni navegar', async () => { // CP-LOG-54
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      const { componente, html } = await enPasoDelQr();
+
+      expect(componente.configurando()).toBe('qr');
+      expect(html.querySelector('app-qr-dos-factores')).not.toBeNull();
+      expect(html.querySelector('input[name="contrasena"]')).toBeNull();
+      expect(Array.from(html.querySelectorAll('.ceja')).map((e) => e.textContent).join(' ')).toContain('Seguridad obligatoria');
+      expect(componente.pideCodigo()).toBe(false);
+      expect(navegar).not.toHaveBeenCalled();
+    });
+
+    it('el primer código de la aplicación activa el 2FA y muestra los códigos de recuperación hasta que se confirma que se guardaron', async () => { // CP-LOG-81
+      auth.confirmarConfiguracionDosFactores.mockResolvedValue(['ABCD-EFGH-IJKL-MNOP']);
+      const { componente, fixture, html } = await enPasoDelQr();
+
+      await escribirCodigo(fixture, html, '123456');
+      await componente.confirmarConfiguracionDosFactores(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(auth.confirmarConfiguracionDosFactores).toHaveBeenCalledWith('123456');
+      expect(componente.configurando()).toBe('codigos');
+      expect(componente.codigosRecuperacion()).toEqual(['ABCD-EFGH-IJKL-MNOP']);
+      expect(html.querySelector<HTMLButtonElement>('button.btn-coral')?.disabled).toBe(true);
+    });
+
+    it('con los códigos guardados se sigue con el código del correo, que se manda al continuar', async () => { // CP-LOG-82
+      auth.confirmarConfiguracionDosFactores.mockResolvedValue(['ABCD-EFGH-IJKL-MNOP']);
+      auth.enviarCodigoConfiguracion.mockResolvedValue(undefined);
+      const { componente, fixture, html } = await enPasoDelQr();
+      await escribirCodigo(fixture, html, '123456');
+      await componente.confirmarConfiguracionDosFactores(new Event('submit'));
+
+      await componente.continuarConfiguracion();
+      fixture.detectChanges();
+
+      expect(auth.enviarCodigoConfiguracion).toHaveBeenCalledTimes(1);
+      expect(componente.configurando()).toBe('correo');
+      expect(componente.codigosRecuperacion()).toEqual([]);
+      expect(html.querySelector('input[name="codigoConfiguracion"]')).not.toBeNull();
+    });
+
+    it('el código del correo confirma el 3FA, completa la configuración y lleva a la zona del rol', async () => { // CP-LOG-83
+      auth.confirmarConfiguracionDosFactores.mockResolvedValue(['ABCD-EFGH-IJKL-MNOP']);
+      auth.enviarCodigoConfiguracion.mockResolvedValue(undefined);
+      auth.confirmarCodigoConfiguracion.mockResolvedValue(undefined);
+      auth.completarConfiguracion.mockResolvedValue({ id: '1', email: 'a@e.es', nombre: 'A', rol: 'ADMIN' });
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const { componente, fixture, html } = await enPasoDelQr();
+      await escribirCodigo(fixture, html, '123456');
+      await componente.confirmarConfiguracionDosFactores(new Event('submit'));
+      await componente.continuarConfiguracion();
+      fixture.detectChanges();
+
+      await escribirCodigo(fixture, html, '654321');
+      await componente.confirmarCodigoConfiguracion(new Event('submit'));
+
+      expect(auth.confirmarCodigoConfiguracion).toHaveBeenCalledWith('654321');
+      expect(auth.completarConfiguracion).toHaveBeenCalledTimes(1);
+      expect(navegar).toHaveBeenCalledWith('/admin/usuarios');
+      expect(componente.configurando()).toBeNull();
+    });
+
+    it('si la cuenta ya tenía el 2FA y solo falta el 3FA, se salta el QR y se manda el código del correo', async () => { // CP-LOG-84
+      auth.login.mockResolvedValue(null);
+      auth.verificarSegundoFactor.mockResolvedValue(CONFIGURAR);
+      auth.estadoConfiguracion.mockResolvedValue({ faltaDosFactores: false, faltaTercerFactor: true });
+      auth.enviarCodigoConfiguracion.mockResolvedValue(undefined);
+      const { componente, fixture, html } = await enviar();
+      componente.codigo = '123456';
+
+      await componente.enviarCodigo(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(auth.iniciarConfiguracionDosFactores).not.toHaveBeenCalled();
+      expect(componente.pideCodigo()).toBe(false);
+      expect(componente.configurando()).toBe('correo');
+      expect(html.querySelector('app-qr-dos-factores')).toBeNull();
+    });
+
+    it('si completar pide el código del login (la cuenta ya tenía el 3FA), pasa a ese paso en vez de navegar', async () => { // CP-LOG-85
+      auth.login.mockResolvedValue(CONFIGURAR);
+      auth.estadoConfiguracion.mockResolvedValue({ faltaDosFactores: false, faltaTercerFactor: false });
+      auth.completarConfiguracion.mockResolvedValue(TERCER_FACTOR);
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      const { componente } = await enviar();
+
+      expect(componente.pideCorreo()).toBe(true);
+      expect(componente.configurando()).toBeNull();
+      expect(navegar).not.toHaveBeenCalled();
+    });
+
+    it('un código incorrecto mantiene el paso y se muestra junto al campo', async () => { // CP-LOG-86
+      auth.confirmarConfiguracionDosFactores.mockRejectedValue(
+        new ErrorAutenticacion('validacion', 'Revisa los datos.', { errores: { codigo: ['CODIGO_INCORRECTO'] } }),
+      );
+      const { componente, fixture, html } = await enPasoDelQr();
+      await escribirCodigo(fixture, html, '000000');
+
+      await componente.confirmarConfiguracionDosFactores(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(componente.configurando()).toBe('qr');
+      expect(html.querySelector('.error-campo')?.textContent).toContain('El código no es correcto');
+    });
+
+    it('si la configuración caduca, vuelve al inicio del login con el aviso', async () => { // CP-LOG-87
+      auth.confirmarConfiguracionDosFactores.mockRejectedValue(
+        new ErrorAutenticacion('desafio', 'La configuración ha caducado. Vuelve a iniciar sesión.'),
+      );
+      const { componente, fixture, html } = await enPasoDelQr();
+      await escribirCodigo(fixture, html, '123456');
+
+      await componente.confirmarConfiguracionDosFactores(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(componente.configurando()).toBeNull();
+      expect(html.querySelector('input[name="contrasena"]')).not.toBeNull();
+      expect(html.querySelector('.error')?.textContent).toContain('caducado');
+      expect(componente.activacion()).toBeNull();
+    });
+
+    it('si no se puede ni empezar la configuración, vuelve al inicio con el motivo', async () => { // CP-LOG-88
+      auth.login.mockResolvedValue(CONFIGURAR);
+      auth.estadoConfiguracion.mockRejectedValue(new ErrorAutenticacion('servidor', 'El servicio no está disponible.'));
+
+      const { componente, html } = await enviar();
+
+      expect(componente.configurando()).toBeNull();
+      expect(html.querySelector('input[name="contrasena"]')).not.toBeNull();
+      expect(html.querySelector('.error')?.textContent).toContain('no está disponible');
+    });
+
+    it('«enviar otro código» pide uno nuevo y lo avisa; «Cancelar» vuelve a la contraseña', async () => { // CP-LOG-89
+      auth.login.mockResolvedValue(CONFIGURAR);
+      auth.estadoConfiguracion.mockResolvedValue({ faltaDosFactores: false, faltaTercerFactor: true });
+      auth.enviarCodigoConfiguracion.mockResolvedValue(undefined);
+      const { componente, fixture, html } = await enviar();
+
+      await componente.reenviarCodigoConfiguracion();
+      fixture.detectChanges();
+
+      expect(auth.enviarCodigoConfiguracion).toHaveBeenLastCalledWith(true);
+      expect(html.querySelector('.exito')?.textContent).toContain('código nuevo');
+      componente.volverALaContrasena();
+      fixture.detectChanges();
+      expect(componente.configurando()).toBeNull();
+      expect(html.querySelector('input[name="contrasena"]')).not.toBeNull();
+    });
+
+    it('nunca navega ni muestra la zona del rol mientras la configuración no se completa', async () => { // CP-LOG-90
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      const { componente } = await enPasoDelQr();
+
+      expect(componente.configurando()).toBe('qr');
+      expect(navegar).not.toHaveBeenCalled();
+      expect(auth.completarConfiguracion).not.toHaveBeenCalled();
+    });
   });
 
   // HU-14 (CP-LOG-60 a CP-LOG-66): tercer factor, el código que llega al correo

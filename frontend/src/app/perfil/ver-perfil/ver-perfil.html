@@ -65,6 +65,9 @@
         </a>
       </div>
 
+      <!-- HU-14: verificación en dos pasos y código por correo. Botones solo para clientes: ADMIN y VENDEDOR los tienen obligatorios. -->
+      <app-factores-perfil />
+
       @if (esCliente()) {
         <section class="categorias-favoritas" aria-labelledby="titulo-categorias"
                  [attr.aria-busy]="estadoCategorias() === 'cargando' || guardandoCategorias()">

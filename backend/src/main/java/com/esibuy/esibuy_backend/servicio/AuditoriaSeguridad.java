@@ -266,6 +266,43 @@ public class AuditoriaSeguridad implements AlertasSeguridad {
         }
     }
 
+    // Cambios en los factores de una cuenta con sesion (HU-14). Nunca se escriben codigos ni secretos.
+    public void registrarDosFactoresDesactivado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("DOS_FACTORES_DESACTIVADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarTercerFactorActivado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("TERCER_FACTOR_ACTIVADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarTercerFactorDesactivado(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isWarnEnabled()) {
+            log.warn("TERCER_FACTOR_DESACTIVADO {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
+    public void registrarTercerFactorOperacionRechazada(ContextoPeticion contexto, String idUsuario, String motivo) {
+        if (log.isWarnEnabled()) {
+            log.warn("TERCER_FACTOR_OPERACION_RECHAZADA ip={} userId={} motivo={}",
+                    EnmascaradorDatosLog.texto(contexto.ip()), EnmascaradorDatosLog.texto(idUsuario), motivo);
+        }
+    }
+
+    // Configuracion forzada de factores antes de dar sesion (HU-14).
+    public void registrarConfiguracionFactoresCompletada(ContextoPeticion contexto, String correo, String idUsuario) {
+        if (log.isInfoEnabled()) {
+            log.info("CONFIGURACION_FACTORES_COMPLETADA {} userId={}", datosDeLaPeticion(contexto, correo),
+                    EnmascaradorDatosLog.texto(idUsuario));
+        }
+    }
+
     // Tercer factor del registro (HU-14): aun no hay cuenta, asi que solo hay correo. Nunca se escribe el codigo.
     public void registrarRegistroTercerFactorEnviado(ContextoPeticion contexto, String correo) {
         if (log.isInfoEnabled()) {

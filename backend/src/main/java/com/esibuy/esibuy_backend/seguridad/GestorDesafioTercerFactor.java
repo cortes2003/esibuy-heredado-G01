@@ -50,6 +50,21 @@ public class GestorDesafioTercerFactor {
         return caducidad;
     }
 
+    /** El instante actual segun el reloj del gestor (lo usa la variante de cuenta). */
+    protected java.time.Instant instante() {
+        return reloj.instant();
+    }
+
+    /** La sesion del login (anonima) caduca con el codigo; la variante de cuenta no toca la caducidad de una sesion autenticada. */
+    protected void ajustarInactividad(jakarta.servlet.http.HttpSession sesion) {
+        sesion.setMaxInactiveInterval((int) caducidad.toSeconds());
+    }
+
+    /** Atributo de sesion donde vive el desafio; la variante de cuenta (GestorActivacionTercerFactor) usa otro. */
+    protected String atributo() {
+        return ATRIBUTO_DESAFIO;
+    }
+
     /** Guarda un desafio nuevo para ese usuario (sustituyendo el anterior) sin conceder sesion. */
     public void iniciar(HttpServletRequest peticion, ResultadoAutenticacion usuario, String hashCodigo) {
         HttpSession sesion = peticion.getSession(false);
@@ -61,19 +76,19 @@ public class GestorDesafioTercerFactor {
             sesion = peticion.getSession(true);
         }
         sesion.removeAttribute(GestorDesafioSegundoFactor.ATRIBUTO_DESAFIO);
-        sesion.setAttribute(ATRIBUTO_DESAFIO, new DesafioTercerFactor(usuario, hashCodigo, reloj.instant(), 0, 0));
-        sesion.setMaxInactiveInterval((int) caducidad.toSeconds());
+        sesion.setAttribute(atributo(), new DesafioTercerFactor(usuario, hashCodigo, reloj.instant(), 0, 0));
+        ajustarInactividad(sesion);
     }
 
     /** El desafio de la sesion si lo hay y su codigo no ha caducado. Si ha caducado, lo elimina. No crea sesion. */
     public Optional<DesafioTercerFactor> vigente(HttpServletRequest peticion) {
         HttpSession sesion = peticion.getSession(false);
-        if (sesion == null || !(sesion.getAttribute(ATRIBUTO_DESAFIO) instanceof DesafioTercerFactor desafio)) {
+        if (sesion == null || !(sesion.getAttribute(atributo()) instanceof DesafioTercerFactor desafio)) {
             return Optional.empty();
         }
         Instant limite = desafio.emitidoEn().plus(caducidad);
         if (!reloj.instant().isBefore(limite)) {
-            sesion.removeAttribute(ATRIBUTO_DESAFIO);
+            sesion.removeAttribute(atributo());
             return Optional.empty();
         }
         return Optional.of(desafio);
@@ -88,10 +103,10 @@ public class GestorDesafioTercerFactor {
         DesafioTercerFactor conFallo = vigente.get().conUnFallo();
         HttpSession sesion = peticion.getSession(false);
         if (conFallo.intentosFallidos() >= maxIntentos) {
-            sesion.removeAttribute(ATRIBUTO_DESAFIO);
+            sesion.removeAttribute(atributo());
             return true;
         }
-        sesion.setAttribute(ATRIBUTO_DESAFIO, conFallo);
+        sesion.setAttribute(atributo(), conFallo);
         return false;
     }
 
@@ -99,8 +114,8 @@ public class GestorDesafioTercerFactor {
     public void sustituirCodigo(HttpServletRequest peticion, String nuevoHash) {
         vigente(peticion).ifPresent(desafio -> {
             HttpSession sesion = peticion.getSession(false);
-            sesion.setAttribute(ATRIBUTO_DESAFIO, desafio.conCodigoNuevo(nuevoHash, reloj.instant()));
-            sesion.setMaxInactiveInterval((int) caducidad.toSeconds());
+            sesion.setAttribute(atributo(), desafio.conCodigoNuevo(nuevoHash, reloj.instant()));
+            ajustarInactividad(sesion);
         });
     }
 
@@ -108,7 +123,7 @@ public class GestorDesafioTercerFactor {
     public void descartar(HttpServletRequest peticion) {
         HttpSession sesion = peticion.getSession(false);
         if (sesion != null) {
-            sesion.removeAttribute(ATRIBUTO_DESAFIO);
+            sesion.removeAttribute(atributo());
         }
     }
 

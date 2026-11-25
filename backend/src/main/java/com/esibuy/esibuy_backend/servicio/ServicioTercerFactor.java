@@ -5,7 +5,10 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
 import com.esibuy.esibuy_backend.excepcion.CodigoError;
@@ -29,6 +32,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * Tests: ServicioTercerFactorTest (CP-3FA-19 a CP-3FA-36).
  */
 @Service
+@Primary
 public class ServicioTercerFactor {
 
     private static final String CAMPO_CODIGO = "codigo";
@@ -36,20 +40,33 @@ public class ServicioTercerFactor {
     private final GestorDesafioTercerFactor gestor;
     private final GeneradorCodigoTercerFactor generador;
     private final NotificadorCorreo notificador;
-    private final PlantillasCorreo plantillas;
+    private final PlantillaCodigo plantilla;
     private final AuditoriaSeguridad auditoria;
     private final Clock reloj;
     private final Duration esperaReenvio;
     private final int maxReenvios;
 
-    public ServicioTercerFactor(GestorDesafioTercerFactor gestor, GeneradorCodigoTercerFactor generador,
+    /** El correo del codigo: que texto lleva depende del uso (iniciar sesion, o confirmar un cambio en la cuenta). */
+    @FunctionalInterface
+    protected interface PlantillaCodigo {
+        MensajeCorreo de(String destinatario, String codigo, Duration validez);
+    }
+
+    @Autowired
+    public ServicioTercerFactor(@Qualifier("gestorDesafioTercerFactor") GestorDesafioTercerFactor gestor, GeneradorCodigoTercerFactor generador,
             NotificadorCorreo notificador, PlantillasCorreo plantillas, AuditoriaSeguridad auditoria, Clock reloj,
             @Value("${esibuy.tercerfactor.espera-reenvio}") Duration esperaReenvio,
             @Value("${esibuy.tercerfactor.max-reenvios}") int maxReenvios) {
+        this(gestor, generador, notificador, plantillas::codigoTercerFactor, auditoria, reloj, esperaReenvio, maxReenvios);
+    }
+
+    protected ServicioTercerFactor(GestorDesafioTercerFactor gestor, GeneradorCodigoTercerFactor generador,
+            NotificadorCorreo notificador, PlantillaCodigo plantilla, AuditoriaSeguridad auditoria, Clock reloj,
+            Duration esperaReenvio, int maxReenvios) {
         this.gestor = gestor;
         this.generador = generador;
         this.notificador = notificador;
-        this.plantillas = plantillas;
+        this.plantilla = plantilla;
         this.auditoria = auditoria;
         this.reloj = reloj;
         this.esperaReenvio = esperaReenvio;
@@ -110,7 +127,7 @@ public class ServicioTercerFactor {
 
     private void enviar(String destinatario, String codigo) {
         Duration validez = gestor.caducidad();
-        notificador.notificarDiferido(destinatario, () -> plantillas.codigoTercerFactor(destinatario, codigo, validez));
+        notificador.notificarDiferido(destinatario, () -> plantilla.de(destinatario, codigo, validez));
     }
 
     private static DatosDosFactoresInvalidosException errorCodigo(CodigoError error) {
