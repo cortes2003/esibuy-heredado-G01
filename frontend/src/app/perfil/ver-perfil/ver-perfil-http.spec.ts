@@ -47,7 +47,14 @@ describe('CP-FAV-05: selector en Mi perfil con PerfilService y RegistroApiServic
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // HU-14: la tarjeta de seguridad de la cuenta consulta /api/factores al abrirse; estas pruebas no tratan de ella
+    http.match((peticion) => peticion.url.endsWith('/api/factores')).forEach((peticion) => peticion.flush({
+      dosFactoresActivo: false, tercerFactorActivo: false, dosFactoresObligatorio: false, tercerFactorObligatorio: false,
+      puedeDesactivar: true,
+    }));
+    http.verify();
+  });
 
   function abrir(rol: Rol = 'CLIENTE') {
     const fixture = TestBed.createComponent(VerPerfil);

@@ -28,7 +28,8 @@ import {
 
 
 // Pasos del registro: los datos; el QR del 2FA con su primer código; y los códigos de recuperación (se ven una sola vez).
-type FaseRegistro = 'datos' | 'verificacion' | 'codigos';
+// Con el tercer factor (HU-14) hay además un paso 'correo' para escribir el código que llega al correo.
+type FaseRegistro = 'datos' | 'verificacion' | 'correo' | 'codigos';
 
 // Tipos de rol que se ven en el mockup de registro.
 type RolRegistro = 'cliente' | 'vendedor';
@@ -70,6 +71,9 @@ const TEXTOS_ERROR = {
   errorInesperado: 'Se ha producido un error inesperado. Inténtalo de nuevo más tarde.',
   activacionNoVigente:
     'El código QR ha caducado o se han agotado los intentos. Pulsa «Continuar» para obtener uno nuevo.',
+  codigoCorreoNoVigente:
+    'El código del correo ha caducado o se han agotado los intentos. Pulsa «Continuar» para recibir uno nuevo.',
+  reenvioPronto: 'Todavía no puedes pedir otro código. Espera un minuto o revisa tu correo.',
   // El backend responde igual esté o no registrado el email, para no revelar qué cuentas existen.
   noCompletado: 'No se ha podido completar el registro con los datos proporcionados.',
 } as const;
@@ -105,6 +109,12 @@ export class Registro {
   readonly codigosGuardados = signal(false);
   // Primer código del 2FA (segundo paso). No va en el formulario de datos.
   readonly codigo = this.fb.control('');
+  // Código que llegó al correo (3FA, HU-14) y su error propio.
+  readonly codigoCorreo = this.fb.control('');
+  readonly errorCodigoCorreo = signal<string | null>(null);
+  readonly codigoCorreoReenviado = signal(false);
+  // Código TOTP ya escrito mientras se pide el del correo: la cuenta se crea con los dos.
+  private codigoDosEscrito: string | null = null;
   readonly categorias = signal<Categoria[]>([]);
   readonly estadoCategorias = signal<'inicial' | 'cargando' | 'listo' | 'error'>('inicial');
   readonly avatares = AVATARES;
@@ -131,6 +141,10 @@ export class Registro {
       // Estas dos casillas no viajan al backend: el servidor rechaza cualquier campo que no conozca.
       condiciones: [false, [condicionesAceptadas]],
       novedades: [false],
+      // HU-14: en un cliente el 2FA y el 3FA son opcionales (el 2FA viene marcado: se incentiva). Un vendedor los tiene
+      // obligatorios. Estas dos casillas tampoco viajan al backend.
+      activarDosFactores: [true],
+      activarTercerFactor: [false],
     },
     { validators: [contrasenasCoinciden] },
   );
@@ -229,12 +243,29 @@ export class Registro {
       this.enfocarPrimerError();
       return;
     }
-    // Primer paso: el QR del 2FA. La cuenta se crea en el segundo, con el código.
+    this.codigoDosEscrito = null;
     this.enviando.set(true);
-    this.api.prepararDosFactores(this.form.controls.email.value.trim()).subscribe({
-      next: (activacion) => this.alPrepararse(activacion),
-      error: (error: unknown) => this.alFallar(error),
-    });
+    if (this.conDosFactores()) {
+      // El QR del 2FA. La cuenta se crea en el último paso, con los códigos.
+      this.api.prepararDosFactores(this.form.controls.email.value.trim()).subscribe({
+        next: (activacion) => this.alPrepararse(activacion),
+        error: (error: unknown) => this.alFallar(error),
+      });
+    } else if (this.conTercerFactor()) {
+      this.pedirCodigoCorreo();
+    } else {
+      // Un cliente que no quiere ningún factor adicional: la cuenta se crea ya
+      this.registrar(null, null);
+    }
+  }
+
+  // HU-14: un vendedor tiene el 2FA y el 3FA obligatorios; un cliente, los que marque.
+  conDosFactores(): boolean {
+    return this.rol() === 'vendedor' || this.form.controls.activarDosFactores.value;
+  }
+
+  conTercerFactor(): boolean {
+    return this.rol() === 'vendedor' || this.form.controls.activarTercerFactor.value;
   }
 
   // Segundo paso: con el primer código de la aplicación autenticadora se crea la cuenta.
@@ -251,8 +282,69 @@ export class Registro {
       this.enfocarCodigo();
       return;
     }
+    if (this.conTercerFactor()) {
+      // Falta el código del correo: se guarda el del 2FA y se manda el del 3FA
+      this.codigoDosEscrito = codigo;
+      this.enviando.set(true);
+      this.pedirCodigoCorreo();
+      return;
+    }
+    this.registrar(codigo, null);
+  }
+
+  // Último paso con el 3FA: el código del correo (y el del 2FA, si lo hay) crean la cuenta.
+  finalizar(evento: Event): void {
+    evento.preventDefault();
+    if (this.enviando() || this.esperaSegundos() > 0) {
+      return;
+    }
+    this.errorGeneral.set(null);
+    this.errorCodigoCorreo.set(null);
+    const codigo = this.codigoCorreo.value.trim();
+    if (codigo === '') {
+      this.errorCodigoCorreo.set(mensajeDe('codigoTercerFactor', 'OBLIGATORIO'));
+      this.enfocarCodigoCorreo();
+      return;
+    }
+    this.registrar(this.codigoDosEscrito, codigo);
+  }
+
+  // Pide (o reenvía) el código del correo. Si ya se estaba en ese paso, avisa de que llegó uno nuevo.
+  reenviarCodigoCorreo(): void {
+    if (this.enviando() || this.esperaSegundos() > 0) {
+      return;
+    }
+    this.errorGeneral.set(null);
+    this.errorCodigoCorreo.set(null);
     this.enviando.set(true);
-    this.api.registrar(this.construirSolicitud(codigo)).subscribe({
+    this.pedirCodigoCorreo();
+  }
+
+  private pedirCodigoCorreo(): void {
+    this.api.enviarCodigoCorreo(this.form.controls.email.value.trim()).subscribe({
+      next: () => this.alEnviarseElCodigoDelCorreo(),
+      error: (error: unknown) => this.alFallar(error),
+    });
+  }
+
+  private alEnviarseElCodigoDelCorreo(): void {
+    const yaEstabaEnElPaso = this.fase() === 'correo';
+    this.enviando.set(false);
+    this.codigoCorreo.reset('');
+    this.errorCodigoCorreo.set(null);
+    this.codigoCorreoReenviado.set(yaEstabaEnElPaso);
+    this.fase.set('correo');
+    this.enfocarCodigoCorreo();
+  }
+
+  private enfocarCodigoCorreo(): void {
+    this.cdr.detectChanges();
+    this.host.nativeElement.querySelector<HTMLElement>('#codigoTercerFactor')?.focus();
+  }
+
+  private registrar(codigoDosFactores: string | null, codigoTercerFactor: string | null): void {
+    this.enviando.set(true);
+    this.api.registrar(this.construirSolicitud(codigoDosFactores, codigoTercerFactor)).subscribe({
       next: (respuesta) => this.alRegistrar(respuesta),
       error: (error: unknown) => this.alFallar(error),
     });
@@ -262,6 +354,8 @@ export class Registro {
   volverALosDatos(): void {
     this.errorGeneral.set(null);
     this.errorCodigo.set(null);
+    this.errorCodigoCorreo.set(null);
+    this.codigoDosEscrito = null;
     this.activacion.set(null);
     this.fase.set('datos');
   }
@@ -291,7 +385,7 @@ export class Registro {
   }
 
   // Solo viajan los campos de su tipo de cuenta: el backend rechaza los que no le corresponden.
-  private construirSolicitud(codigoDosFactores: string): SolicitudRegistro {
+  private construirSolicitud(codigoDosFactores: string | null, codigoTercerFactor: string | null): SolicitudRegistro {
     const valores = this.form.getRawValue();
     const telefono = valores.telefono.trim();
     const avatar = valores.avatar.trim();
@@ -306,7 +400,9 @@ export class Registro {
       // La contraseña no se recorta: los espacios forman parte de ella.
       contrasena: valores.contrasena,
       repetirContrasena: valores.repetirContrasena,
-      codigoDosFactores,
+      // Los códigos solo viajan si hay factor: sin ellos, un cliente se registra sin 2FA y sin 3FA
+      ...(codigoDosFactores !== null ? { codigoDosFactores } : {}),
+      ...(codigoTercerFactor !== null ? { codigoTercerFactor } : {}),
     };
     if (this.rol() === 'vendedor') {
       return {
@@ -332,8 +428,16 @@ export class Registro {
     this.intentado.set(false);
     this.activacion.set(null);
     this.codigo.reset('');
+    this.codigoCorreo.reset('');
+    this.codigoDosEscrito = null;
     // Vacía el formulario, contraseñas incluidas, ahora que ya no hace falta.
-    this.form.reset();
+    this.form.reset({ activarDosFactores: true, activarTercerFactor: false });
+    if (respuesta.codigosRecuperacion.length === 0) {
+      // Sin 2FA no hay códigos de recuperación que mostrar: directo a la confirmación
+      this.fase.set('datos');
+      this.continuar();
+      return;
+    }
     this.fase.set('codigos');
     this.cdr.detectChanges();
     this.host.nativeElement.querySelector<HTMLElement>('.codigos-registro h2')?.focus();
@@ -360,7 +464,9 @@ export class Registro {
         this.errorGeneral.set({ texto: TEXTOS_ERROR.noCompletado });
         break;
       case 429:
-        this.errorGeneral.set({ texto: TEXTOS_ERROR.demasiadosIntentos });
+        this.errorGeneral.set({
+          texto: this.fase() === 'correo' ? TEXTOS_ERROR.reenvioPronto : TEXTOS_ERROR.demasiadosIntentos,
+        });
         this.iniciarEspera(this.segundosDeEspera(error));
         break;
       case 503:
@@ -386,7 +492,7 @@ export class Registro {
       this.errorGeneral.set({ texto: TEXTOS_ERROR.peticionInvalida });
       return;
     }
-    if (this.fase() === 'verificacion') {
+    if (this.fase() === 'verificacion' || this.fase() === 'correo') {
       if (this.alFallarVerificacion(errores)) {
         return;
       }
@@ -398,7 +504,7 @@ export class Registro {
     }
     const sinCampo: string[] = [];
     for (const [campo, valor] of Object.entries(errores)) {
-      if (campo !== 'codigoDosFactores') {
+      if (campo !== 'codigoDosFactores' && campo !== 'codigoTercerFactor') {
         sinCampo.push(...this.pintarErroresDelCampo(campo, valor));
       }
     }
@@ -410,6 +516,22 @@ export class Registro {
 
   // Errores del paso del código. Devuelve true si quedan resueltos aquí y no hay que volver a los datos.
   private alFallarVerificacion(errores: object): boolean {
+    const deCorreo = this.codigosDe(errores, 'codigoTercerFactor');
+    if (deCorreo.length > 0) {
+      if (deCorreo.includes('ACTIVACION_NO_VIGENTE')) {
+        // El código del correo caducó o se agotaron los intentos: hay que pedir otro desde los datos
+        this.volverALosDatos();
+        this.errorGeneral.set({ texto: TEXTOS_ERROR.codigoCorreoNoVigente });
+        return true;
+      }
+      if (Object.keys(errores).length === 1) {
+        // Solo falla ese código: se queda en el paso del correo para reintentarlo
+        this.errorCodigoCorreo.set([...new Set(deCorreo.map((c) => mensajeDe('codigoTercerFactor', c)))].join(' '));
+        this.enfocarCodigoCorreo();
+        return true;
+      }
+      return false;
+    }
     const deCodigo = this.codigosDe(errores, 'codigoDosFactores');
     if (deCodigo.length === 0) {
       return false;

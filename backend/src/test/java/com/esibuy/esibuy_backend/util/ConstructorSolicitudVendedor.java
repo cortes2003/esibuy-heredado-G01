@@ -27,6 +27,7 @@ public final class ConstructorSolicitudVendedor {
     private String contrasena = CONTRASENA_VALIDA;
     private String repetirContrasena = CONTRASENA_VALIDA;
     private String codigoDosFactores = CODIGO_DOS_FACTORES_POR_DEFECTO;
+    private String codigoTercerFactor = null;
 
     private ConstructorSolicitudVendedor() {
     }
@@ -87,8 +88,15 @@ public final class ConstructorSolicitudVendedor {
         return this;
     }
 
+    /** HU-14: el codigo que llego al correo (3FA); obligatorio en un vendedor, null por defecto. */
+    public ConstructorSolicitudVendedor conCodigoTercerFactor(String valor) {
+        this.codigoTercerFactor = valor;
+        return this;
+    }
+
     public SolicitudRegistroVendedorDTO construir() {
         return new SolicitudRegistroVendedorDTO(TipoCuenta.VENDEDOR, nombre, apellidos, categoriaPrincipalId,
-                nombreComercial, dni, email, telefono, avatar, contrasena, repetirContrasena, codigoDosFactores);
+                nombreComercial, dni, email, telefono, avatar, contrasena, repetirContrasena, codigoDosFactores,
+                codigoTercerFactor);
     }
 }

@@ -7,6 +7,7 @@ import com.esibuy.esibuy_backend.configuracion.ConfiguracionLogin;
 import com.esibuy.esibuy_backend.seguridad.ConfiguracionSeguridad;
 import com.esibuy.esibuy_backend.servicio.AuditoriaSeguridad;
 import com.esibuy.esibuy_backend.servicio.ServicioRegistro;
+import com.esibuy.esibuy_backend.servicio.ServicioRegistroTercerFactor;
 import com.esibuy.esibuy_backend.util.ConstructorSolicitudCliente;
 import com.esibuy.esibuy_backend.util.ConstructorSolicitudVendedor;
 import tools.jackson.databind.ObjectMapper;
@@ -26,6 +27,7 @@ import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -51,6 +53,8 @@ class LimitePeticionesRegistroTest {
     @MockitoBean
     private ServicioRegistro servicioRegistro;
     @MockitoBean
+    private ServicioRegistroTercerFactor servicioRegistroTercerFactor;
+    @MockitoBean
     private AuditoriaSeguridad auditoria;
 
     private MockMvc mockMvc;
@@ -65,7 +69,7 @@ class LimitePeticionesRegistroTest {
                 .build();
         when(servicioRegistro.registrarCliente(any(), any(), any())).thenReturn(
                 new RespuestaRegistroDosFactoresDTO("id-1", "ana@ejemplo.es", "Ana", "Cuenta creada", java.util.List.of()));
-        when(servicioRegistro.registrarVendedor(any(), any(), any())).thenReturn(
+        when(servicioRegistro.registrarVendedor(any(), any(), anyBoolean(), any())).thenReturn(
                 new RespuestaRegistroDosFactoresDTO("id-2", "luis@tienda.es", "Luis", "Cuenta creada", java.util.List.of()));
         cuerpoCliente = objectMapper.writeValueAsString(ConstructorSolicitudCliente.unaSolicitudValida().construir());
         cuerpoVendedor = objectMapper.writeValueAsString(ConstructorSolicitudVendedor.unaSolicitudValida().construir());

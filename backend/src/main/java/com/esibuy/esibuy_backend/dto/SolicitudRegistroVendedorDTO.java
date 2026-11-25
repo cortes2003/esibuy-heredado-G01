@@ -16,14 +16,23 @@ public record SolicitudRegistroVendedorDTO(
         String avatar,
         String contrasena,
         String repetirContrasena,
-        String codigoDosFactores) implements SolicitudRegistro {
+        String codigoDosFactores,
+        String codigoTercerFactor) implements SolicitudRegistro {
+
+    /** Solicitud sin codigo del tercer factor (codigoTercerFactor = null). */
+    public SolicitudRegistroVendedorDTO(TipoCuenta tipoCuenta, String nombre, String apellidos, String categoriaPrincipalId,
+            String nombreComercial, String dni, String email, String telefono, String avatar, String contrasena,
+            String repetirContrasena, String codigoDosFactores) {
+        this(tipoCuenta, nombre, apellidos, categoriaPrincipalId, nombreComercial, dni, email, telefono, avatar,
+                contrasena, repetirContrasena, codigoDosFactores, null);
+    }
 
     /** Solicitud sin codigo del segundo factor (codigoDosFactores = null). */
     public SolicitudRegistroVendedorDTO(TipoCuenta tipoCuenta, String nombre, String apellidos, String categoriaPrincipalId,
             String nombreComercial, String dni, String email, String telefono, String avatar, String contrasena,
             String repetirContrasena) {
         this(tipoCuenta, nombre, apellidos, categoriaPrincipalId, nombreComercial, dni, email, telefono, avatar,
-                contrasena, repetirContrasena, null);
+                contrasena, repetirContrasena, null, null);
     }
 
     @Override
@@ -39,6 +48,7 @@ public record SolicitudRegistroVendedorDTO(
                 + ", avatar=" + avatar
                 + ", contrasena=" + DatosSensibles.OCULTO
                 + ", repetirContrasena=" + DatosSensibles.OCULTO
+                + ", codigoTercerFactor=" + DatosSensibles.OCULTO
                 + ", codigoDosFactores=" + DatosSensibles.OCULTO + "]";
     }
 }

@@ -52,6 +52,11 @@ class ServicioAutenticacionSegundoFactorTest extends ServicioAutenticacionBaseTe
         Usuario usuario = usuario(rol, estado);
         ReflectionTestUtils.setField(usuario, "dosFactores", DosFactores.activo(CIFRADO, ACTIVADO,
                 GeneradorTotp.NINGUN_PASO, List.of(CodigoRecuperacion.nuevo("a".repeat(64)))));
+        if (PoliticaFactores.exigeTercerFactor(rol)) {
+            // HU-14: ADMIN y VENDEDOR tienen tambien el 3FA; sin el, el login pediria configurarlo
+            ReflectionTestUtils.setField(usuario, "tercerFactor",
+                    com.esibuy.esibuy_backend.modelo.TercerFactor.activo(ACTIVADO));
+        }
         return usuario;
     }
 

@@ -13,11 +13,12 @@ import { AuthService } from '../../core/auth.service';
 import { Direccion, DireccionService, lineaCalle } from '../../direcciones/direccion.service';
 import { DialogoConfirmacion } from '../../admin/dialogo-confirmacion/dialogo-confirmacion';
 import { MetodosPago } from '../../cliente/metodos-pago/metodos-pago';
+import { FactoresPerfil } from '../factores-perfil/factores-perfil';
 
 /** Página "Mi perfil". Muestra los datos que corresponden al rol del usuario. */
 @Component({
   selector: 'app-ver-perfil',
-  imports: [RouterLink, DatePipe, DialogoConfirmacion, MetodosPago],
+  imports: [RouterLink, DatePipe, DialogoConfirmacion, MetodosPago, FactoresPerfil],
   templateUrl: './ver-perfil.html',
   styleUrl: './ver-perfil.css',
 })
