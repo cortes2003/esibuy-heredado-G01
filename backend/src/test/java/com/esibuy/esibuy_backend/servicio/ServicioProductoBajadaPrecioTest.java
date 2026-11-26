@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -25,6 +26,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 
 import com.esibuy.esibuy_backend.dto.ProductoAltaDTO;
 import com.esibuy.esibuy_backend.excepcion.ProductoInvalidoException;
+import com.esibuy.esibuy_backend.excepcion.ConflictoNegocioException;
 import com.esibuy.esibuy_backend.excepcion.ProductoNoEncontradoException;
 import com.esibuy.esibuy_backend.excepcion.StockModificadoException;
 import com.esibuy.esibuy_backend.modelo.Categoria;
@@ -177,5 +179,18 @@ class ServicioProductoBajadaPrecioTest {
         assertThatThrownBy(() -> servicio().modificarProducto(VENDEDOR, PRODUCTO, datos(80.0, null, descuento), null))
                 .isInstanceOf(ProductoInvalidoException.class);
         verifyNoInteractions(productos, eventos);
+    }
+
+    @Test
+    void cpNot03_conflictoDeEdicionConcurrenteNoPublicaUnSegundoCambio() {
+        preparar(100, null, null);
+        PersistenciaModificacionProducto persistencia = mock(PersistenciaModificacionProducto.class);
+        when(persistencia.guardar(any(Producto.class), any(PrecioProducto.class), any()))
+                .thenThrow(new ConflictoNegocioException("PRODUCTO_MODIFICADO", "Recarga el producto"));
+        ServicioProductoImpl protegido = new ServicioProductoImpl(productos, categorias, null, null, eventos, persistencia);
+        assertThatThrownBy(() -> protegido.modificarProducto(VENDEDOR, PRODUCTO, datos(80.0, null, null), null))
+                .isInstanceOf(ConflictoNegocioException.class);
+        verify(productos, never()).save(any());
+        verifyNoInteractions(eventos);
     }
 }
