@@ -15,4 +15,12 @@ public interface RepositorioAlerta extends MongoRepository<Alerta, String> {
 
     @Query("{ '_id': ?0, 'idCliente': ?1 }")
     Optional<Alerta> buscarPropia(ObjectId idAlerta, ObjectId idCliente);
+
+
+    @Query(value = "{ '_id': ?0, 'idCliente': ?1 }", delete = true)
+    long eliminarPropia(ObjectId idAlerta, ObjectId idCliente);
+
+    @Query(value = "{ 'idCliente': ?0, 'leida': true }", delete = true)
+    long eliminarLeidas(ObjectId idCliente);
+
 }

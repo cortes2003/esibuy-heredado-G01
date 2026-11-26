@@ -28,6 +28,7 @@ import com.esibuy.esibuy_backend.modelo.TipoAlerta;
 import com.esibuy.esibuy_backend.modelo.Usuario;
 import com.esibuy.esibuy_backend.repositorio.RepositorioAlerta;
 import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class ServicioAlertasTest {
@@ -136,4 +137,61 @@ class ServicioAlertasTest {
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(alertas);
     }
+
+
+    @Test
+    void cpAle13_eliminaUnaAlertaPropia() {
+        usuario(Rol.CLIENTE);
+
+        ObjectId idAlerta = new ObjectId();
+        ObjectId idCliente = new ObjectId(CLIENTE);
+
+        when(alertas.eliminarPropia(idAlerta, idCliente))
+                .thenReturn(1L);
+
+        servicio.eliminarPropia(CLIENTE, idAlerta.toHexString());
+
+        verify(alertas).eliminarPropia(idAlerta, idCliente);
+    }
+
+    @Test
+    void cpAle14_alertaAjenaDevuelve404() {
+        usuario(Rol.CLIENTE);
+
+        ObjectId idAlerta = new ObjectId();
+        ObjectId idCliente = new ObjectId(CLIENTE);
+
+        when(alertas.eliminarPropia(idAlerta, idCliente))
+                .thenReturn(0L);
+
+        assertThatThrownBy(() ->
+                servicio.eliminarPropia(CLIENTE, idAlerta.toHexString()))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessage("La alerta no existe");
+
+        verify(alertas).eliminarPropia(idAlerta, idCliente);
+    }
+
+    @Test
+    void cpAle13_eliminaSoloLasAlertasLeidasDelCliente() {
+        usuario(Rol.CLIENTE);
+
+        ObjectId idCliente = new ObjectId(CLIENTE);
+
+        servicio.eliminarLeidas(CLIENTE);
+
+        verify(alertas).eliminarLeidas(idCliente);
+    }
+
+    @Test
+    void cpAle17_idAlertaInvalidoNoBorraNada() {
+        usuario(Rol.CLIENTE);
+
+        assertThatThrownBy(() ->
+                servicio.eliminarPropia(CLIENTE, "id-invalido"))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+
+        verifyNoInteractions(alertas);
+    }
+
 }

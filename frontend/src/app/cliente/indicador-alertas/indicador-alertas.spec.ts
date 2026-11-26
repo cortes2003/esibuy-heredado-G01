@@ -471,4 +471,123 @@ describe('CP-NOT-03: indicador de alertas en la cabecera', () => {
     expect(boton()).toBeNull();
     expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
   });
+
+    
+  it('HU-10: cancelar el borrado de leídas no envía DELETE', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+
+    http.expectOne({ method: 'GET', url: URL }).flush({
+      alertas: [{ ...AVISO, leida: true }],
+      noLeidas: 0,
+    });
+    actualizar();
+
+    boton()?.click();
+    actualizar();
+
+    const botones = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '#resumen-alertas button',
+      ),
+    ) as HTMLButtonElement[];
+
+    const borrarLeidas = botones.find((b) =>
+      b.textContent?.includes('Eliminar todas las leídas'),
+    );
+
+    expect(borrarLeidas).toBeTruthy();
+    borrarLeidas!.click();
+    actualizar();
+
+    const dialogo = fixture.nativeElement.querySelector(
+      'app-dialogo-confirmacion',
+    ) as HTMLElement;
+
+    expect(dialogo).not.toBeNull();
+
+    const cancelar = Array.from(
+      dialogo.querySelectorAll('button'),
+    ).find((b) => /cancelar/i.test(b.textContent ?? ''));
+
+    expect(cancelar).toBeTruthy();
+    cancelar!.click();
+    actualizar();
+
+    expect(
+      fixture.nativeElement.querySelector('app-dialogo-confirmacion'),
+    ).toBeNull();
+
+    http.expectNone({ method: 'DELETE', url: URL + '/leidas' });
+  });
+
+  it('HU-10: confirmar el borrado de leídas envía DELETE y recarga', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+
+    http.expectOne({ method: 'GET', url: URL }).flush({
+      alertas: [
+        { ...AVISO, id: 'leida', leida: true },
+        { ...AVISO, id: 'nueva', leida: false },
+      ],
+      noLeidas: 1,
+    });
+    actualizar();
+
+    boton()?.click();
+    actualizar();
+
+    const botones = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '#resumen-alertas button',
+      ),
+    ) as HTMLButtonElement[];
+
+    const borrarLeidas = botones.find((b) =>
+      b.textContent?.includes('Eliminar todas las leídas'),
+    );
+
+    expect(borrarLeidas).toBeTruthy();
+    borrarLeidas!.click();
+    actualizar();
+
+    const dialogo = fixture.nativeElement.querySelector(
+      'app-dialogo-confirmacion',
+    ) as HTMLElement;
+
+    expect(dialogo).not.toBeNull();
+
+    const confirmar = Array.from(
+      dialogo.querySelectorAll('button'),
+    ).find((b) => /eliminar/i.test(b.textContent ?? ''));
+
+    expect(confirmar).toBeTruthy();
+    confirmar!.click();
+    actualizar();
+
+    http.expectOne({
+      method: 'DELETE',
+      url: URL + '/leidas',
+    }).flush(null);
+
+    actualizar();
+
+    http.expectOne({
+      method: 'GET',
+      url: URL,
+    }).flush({
+      alertas: [{ ...AVISO, id: 'nueva', leida: false }],
+      noLeidas: 1,
+    });
+
+    actualizar();
+
+    expect(
+      fixture.nativeElement.querySelector('app-dialogo-confirmacion'),
+    ).toBeNull();
+
+    expect(
+      fixture.nativeElement.querySelector('#resumen-alertas')?.textContent,
+    ).not.toContain('Eliminar todas las leídas');
+  }); 
 });
