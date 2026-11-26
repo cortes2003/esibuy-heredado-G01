@@ -1,7 +1,6 @@
 package com.esibuy.esibuy_backend.servicio;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.ArrayList;
 
 import org.bson.Document;
@@ -34,8 +33,7 @@ public class ServicioAlertasBajadaPrecio {
     public void generar(BajadaPrecioProducto cambio) {
         List<Alerta> alertas = destinatarios.obtener(cambio).stream().map(destinatario ->
                 Alerta.bajadaPrecio(destinatario.idCliente(), cambio.idProducto(),
-                        String.format(Locale.of("es", "ES"), "El producto %s ha bajado de %.2f € a %.2f €",
-                                cambio.nombreProducto(), destinatario.precioAnterior(), destinatario.precioNuevo()),
+                        "El producto " + cambio.nombreProducto() + " ha bajado de precio",
                         cambio.fecha(), cambio.idCambioPrecio(), destinatario.precioAnterior(), destinatario.precioNuevo()))
                 .toList();
         if (alertas.isEmpty()) return;

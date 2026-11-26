@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { AlertasService } from '../alertas.service';
+import { formatearPrecio } from '../../vendedor/producto.service';
+import { AlertasService, type Alerta } from '../alertas.service';
 
 @Component({
   selector: 'app-indicador-alertas',
@@ -32,6 +33,22 @@ export class IndicadorAlertas {
     const numero = this.servicio.noLeidas();
     return numero === 1 ? 'Notificaciones, 1 sin leer' : `Notificaciones, ${numero} sin leer`;
   });
+
+  preciosHistoricos(alerta: Alerta): { anterior: string; nuevo: string } | null {
+    const anterior = alerta.precioAnterior;
+    const nuevo = alerta.precioNuevo;
+    if (
+      alerta.tipo !== 'BAJADA_PRECIO' ||
+      typeof anterior !== 'number' ||
+      !Number.isFinite(anterior) ||
+      typeof nuevo !== 'number' ||
+      !Number.isFinite(nuevo) ||
+      nuevo >= anterior
+    ) {
+      return null;
+    }
+    return { anterior: formatearPrecio(anterior), nuevo: formatearPrecio(nuevo) };
+  }
 
   cerrar(devolverFoco = true): void {
     if (!this.abierto()) return;

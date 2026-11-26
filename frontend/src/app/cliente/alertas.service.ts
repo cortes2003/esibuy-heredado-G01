@@ -10,6 +10,8 @@ export interface Alerta {
   mensaje: string;
   fecha: string;
   leida: boolean;
+  precioAnterior?: number | null;
+  precioNuevo?: number | null;
 }
 
 export interface RespuestaAlertas {
