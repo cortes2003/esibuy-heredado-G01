@@ -168,4 +168,20 @@ describe('Estadísticas de administración · CP-EST-18', () => {
       );
     }
   });
+
+  it.each([
+    ['VENDEDOR', '/vendedor/productos'],
+    ['CLIENTE', '/'],
+    [null, '/login'],
+  ] as const)('deniega el acceso directo con sesión %s', async (rol, destino) => {
+    TestBed.overrideProvider(AuthService, { useValue: {
+      usuario: () => rol ? { id: 'usuario', nombre: 'Usuario', rol } : null,
+      restaurarSesion: async () => undefined,
+    } });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/admin/estadisticas');
+
+    expect(router.url).toBe(destino);
+    TestBed.inject(HttpTestingController).expectNone(url);
+  });
 });

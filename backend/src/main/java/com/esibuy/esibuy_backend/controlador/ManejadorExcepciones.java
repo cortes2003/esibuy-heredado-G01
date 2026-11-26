@@ -222,7 +222,7 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ServicioNoDisponibleException.class)
     public ResponseEntity<Map<String, Object>> servicioNoDisponible(ServicioNoDisponibleException ex) {
         log.warn("Servicio externo no disponible", ex);
-        return conCorrelationId(HttpStatus.SERVICE_UNAVAILABLE, MENSAJE_SERVICIO_NO_DISPONIBLE);
+        return conCorrelationId(HttpStatus.SERVICE_UNAVAILABLE, MENSAJE_SERVICIO_NO_DISPONIBLE, obtenerCorrelationId());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -284,8 +284,9 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> errorInesperado(Exception ex) {
-        log.error("Error inesperado al procesar la peticion", ex);
-        return conCorrelationId(HttpStatus.INTERNAL_SERVER_ERROR, MENSAJE_ERROR_INESPERADO);
+        String correlationId = obtenerCorrelationId();
+        log.error("Error inesperado al procesar la peticion correlationId={}", correlationId, ex);
+        return conCorrelationId(HttpStatus.INTERNAL_SERVER_ERROR, MENSAJE_ERROR_INESPERADO, correlationId);
     }
     @ExceptionHandler(ProductoNoEnCarritoException.class)
     public ResponseEntity<Map<String, Object>> productoNoEnCarrito(ProductoNoEnCarritoException ex) {
@@ -361,12 +362,13 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
                 : MENSAJE_PETICION_INVALIDA;
     }
 
-    private static ResponseEntity<Map<String, Object>> conCorrelationId(HttpStatus estado, String mensaje) {
+    private static String obtenerCorrelationId() {
         String correlationId = MDC.get(FiltroCorrelacionId.CLAVE_MDC);
-        if (correlationId == null) {
-            // Sin el filtro (p. ej. en algunos tests) se genera uno igualmente para no devolver null
-            correlationId = UUID.randomUUID().toString();
-        }
+        return correlationId == null ? UUID.randomUUID().toString() : correlationId;
+    }
+
+    private static ResponseEntity<Map<String, Object>> conCorrelationId(HttpStatus estado, String mensaje,
+                                                                         String correlationId) {
         return ResponseEntity.status(estado).body(Map.of(CLAVE_MENSAJE, mensaje, "correlationId", correlationId));
     }
 }
