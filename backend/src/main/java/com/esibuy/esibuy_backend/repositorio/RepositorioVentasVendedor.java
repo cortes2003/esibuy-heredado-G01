@@ -22,6 +22,7 @@ import org.springframework.stereotype.Repository;
 import com.esibuy.esibuy_backend.modelo.EstadoPedido;
 import com.esibuy.esibuy_backend.modelo.Pedido;
 import com.esibuy.esibuy_backend.modelo.Producto;
+import com.esibuy.esibuy_backend.modelo.Usuario;
 
 @Repository
 public class RepositorioVentasVendedor {
@@ -34,14 +35,10 @@ public class RepositorioVentasVendedor {
 
     public List<VentaProducto> clasificar(ObjectId idVendedor, Sort.Direction orden, int maximo) {
         String catalogo = mongo.getCollectionName(Producto.class);
-        List<AggregationOperation> etapas = new ArrayList<>(List.of(
-                match(Criteria.where("idVendedor").is(idVendedor)
-                        .and("estado").ne(EstadoPedido.CANCELADO.name())),
-                unwind("lineas"),
-                contexto -> new Document("$group", new Document("_id", "$lineas.idProducto")
-                        .append("unidadesVendidas", new Document("$sum", new Document("$toLong", "$lineas.cantidad")))),
-                lookup(catalogo, "_id", "_id", "producto"),
-                unwind("producto"),
+        var etapas = new ArrayList<AggregationOperation>();
+        etapas.add(match(pedidosNoCancelados().and("idVendedor").is(idVendedor)));
+        etapas.addAll(agruparVentas("$lineas.idProducto", "_id"));
+        etapas.addAll(List.<AggregationOperation>of(
                 match(Criteria.where("producto.idVendedor").is(idVendedor)),
                 match(Criteria.where("unidadesVendidas").gt(0)),
                 contexto -> new Document("$project", new Document("_id", 0)
@@ -69,6 +66,48 @@ public class RepositorioVentasVendedor {
         Aggregation consulta = newAggregation(etapas);
 
         return mongo.aggregate(consulta, mongo.getCollectionName(Pedido.class), VentaProducto.class).getMappedResults();
+    }
+
+    public List<VentaGlobal> clasificarGlobal() {
+        var etapas = new ArrayList<AggregationOperation>();
+        etapas.add(match(pedidosNoCancelados()));
+        etapas.addAll(agruparVentas(
+                new Document("producto", "$lineas.idProducto").append("vendedor", "$idVendedor"),
+                "_id.producto"));
+        etapas.addAll(List.<AggregationOperation>of(
+                contexto -> new Document("$match", new Document("$expr",
+                        new Document("$eq", List.of("$_id.vendedor", "$producto.idVendedor")))),
+                match(Criteria.where("unidadesVendidas").gt(0)),
+                sort(Sort.Direction.DESC, "unidadesVendidas"),
+                limit(10),
+                lookup(mongo.getCollectionName(Usuario.class), "_id.vendedor", "_id", "vendedor"),
+                unwind("vendedor", true),
+                contexto -> new Document("$project", new Document("_id", 0)
+                        .append("idProducto", new Document("$toString", "$_id.producto"))
+                        .append("nombre", "$producto.nombre")
+                        .append("nombreVendedor", new Document("$ifNull", List.of(
+                                new Document("$cond", List.of(
+                                        new Document("$eq", List.of("$vendedor.perfil.nombreComercial", "")),
+                                        "Vendedor", "$vendedor.perfil.nombreComercial")), "Vendedor")))
+                        .append("unidadesVendidas", 1))));
+        return mongo.aggregate(newAggregation(etapas), mongo.getCollectionName(Pedido.class), VentaGlobal.class)
+                .getMappedResults();
+    }
+
+    private Criteria pedidosNoCancelados() {
+        return Criteria.where("estado").ne(EstadoPedido.CANCELADO.name());
+    }
+
+    private List<AggregationOperation> agruparVentas(Object claveProducto, String referenciaProducto) {
+        return List.of(
+                unwind("lineas"),
+                contexto -> new Document("$group", new Document("_id", claveProducto)
+                        .append("unidadesVendidas", new Document("$sum", new Document("$toLong", "$lineas.cantidad")))),
+                lookup(mongo.getCollectionName(Producto.class), referenciaProducto, "_id", "producto"),
+                unwind("producto"));
+    }
+
+    public record VentaGlobal(String idProducto, String nombre, String nombreVendedor, long unidadesVendidas) {
     }
 
     public record VentaProducto(String idProducto, String nombre, long unidadesVendidas) {

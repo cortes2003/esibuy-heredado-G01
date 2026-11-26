@@ -1,0 +1,56 @@
+:host {
+  --ventas: #1d4ed8;
+  --valoraciones: #047857;
+  --vendedores: #7e22ce;
+}
+
+.ventas { --ranking: var(--ventas); }
+.valoraciones { --ranking: var(--valoraciones); }
+.vendedores { --ranking: var(--vendedores); }
+
+.dato,
+.clasificacion {
+  border-top: 3px solid var(--ranking);
+}
+
+.dato small,
+.icono {
+  color: var(--ranking);
+}
+
+.pista span {
+  background: var(--ranking);
+}
+
+.selector {
+  flex-wrap: wrap;
+}
+
+.clasificaciones {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.clasificacion {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.65rem clamp(0.35rem, 2vw, 1rem);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.vacio {
+  padding: 1rem;
+}

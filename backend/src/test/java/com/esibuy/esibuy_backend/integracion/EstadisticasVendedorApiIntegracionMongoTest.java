@@ -123,6 +123,23 @@ class EstadisticasVendedorApiIntegracionMongoTest {
                 filaValorada(b1, "Valorado B1", 5.0 / 3, 3), filaValorada(b2, "Valorado B2", 1, 1), 1.5, 4);
     }
 
+    @Test
+    void cpEst20AplicaLosRolesDeLaSesionEnLaApiAdministrativa() throws Exception {
+        String rutaAdmin = "/api/admin/estadisticas";
+        mockMvc.perform(get(rutaAdmin)).andExpect(status().isUnauthorized());
+        for (Rol rol : List.of(Rol.VENDEDOR, Rol.CLIENTE, Rol.PREMIUM)) {
+            String correo = "acceso-" + rol.name().toLowerCase(java.util.Locale.ROOT) + "@ejemplo.es";
+            mockMvc.perform(get(rutaAdmin).session(iniciarSesion(guardarUsuario(correo, rol), correo, rol)))
+                    .andExpect(status().isForbidden());
+        }
+
+        String correoAdmin = "acceso-admin@ejemplo.es";
+        var admin = iniciarSesion(guardarUsuario(correoAdmin, Rol.ADMIN), correoAdmin, Rol.ADMIN);
+        mockMvc.perform(get(rutaAdmin).session(admin)).andExpect(status().isOk());
+        mockMvc.perform(get(RUTA).session(admin)).andExpect(status().isForbidden());
+        mockMvc.perform(get(RUTA_VALORACIONES).session(admin)).andExpect(status().isForbidden());
+    }
+
     private void comprobarValoraciones(MockHttpSession sesion, ObjectId ajeno, String mejor, String peor,
                                        double media, int total) throws Exception {
         String esperado = """
@@ -174,17 +191,25 @@ class EstadisticasVendedorApiIntegracionMongoTest {
     // HU-14: un vendedor ya no entra solo con la contrasena (exige 2FA), asi que la sesion se crea con el mismo
     // establecedor que usa el login; lo que se prueba aqui son las estadisticas, no el acceso.
     private MockHttpSession iniciarSesion(ObjectId id, String correo) {
+        return iniciarSesion(id, correo, Rol.VENDEDOR);
+    }
+
+    private MockHttpSession iniciarSesion(ObjectId id, String correo, Rol rol) {
         MockHttpServletRequest peticion = new MockHttpServletRequest();
         establecedorSesion.establecer(peticion,
-                new ResultadoAutenticacion(id.toHexString(), correo, "Tienda de prueba", Rol.VENDEDOR));
+                new ResultadoAutenticacion(id.toHexString(), correo, "Usuario de prueba", rol));
         return (MockHttpSession) peticion.getSession(false);
     }
 
     private ObjectId guardarVendedor(String correo) {
+        return guardarUsuario(correo, Rol.VENDEDOR);
+    }
+
+    private ObjectId guardarUsuario(String correo, Rol rol) {
         ObjectId id = new ObjectId();
         mongo.getCollection("usuarios").insertOne(new Document("_id", id).append("email", correo)
                 .append("password", codificador.encode(CONTRASENA))
-                .append("estado", "ACTIVO").append("rol", List.of("VENDEDOR"))
+                .append("estado", "ACTIVO").append("rol", List.of(rol.name()))
                 .append("perfil", new Document("nombre", "Tienda de prueba")));
         return id;
     }

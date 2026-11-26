@@ -50,6 +50,30 @@ public interface RepositorioValoracion extends MongoRepository<Valoracion, Strin
     })
     ClasificacionValoraciones clasificarPorVendedor(ObjectId idVendedor);
 
+    @Aggregation(pipeline = {
+            AGRUPAR_POR_PRODUCTO, UNIR_CATALOGO, EXTRAER_PRODUCTO,
+            "{ '$sort': { 'media': -1 } }", "{ '$limit': 10 }", PROYECTAR_PRODUCTO
+    })
+    List<ValoracionProducto> clasificarProductosGlobal();
+
+    @Aggregation(pipeline = {
+            AGRUPAR_POR_PRODUCTO, UNIR_CATALOGO, EXTRAER_PRODUCTO,
+            "{ '$group': { '_id': '$producto.idVendedor', 'puntos': { '$sum': '$sumaPuntos' }, "
+                    + "'valoraciones': { '$sum': '$numeroValoraciones' } } }",
+            "{ '$lookup': { 'from': 'usuarios', 'localField': '_id', 'foreignField': '_id', 'as': 'vendedor' } }",
+            "{ '$unwind': '$vendedor' }",
+            "{ '$match': { 'vendedor.rol': 'VENDEDOR' } }",
+            "{ '$project': { '_id': 0, 'idVendedor': { '$toString': '$_id' }, "
+                    + "'nombre': { '$cond': [{ '$eq': [{ '$ifNull': ['$vendedor.perfil.nombreComercial', ''] }, ''] }, "
+                    + "'Vendedor', '$vendedor.perfil.nombreComercial'] }, "
+                    + "'media': { '$divide': ['$puntos', '$valoraciones'] } } }",
+            "{ '$sort': { 'media': -1 } }", "{ '$limit': 10 }"
+    })
+    List<VendedorValorado> clasificarVendedoresGlobal();
+
+    record VendedorValorado(String idVendedor, String nombre, double media) {
+    }
+
     record ValoracionProducto(@Field("identificador") String idProducto, String nombre, double media,
                               long numeroValoraciones) {
     }
