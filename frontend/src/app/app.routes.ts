@@ -73,6 +73,10 @@ export const routes: Routes = [
     path: 'admin',
     canActivate: [rolGuard('ADMIN')],
     children: [
+      {
+        path: 'estadisticas',
+        loadComponent: () => import('./admin/estadisticas/estadisticas-admin').then((m) => m.EstadisticasAdmin),
+      },
       { path: 'usuarios', component: UserList },
       { path: 'administradores/nuevo', component: DarAltaAdmin },
       { path: 'categorias', component: VerCategorias },
