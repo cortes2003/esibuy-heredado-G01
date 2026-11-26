@@ -90,9 +90,10 @@ class ServicioAlertasBajadaPrecioTest {
                 .containsEntry("idCliente", new ObjectId(CLIENTE)).containsEntry("idProducto", new ObjectId(PRODUCTO))
                 .containsEntry("idCambioPrecio", cambio.idCambioPrecio());
         Document primera = altas.getAllValues().getFirst().getUpdateObject().get("$setOnInsert", Document.class);
-        assertThat(primera).containsEntry("tipo", "BAJADA_PRECIO").containsEntry("precioAnterior", 100.0)
+        assertThat(primera).containsEntry("tipo", "BAJADA_PRECIO")
+                .containsEntry("mensaje", "El producto Reloj ha bajado de precio")
+                .containsEntry("precioAnterior", 100.0)
                 .containsEntry("precioNuevo", 80.0).containsEntry("leida", false).containsEntry("fecha", cambio.fecha());
-        assertThat(primera.getString("mensaje")).contains("Reloj", "100,00 €", "80,00 €");
         Document premium = altas.getAllValues().getLast().getUpdateObject().get("$setOnInsert", Document.class);
         assertThat(premium).containsEntry("precioAnterior", 90.0).containsEntry("precioNuevo", 70.0);
         assertThat(altas.getAllValues()).allSatisfy(alta ->

@@ -54,6 +54,25 @@ class ServicioAlertasTest {
         verify(alertas).buscarPorCliente(new ObjectId(CLIENTE));
     }
 
+    @Test
+    void cpNot05_listaDevuelveLosImportesHistoricosDeLaBajada() {
+        usuario(Rol.CLIENTE);
+        String idProducto = "64b7f0c2a1b2c3d4e5f60718";
+        Alerta bajada = Alerta.bajadaPrecio(CLIENTE, idProducto,
+                "El producto Auriculares ha bajado de precio", Instant.EPOCH,
+                "123e4567-e89b-12d3-a456-426614174000", 79.99, 59.99);
+        when(alertas.buscarPorCliente(new ObjectId(CLIENTE))).thenReturn(List.of(bajada));
+
+        var dto = servicio.consultar(CLIENTE).alertas().getFirst();
+
+        assertThat(dto.idProducto()).isEqualTo(idProducto);
+        assertThat(dto.tipo()).isEqualTo(TipoAlerta.BAJADA_PRECIO);
+        assertThat(dto.precioAnterior()).isEqualTo(79.99);
+        assertThat(dto.precioNuevo()).isEqualTo(59.99);
+        assertThat(dto.fecha()).isEqualTo(Instant.EPOCH);
+        assertThat(dto.leida()).isFalse();
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"invalido"})
