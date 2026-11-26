@@ -14,6 +14,9 @@ public interface RepositorioFavorito extends MongoRepository<Favorito, String> {
     @Query("{ 'idCliente': ?0 }")
     List<Favorito> buscarPorCliente(ObjectId idCliente);
 
+    @Query("{ 'idProducto': ?0 }")
+    List<Favorito> buscarPorProducto(ObjectId idProducto);
+
     @Query(value = "{ 'idCliente': ?0, 'idProducto': ?1 }", exists = true)
     boolean existe(ObjectId idCliente, ObjectId idProducto);
 

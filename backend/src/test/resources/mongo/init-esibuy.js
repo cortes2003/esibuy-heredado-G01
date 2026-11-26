@@ -332,7 +332,13 @@ db.createCollection("alertas", {
             tipo: { bsonType: "string", enum: [ "BAJADA_PRECIO", "NUEVO_PRODUCTO", "DISPONIBILIDAD" ] },
             mensaje: { bsonType: "string", minLength: 1, maxLength: 500, pattern: "\\S" },
             fecha: { bsonType: "date" },
-            leida: { bsonType: "bool" }
+            leida: { bsonType: "bool" },
+            idCambioPrecio: { bsonType: "string", minLength: 36, maxLength: 36 },
+            precioAnterior: { bsonType: [ "double", "int", "long", "decimal" ], minimum: 0, maximum: Number.MAX_VALUE },
+            precioNuevo: { bsonType: [ "double", "int", "long", "decimal" ], minimum: 0, maximum: Number.MAX_VALUE }
+         },
+         dependencies: {
+            idCambioPrecio: [ "precioAnterior", "precioNuevo" ]
          }
       }
    },
@@ -342,6 +348,10 @@ db.createCollection("alertas", {
 
 db.alertas.createIndex({ "idCliente": 1, "fecha": -1, "_id": -1 }, { name: "alertas_cliente_fecha" });
 db.alertas.createIndex({ "idCliente": 1, "leida": 1 }, { name: "alertas_cliente_leida" });
+db.alertas.createIndex({ "idCliente": 1, "idProducto": 1, "idCambioPrecio": 1 }, {
+   name: "alertas_cliente_producto_cambio", unique: true,
+   partialFilterExpression: { "idCambioPrecio": { $type: "string" } }
+});
 
 // HU-19: retencion de busquedas de 48 horas. La identidad determinista evita duplicados por cliente/terminos.
 db.busquedasCliente.createIndex({ fecha: 1 }, { name: 'busquedas_ttl_48h', expireAfterSeconds: 172800 });

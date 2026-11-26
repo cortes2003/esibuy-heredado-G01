@@ -180,7 +180,8 @@ class AlertaIntegracionMongoTest extends IntegracionLoginBase {
         assertThat(indices).anySatisfy(indice -> assertThat(indice).containsEntry("key", INDICE_FECHA))
                 .anySatisfy(indice -> assertThat(indice).containsEntry("key", INDICE_LEIDA));
         assertThat(indices).allSatisfy(indice -> assertThat(indice).doesNotContainKey("expireAfterSeconds"));
-        assertThat(indices).filteredOn(indice -> !"_id_".equals(indice.getString("name")))
+        assertThat(indices).filteredOn(indice -> List.of("alertas_cliente_fecha", "alertas_cliente_leida")
+                        .contains(indice.getString("name")))
                 .allSatisfy(indice -> assertThat(indice.getBoolean("unique", false)).isFalse());
     }
 

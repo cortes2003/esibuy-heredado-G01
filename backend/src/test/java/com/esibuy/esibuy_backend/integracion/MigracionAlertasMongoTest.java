@@ -175,7 +175,7 @@ class MigracionAlertasMongoTest {
         migrar();
 
         assertThat(indices()).extracting(indice -> indice.getString("name"))
-                .containsExactlyInAnyOrder("_id_", "listado_anterior", "alertas_cliente_leida");
+                .containsExactlyInAnyOrder("_id_", "listado_anterior", "alertas_cliente_leida", "alertas_cliente_producto_cambio");
     }
 
     @Test

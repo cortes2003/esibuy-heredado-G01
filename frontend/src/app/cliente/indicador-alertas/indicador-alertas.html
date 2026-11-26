@@ -66,7 +66,23 @@
               <span class="estado" [class.estado-nueva]="!alerta.leida">{{
                 alerta.leida ? 'Leída' : 'Nueva'
               }}</span>
+              @if (alerta.tipo === 'BAJADA_PRECIO') {
+                <span class="tipo-alerta">Bajada de precio</span>
+              }
               <span class="mensaje">{{ alerta.mensaje }}</span>
+              @let precios = preciosHistoricos(alerta);
+              @if (precios) {
+                <dl class="precios-historicos" aria-label="Precios históricos">
+                  <div>
+                    <dt>Precio anterior</dt>
+                    <dd class="precio-anterior">{{ precios.anterior }}</dd>
+                  </div>
+                  <div>
+                    <dt>Precio nuevo</dt>
+                    <dd class="precio-nuevo">{{ precios.nuevo }}</dd>
+                  </div>
+                </dl>
+              }
               <time [attr.datetime]="alerta.fecha">{{
                 alerta.fecha | date: 'dd/MM/yyyy HH:mm'
               }}</time>

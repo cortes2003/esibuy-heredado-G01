@@ -133,11 +133,43 @@ p {
   background: var(--ink);
   color: var(--paper);
 }
+.tipo-alerta {
+  color: var(--coral);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
 
 .nueva .mensaje {
   font-weight: 700;
 }
 
+.precios-historicos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0.25rem 0;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.precios-historicos dt {
+  font-size: 0.75rem;
+}
+
+.precios-historicos dd {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+}
+
+.precio-anterior {
+  text-decoration: line-through;
+}
+
+.precio-nuevo {
+  color: var(--coral);
+}
 time {
   font-size: 0.8rem;
 }
@@ -156,7 +188,7 @@ time {
 
   width: fit-content;
   min-height: 2.25rem;
-  margin: -1.15rem 0.8rem 0.65rem auto; 
+  margin: -1.15rem 0.8rem 0.65rem auto;
   padding: 0.45rem 0.8rem;
 
   background: #fff1f1;
