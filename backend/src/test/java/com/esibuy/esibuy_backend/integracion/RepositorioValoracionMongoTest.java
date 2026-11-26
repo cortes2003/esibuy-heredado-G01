@@ -3,8 +3,10 @@ package com.esibuy.esibuy_backend.integracion;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import org.bson.BsonDocument;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterAll;
@@ -23,7 +25,11 @@ import com.esibuy.esibuy_backend.repositorio.RepositorioValoracion.ValoracionPro
 import com.esibuy.esibuy_backend.repositorio.RepositorioVentasVendedor;
 import com.esibuy.esibuy_backend.servicio.ServicioEstadisticasAdmin;
 import com.esibuy.esibuy_backend.servicio.ServicioEstadisticasValoraciones;
+import com.mongodb.ConnectionString;
+import com.mongodb.MongoClientSettings;
 import com.mongodb.client.MongoClients;
+import com.mongodb.event.CommandListener;
+import com.mongodb.event.CommandStartedEvent;
 
 class RepositorioValoracionMongoTest {
 
@@ -51,9 +57,23 @@ class RepositorioValoracionMongoTest {
     }
 
     @Test
-    void cpEst16CalculaLosTresTopDiezGlobales() {
+    void cpEst16Y22CalculanLosTresTopDiezGlobalesEnMongo() {
         String baseDatos = "estadisticas_admin_" + new ObjectId().toHexString();
-        try (var cliente = MongoClients.create(uriMongo)) {
+        List<BsonDocument> lecturas = new ArrayList<>();
+        var opciones = MongoClientSettings.builder()
+                .applyConnectionString(new ConnectionString(uriMongo))
+                .addCommandListener(new CommandListener() {
+                    @Override
+                    public void commandStarted(CommandStartedEvent evento) {
+                        if (baseDatos.equals(evento.getDatabaseName())
+                                && List.of("aggregate", "find", "getMore", "count", "distinct")
+                                        .contains(evento.getCommandName())) {
+                            lecturas.add(BsonDocument.parse(evento.getCommand().toJson()));
+                        }
+                    }
+                })
+                .build();
+        try (var cliente = MongoClients.create(opciones)) {
             var mongo = new MongoTemplate(cliente, baseDatos);
             var valoraciones = new MongoRepositoryFactory(mongo).getRepository(RepositorioValoracion.class);
             var servicio = new ServicioEstadisticasAdmin(
@@ -99,7 +119,20 @@ class RepositorioValoracionMongoTest {
                     guardarVenta(mongo, vendedor, producto, 1, "PAGADO");
                 }
 
+                lecturas.clear();
                 var rankings = servicio.consultar();
+                assertThat(lecturas).hasSize(3).allSatisfy(comando -> {
+                    assertThat(comando.containsKey("aggregate")).isTrue();
+                    var pipeline = comando.getArray("pipeline").stream().map(etapa -> etapa.asDocument()).toList();
+                    assertThat(pipeline).anySatisfy(etapa ->
+                            assertThat(etapa.containsKey("$group")).isTrue());
+                    assertThat(pipeline).anySatisfy(etapa ->
+                            assertThat(etapa.containsKey("$sort")).isTrue());
+                    assertThat(pipeline.stream().filter(etapa -> etapa.containsKey("$limit"))
+                            .map(etapa -> etapa.getNumber("$limit").intValue()).toList()).containsExactly(10);
+                });
+                assertThat(lecturas).extracting(comando -> comando.getString("aggregate").getValue())
+                        .containsExactly("pedidos", "valoraciones", "valoraciones");
                 assertThat(rankings.productosMasVendidos()).hasSize(10);
                 assertThat(rankings.productosMasVendidos().getFirst().nombreVendedor()).isEqualTo("Tienda A");
                 assertThat(rankings.productosMasVendidos().getFirst().unidadesVendidas()).isEqualTo(30);
