@@ -1,6 +1,8 @@
+
 :host {
   display: block;
 }
+
 .campana {
   position: relative;
   display: grid;
@@ -13,15 +15,18 @@
   color: var(--ink);
   cursor: pointer;
 }
+
 .campana svg {
   width: 1.4rem;
   height: 1.4rem;
 }
+
 .campana:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
+
 .contador {
   position: absolute;
   top: -0.25rem;
@@ -34,6 +39,7 @@ button:focus-visible {
   font-size: 0.72rem;
   font-weight: 800;
 }
+
 .resumen {
   box-sizing: border-box;
   position: absolute;
@@ -51,19 +57,23 @@ button:focus-visible {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+
 .cabecera {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
 }
+
 h2 {
   margin: 0;
   font-size: 1rem;
 }
+
 p {
   margin: 0.8rem 0 0;
 }
+
 .resumen button {
   min-height: 2.75rem;
   padding: 0.5rem;
@@ -73,6 +83,7 @@ p {
   color: var(--ink);
   cursor: pointer;
 }
+
 .lista-alertas {
   list-style: none;
   margin: 1rem 0 0;
@@ -80,14 +91,17 @@ p {
   display: grid;
   gap: 0.75rem;
 }
+
 .lista-alertas li {
   border: 1px solid var(--line);
   border-radius: 0.75rem;
 }
+
 .lista-alertas li.nueva {
   border-left: 4px solid var(--coral);
   background: var(--cream);
 }
+
 .lista-alertas a {
   display: grid;
   justify-items: start;
@@ -97,13 +111,16 @@ p {
   text-decoration: none;
   border-radius: inherit;
 }
+
 .lista-alertas a:hover .ver-producto {
   text-decoration: underline;
 }
+
 .lista-alertas a:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+
 .estado {
   padding: 0.2rem 0.5rem;
   border: 1px solid var(--line);
@@ -111,17 +128,93 @@ p {
   font-size: 0.75rem;
   font-weight: 700;
 }
+
 .estado-nueva {
   background: var(--ink);
   color: var(--paper);
 }
+.tipo-alerta {
+  color: var(--coral);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
 .nueva .mensaje {
   font-weight: 700;
+}
+
+.precios-historicos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0.25rem 0;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.precios-historicos dt {
+  font-size: 0.75rem;
+}
+
+.precios-historicos dd {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+}
+
+.precio-anterior {
+  text-decoration: line-through;
+}
+
+.precio-nuevo {
+  color: var(--coral);
 }
 time {
   font-size: 0.8rem;
 }
+
 .ver-producto {
   font-size: 0.85rem;
   font-weight: 700;
+}
+
+/* HU-10: eliminar una notificación */
+.resumen .lista-alertas .boton-eliminar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+
+  width: fit-content;
+  min-height: 2.25rem;
+  margin: -1.15rem 0.8rem 0.65rem auto;
+  padding: 0.45rem 0.8rem;
+
+  background: #fff1f1;
+  color: #b42318;
+  border: 1px solid #f6c7c4;
+  border-radius: 0.65rem;
+
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.resumen .lista-alertas .boton-eliminar:hover:not(:disabled) {
+  background: #ffe0de;
+  border-color: #e89a94;
+}
+
+.resumen .lista-alertas .boton-eliminar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.resumen .lista-alertas .boton-eliminar svg {
+  flex-shrink: 0;
 }

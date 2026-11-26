@@ -64,6 +64,13 @@ class ControladorProductoModificarTest {
                 + "\"imagen\":" + valorImagen + "}";
     }
 
+    private static String cuerpoConAlertaManipulada() {
+        return cuerpo(null).replace("\"imagen\":null}", "\"imagen\":null,\"tipo\":\"BAJADA_PRECIO\","
+                + "\"idProducto\":\"64b7f0c2a1b2c3d4e5f60718\",\"precioAnterior\":100,\"precioNuevo\":50,"
+                + "\"idCliente\":\"64b7f0c2a1b2c3d4e5f60222\","
+                + "\"destinatarios\":[\"64b7f0c2a1b2c3d4e5f60222\"]}");
+    }
+
     @Test
     @WithMockUser(username = ID_VENDEDOR, roles = "VENDEDOR")
     void modificar_vendedor_devuelve200ConElProductoActualizadoYUsaElVendedorDeLaSesion() throws Exception {
@@ -152,6 +159,16 @@ class ControladorProductoModificarTest {
 
     @Test
     @WithMockUser(username = ID_VENDEDOR, roles = "VENDEDOR")
+    void modificar_conPreciosYDestinatariosDeAlertaManipulados_devuelve400YNoModifica() throws Exception {
+        mockMvc.perform(put(RUTA).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpoConAlertaManipulada()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(ManejadorExcepciones.MENSAJE_PETICION_INVALIDA));
+        verify(servicioProducto, never()).modificarProducto(any(), any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser(username = ID_VENDEDOR, roles = "VENDEDOR")
     void modificar_precioQueNoEsUnNumero_devuelve400YNoModifica() throws Exception {
         // Given
         String cuerpo = cuerpo(null).replace("95.5", "\"barato\"");
@@ -200,9 +217,10 @@ class ControladorProductoModificarTest {
 
     @Test
     @WithMockUser(roles = "CLIENTE")
-    void modificar_cliente_devuelve403YNoModifica() throws Exception {
+    void modificar_clienteConDatosDeAlertaManipulados_devuelve403YNoModifica() throws Exception {
         // When / Then
-        mockMvc.perform(put(RUTA).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(cuerpo(null)))
+        mockMvc.perform(put(RUTA).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpoConAlertaManipulada()))
                 .andExpect(status().isForbidden());
         verify(servicioProducto, never()).modificarProducto(any(), any(), any(), any());
     }

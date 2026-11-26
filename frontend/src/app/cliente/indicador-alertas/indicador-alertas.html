@@ -28,6 +28,19 @@
       <h2 id="titulo-resumen-alertas">Notificaciones</h2>
       <button type="button" (click)="cerrar()" aria-label="Cerrar notificaciones">Cerrar</button>
     </div>
+    @if (hayLeidas() && !servicio.cargando()) {
+      <button
+        type="button"
+        [disabled]="eliminando()"
+        (click)="confirmarEliminarLeidas()"
+      >
+        Eliminar todas las leídas
+      </button>
+    }
+
+    @if (errorEliminacion()) {
+      <p role="alert">{{ errorEliminacion() }}</p>
+    }
     <div role="status" aria-live="polite">
       @if (servicio.cargando()) {
         <p>Cargando notificaciones…</p>
@@ -53,15 +66,67 @@
               <span class="estado" [class.estado-nueva]="!alerta.leida">{{
                 alerta.leida ? 'Leída' : 'Nueva'
               }}</span>
+              @if (alerta.tipo === 'BAJADA_PRECIO') {
+                <span class="tipo-alerta">Bajada de precio</span>
+              }
               <span class="mensaje">{{ alerta.mensaje }}</span>
+              @let precios = preciosHistoricos(alerta);
+              @if (precios) {
+                <dl class="precios-historicos" aria-label="Precios históricos">
+                  <div>
+                    <dt>Precio anterior</dt>
+                    <dd class="precio-anterior">{{ precios.anterior }}</dd>
+                  </div>
+                  <div>
+                    <dt>Precio nuevo</dt>
+                    <dd class="precio-nuevo">{{ precios.nuevo }}</dd>
+                  </div>
+                </dl>
+              }
               <time [attr.datetime]="alerta.fecha">{{
                 alerta.fecha | date: 'dd/MM/yyyy HH:mm'
               }}</time>
               <span class="ver-producto">Ver producto <span aria-hidden="true">→</span></span>
-            </a>
+            </a>          
+            <button
+              type="button"
+              class="boton-eliminar"
+              [disabled]="eliminando()"
+              [attr.aria-label]="'Eliminar notificación: ' + alerta.mensaje"
+              (click)="eliminarAlerta(alerta)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 6h18" />
+                <path d="M8 6V4h8v2" />
+                <path d="M5 6l1 14h12l1-14" />
+                <path d="M10 10v7" />
+                <path d="M14 10v7" />
+              </svg>
+              <span>Eliminar</span>
+            </button>
           </li>
         }
       </ul>
+    }
+    @if (confirmandoBorrado()) {
+      <app-dialogo-confirmacion
+        titulo="Eliminar notificaciones leídas"
+        mensaje="¿Seguro que quieres eliminar definitivamente todas las notificaciones leídas?"
+        textoConfirmar="Eliminar"
+        [procesando]="eliminando()"
+        (confirmar)="eliminarLeidas()"
+        (cancelar)="cancelarEliminarLeidas()"
+      />
     }
   </section>
 }

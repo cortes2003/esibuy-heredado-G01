@@ -35,6 +35,29 @@ public class ServicioAlertas {
                 .map(AlertaDTO::desde)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La alerta no existe"));
     }
+    
+
+    public void eliminarPropia(String idCliente, String idAlerta) {
+        validarCliente(idCliente);
+
+        if (idAlerta == null || !ObjectId.isValid(idAlerta)) {
+            throw new RecursoNoEncontradoException("La alerta no existe");
+        }
+
+        long eliminadas = alertas.eliminarPropia(
+                new ObjectId(idAlerta),
+                new ObjectId(idCliente)
+        );
+
+        if (eliminadas == 0) {
+            throw new RecursoNoEncontradoException("La alerta no existe");
+        }
+    }
+
+    public void eliminarLeidas(String idCliente) {
+        validarCliente(idCliente);
+        alertas.eliminarLeidas(new ObjectId(idCliente));
+    }
 
     private void validarCliente(String idCliente) {
         if (idCliente == null || !ObjectId.isValid(idCliente)) {
