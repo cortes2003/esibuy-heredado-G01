@@ -139,3 +139,7 @@ Comprobación manual: abrir `/` sin sesión; iniciar sesión como cliente, añad
 ## HU-18: tarjetas cifradas
 
 Las nuevas tarjetas requieren `ESIBUY_TARJETAS_ENCRYPTION_KEY` (32 bytes aleatorios en Base64, conservados entre arranques e independientes del pepper). No hay clave predeterminada; sin ella las altas fallan sin persistir. Las tarjetas heredadas requieren volver a registrarse. Configuración, migración manual con simulación, pruebas y límites en [docs/HU-18-tarjetas.md](docs/HU-18-tarjetas.md). No ejecutar la migración sobre Atlas compartido.
+
+## HU-16: HTTPS local optativo
+
+Angular en `https://localhost:43127` y Spring Boot en `https://localhost:8443`, con OpenSSL y sin proxy. El arranque HTTP sigue disponible. Instrucciones exactas de certificados, confianza en macOS y arranque: [HU-16 HTTPS local](docs/HU-16-https-local.md).
