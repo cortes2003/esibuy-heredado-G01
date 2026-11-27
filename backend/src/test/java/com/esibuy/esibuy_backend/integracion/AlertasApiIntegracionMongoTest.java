@@ -230,7 +230,6 @@ class AlertasApiIntegracionMongoTest extends IntegracionLoginBase {
     }
 
     @Test
-<<<<<<< HEAD
     void cpNot08_marcarPropiaComoLeidaPersisteEsIdempotenteYActualizaElContador() throws Exception {
         Cuenta propia = cuenta(Rol.CLIENTE);
         ObjectId id = new ObjectId();
@@ -307,7 +306,7 @@ class AlertasApiIntegracionMongoTest extends IntegracionLoginBase {
         assertThat(ajenaRespuesta).isEqualTo(inexistenteRespuesta);
         assertThat(mongo.getCollection("alertas").find(Filters.eq("_id", ajenaId)).first().getBoolean("leida"))
                 .isFalse();
-=======
+        }
     void cpAle13_eliminarUnaAlertaPropiaDevuelve204() throws Exception {
         Cuenta cliente = cuenta(Rol.CLIENTE);
         ObjectId id = new ObjectId();
@@ -403,6 +402,5 @@ class AlertasApiIntegracionMongoTest extends IntegracionLoginBase {
         assertThat(mongo.getCollection("alertas")
                 .find(Filters.eq("_id", id)).first())
                 .isEqualTo(aviso);
->>>>>>> 3dc97549b7a1b66402d751990cdefad6bc2d4cd0
     }
 }

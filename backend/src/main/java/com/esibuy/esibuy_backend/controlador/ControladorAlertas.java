@@ -43,6 +43,7 @@ public class ControladorAlertas {
     @PatchMapping("/leidas")
     public AlertasDTO marcarTodasComoLeidas(Authentication autenticacion) {
         return servicio.marcarTodasComoLeidas(autenticacion.getName());
+    }
     
     @DeleteMapping("/{idAlerta}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
