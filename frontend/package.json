@@ -6,7 +6,9 @@
     "start": "ng serve --host 0.0.0.0 --port 43127 --allowed-hosts --live-reload false",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "start:https": "ng serve --configuration https",
+    "build:https": "ng build --configuration production,https"
   },
   "private": true,
   "packageManager": "npm@11.9.0",

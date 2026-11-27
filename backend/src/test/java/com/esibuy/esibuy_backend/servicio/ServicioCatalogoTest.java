@@ -192,4 +192,19 @@ class ServicioCatalogoTest {
     private static FiltroCatalogoCliente conBusqueda(String texto) {
         return new FiltroCatalogoCliente(texto, null, null, null, null, false);
     }
+    @Test
+    void cpInf01_sinFiltroValoracionConsultaSoloLaPagina() {
+        when(repositorioProducto.buscarActivos()).thenReturn(List.of(producto(ID_NUEVO, "Taza", 10)));
+        servicio.buscar(FiltroCatalogoCliente.sinFiltros(), 0, false);
+        verify(repositorioValoracion, never()).findAll();
+        verify(repositorioValoracion).buscarPorProductos(List.of(new org.bson.types.ObjectId(ID_NUEVO)));
+    }
+
+    @Test
+    void cpInf02_paginaVaciaNoConsultaValoraciones() {
+        when(repositorioProducto.buscarActivos()).thenReturn(List.of());
+        servicio.buscar(FiltroCatalogoCliente.sinFiltros(), 0, false);
+        org.mockito.Mockito.verifyNoInteractions(repositorioValoracion);
+    }
+
 }

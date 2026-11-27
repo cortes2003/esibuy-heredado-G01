@@ -7,3 +7,9 @@ dist/
 .scannerwork/
 .idea/
 *.log
+
+# HU-16: certificados y claves locales, nunca versionar
+.certs/
+*.p12
+*.pfx
+*.key

@@ -63,7 +63,8 @@ public class ServicioCatalogo {
     public PaginaDTO<ProductoClienteDTO> buscar(FiltroCatalogoCliente filtro, int pagina, boolean clientePremium) {
         filtro.validar();
         FiltroCatalogo porCategoria = new FiltroCatalogo(null, filtro.idCategoria(), null, null, null);
-        Map<String, Puntuacion> puntuaciones = puntuacionesPorProducto(repositorioValoracion.findAll());
+        Map<String, Puntuacion> puntuaciones = filtro.valoracionMinima() == null
+                ? new HashMap<>() : puntuacionesPorProducto(repositorioValoracion.findAll());
         // El id de MongoDB empieza por la fecha de creacion: ordenado al reves, los mas nuevos primero
         List<Producto> activos = repositorioProducto.buscarActivos();
         Map<String, String> tiendas = nombresDeTiendas(activos);
@@ -81,6 +82,12 @@ public class ServicioCatalogo {
         int numeroPagina = Math.max(pagina, PRIMERA_PAGINA);
         long desde = (long) numeroPagina * TAMANO_PAGINA;
         List<Producto> dePagina = encontrados.stream().skip(desde).limit(TAMANO_PAGINA).toList();
+
+        // HU-16: sin filtro por estrellas solo hacen falta las valoraciones de esta pagina.
+        if (filtro.valoracionMinima() == null && !dePagina.isEmpty()) {
+            puntuaciones.putAll(puntuacionesPorProducto(repositorioValoracion.buscarPorProductos(
+                    dePagina.stream().map(p -> new ObjectId(p.getId())).toList())));
+        }
 
         Map<String, String> imagenes = imagenesDe(dePagina);
         Map<String, String> nombresCategorias = nombresDeCategorias(dePagina);
