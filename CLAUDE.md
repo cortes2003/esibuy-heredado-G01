@@ -43,7 +43,7 @@ Cargarlo en PowerShell antes de arrancar el backend (Spring Boot no lee `.env` p
 Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+?)\s*=\s*(.*)$') { Set-Item -Path "env:$($matches[1])" -Value $matches[2] } }
 ```
 
-Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker, espera a que MongoDB responda a un `ping` dentro del contenedor y aplica a la base local (dentro del contenedor, nunca a Atlas) las migraciones idempotentes de `EN_REVISION` y de los factores de la HU-14 (`migracion-factores-hu14.js`); si una falla, avisa y sigue. Abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados.
+Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker, espera a que MongoDB responda a un `ping` dentro del contenedor y aplica a la base local (dentro del contenedor, nunca a Atlas) las migraciones idempotentes de `EN_REVISION` y de los factores de la HU-14 (`migracion-factores-hu14.js`); si una falla, avisa y sigue. Abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados. Con `-Https` arranca en modo HTTPS (backend en 8443, frontend en https://localhost:43127); requiere la preparación de la sección «HU-16».
 
 Manual (PowerShell, raíz del repo):
 ```powershell
@@ -98,7 +98,7 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
   - Errores de validación por campo con códigos (`OBLIGATORIO`, `FORMATO_INVALIDO`, ...).
 - **Seguridad:** no registrar datos sensibles en logs (usar `AuditoriaSeguridad` y `EnmascaradorDatosLog`). Los endpoints están denegados por defecto; cada ruta tiene su rol en `ConfiguracionSeguridad`.
 - **Frontend:** componentes standalone (`.ts`, `.html`, `.css`), servicios HTTP junto a las pantallas que los usan, estado con señales. Carga perezosa de pantallas de acceso. Las validaciones del navegador replican las del backend, pero el servidor siempre vuelve a validar. Los guards (`rolGuard`, `portadaGuard`) son solo UX: la autorización real es del backend.
-- **API del frontend:** `api.config.ts` apunta a `http://localhost:8080/api`. Peticiones con `withCredentials`; las que modifican datos llevan token CSRF (lo añade `apiInterceptor`). Un 401 fuera de auth cierra la sesión local.
+- **API del frontend:** `api.config.ts` toma la URL de `src/environments/` (`environment.ts`: `http://localhost:8080`; `environment.https.ts`: `https://localhost:8443`). Peticiones con `withCredentials`; las que modifican datos llevan token CSRF (lo añade `apiInterceptor`). Un 401 fuera de auth cierra la sesión local.
 - **Backend y CORS:** solo admite el origen `http://localhost:43127`.
 
 ## Seguridad: decisiones que no se deben romper
@@ -133,8 +133,8 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
 Mapa de API (prefijo `/api`):
 - Públicas: `/auth/**`, `/registro/**`, `/public/**` (incluye `GET /public/recomendaciones`, HU-19).
 - Cliente: `/cliente/alertas` (GET lista y GET `/{idAlerta}`, HU-05), `/pedidos/{id}/pago` (GET justificante, HU-17), `/catalogo`, `/carrito`, `/favoritos`, `/cliente/listas`, `/cliente/direcciones`, `/metodos-pago`, `/pago`, `/pedidos`, `/cliente/suscripcion/premium`, `/cliente/categorias-favoritas` (GET y PUT, solo CLIENTE y PREMIUM), `POST /cliente/busquedas` y `GET /cliente/recomendaciones` (HU-19, solo CLIENTE y PREMIUM).
-- Vendedor: `/vendedor/productos`, `/vendedor/pedidos`, `/vendedor/estadisticas/productos-vendidos` (GET, HU-01).
-- Admin: `/admin/usuarios`, `/admin/categorias`, `/admin/productos`.
+- Vendedor: `/vendedor/productos`, `/vendedor/pedidos`, `/vendedor/estadisticas/productos-vendidos` (GET, HU-01), `/vendedor/estadisticas/valoraciones` (GET, HU-02).
+- Admin: `/admin/usuarios`, `/admin/categorias`, `/admin/productos`, `/admin/estadisticas` (GET, HU-03).
 - Sesión y cuenta: `/auth/me`, `/auth/logout`, `/2fa/**` (incluye `POST /2fa/desactivar`), `/3fa/**` y `GET /factores` (HU-14, factores desde el perfil), `/perfil`. Públicas del login con factores: `POST /auth/2fa/verificar`, `POST /auth/3fa/verificar|reenviar`, `POST /auth/configuracion-factores/**`, `POST /auth/registro/3fa`.
 
 Rutas del frontend: `/` `/login` `/registro` `/recuperar-contrasena` `/restablecer-contrasena` (públicas); `/cliente` `/favoritos` `/listas` `/carrito` `/pagar` `/pedidos` `/direcciones` (cliente/premium); `/perfil` `/cuenta/seguridad` (cualquier sesión); `/perfil/premium` (cliente); `/vendedor/...` (vendedor); `/admin/...` (admin).
@@ -176,13 +176,13 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
   - Si el puerto 8080 está ocupado, ya hay un backend en marcha: identificarlo con `netstat -ano | findstr :8080` antes de arrancar otro.
 - Los documentos `.docx` de `docs/` no están convertidos a Markdown; consultarlos directamente si hace falta el detalle de diseño.
 - Brechas detectadas en el código frente a las HU de mantenimiento (pendientes de implementar):
-  - `frontend/src/app/api.config.ts` y varios servicios tienen `http://localhost:8080` fijo, lo que bloquea la app móvil y HTTPS (HU-11, HU-16). `app.cors.allowed-origin` admite un solo origen.
+  - La URL de la API se fija al compilar (`src/environments/`, solo localhost) y `app.cors.allowed-origin` admite un solo origen: sigue pendiente para la app móvil (HU-11).
   - Nada pone una cuenta en `EN_REVISION` (ni el alta ni la administración): el estado y su aviso en el login existen, pero falta el flujo que lo asigna.
   - Cuando se implemente una de estas brechas, retirarla de esta lista.
 
 ## HU-18: tarjetas cifradas
 
-Las nuevas tarjetas requieren `ESIBUY_TARJETAS_ENCRYPTION_KEY` (32 bytes aleatorios en Base64, conservados entre arranques e independientes del pepper). No hay clave predeterminada; sin ella las altas fallan sin persistir. Las tarjetas heredadas requieren volver a registrarse. Configuración, migración manual con simulación, pruebas y límites en [docs/HU-18-tarjetas.md](docs/HU-18-tarjetas.md). No ejecutar la migración sobre Atlas compartido.
+Las nuevas tarjetas requieren `ESIBUY_TARJETAS_ENCRYPTION_KEY` (32 bytes aleatorios en Base64, conservados entre arranques e independientes del pepper). No hay clave predeterminada; sin ella las altas fallan sin persistir. Las tarjetas heredadas requieren volver a registrarse. Migración manual con simulación: `backend/scripts_auxiliares/migracion-tarjetas-hu18.js`. No ejecutar la migración sobre Atlas compartido.
 
 ## Novedades traídas de `develop` (sincronización previa a la HU-15)
 
@@ -192,10 +192,10 @@ Entraron las HU-01, HU-05, HU-13 (completa), HU-17 y HU-18, más el análisis de
 - **HU-05, cajón de notificaciones (alertas).** Colección `alertas` (`modelo/Alerta`: `idCliente`, `idProducto` como ObjectId, `tipo` ∈ `BAJADA_PRECIO|NUEVO_PRODUCTO|DISPONIBILIDAD`, `mensaje` 1-500 caracteres, `fecha`, `leida`). `GET /api/cliente/alertas` (lista y contador de no leídas) y `GET /api/cliente/alertas/{idAlerta}`, solo CLIENTE y PREMIUM; una alerta ajena o con id inválido es 404. Clases: `ControladorAlertas`, `ServicioAlertas`, `RepositorioAlerta`, `AlertaDTO`/`AlertasDTO`. Migración idempotente `backend/scripts_auxiliares/migracion-alertas.js` (validador `$jsonSchema` e índices `alertas_cliente_fecha` y `alertas_cliente_leida`; hay que lanzarla en bases existentes). Frontend: `cliente/indicador-alertas` (indicador y cajón, con `alertas.service.ts`) integrado en `app.html`. Prefijos de test `CP-ALE` y `CP-NOT`: `AlertaTest`, `ServicioAlertasTest`, `AlertaIntegracionMongoTest`, `AlertasApiIntegracionMongoTest`, `MigracionAlertasMongoTest`, `indicador-alertas.spec.ts`. Ahora mismo no hay nada que cree alertas desde la aplicación (solo lectura).
 - **HU-13, cierre.** Ya está todo lo descrito en «Funcionalidades»: estado `EN_REVISION`, 403 `CUENTA_EN_REVISION`, 2FA con intentos agotados y sesión invalidada si la cuenta deja de estar `ACTIVO`. Migración `backend/scripts_auxiliares/migracion-estado-en-revision.js`, que `ScriptLanzamiento.ps1` aplica ya a la base local (dentro del contenedor `mongo-esibuy`, nunca a Atlas).
 - **HU-17, PayPal y Bizum simulados.** `MetodoPagoAltaDTO` ahora lleva `tipo` (`TipoMetodoPago`: `TARJETA|PAYPAL|BIZUM`), `correo` y `telefono` (solo de entrada, ocultos en `toString`). El contacto de PayPal/Bizum se guarda cifrado con `seguridad/CifradorContactosPago` (AES-256-GCM, sobre `v1`, el id del método como AAD; nunca se descifra para listar ni pagar). `ServicioMetodoPago` ramifica por tipo. `GET /api/pedidos/{id}/pago` (`ControladorJustificantePago`, `ServicioJustificantePago`, `JustificantePagoDTO`) devuelve el medio elegido sin datos sensibles. Frontend: `metodos-pago`, `pagar`, `pago-premium`, `mis-pedidos`. Tests: `MetodosPagoHu17Test`, `ServicioJustificantePagoTest`, `ControladorJustificantePagoTest`, `hu17.spec.ts`. Prefijo `CP-PAG`.
-- **HU-18, tarjetas cifradas.** `seguridad/CifradorTarjetas` (AES-256-GCM, `v1:nonce:cifrado`, AAD = dominio + versión + id de tarjeta). `MetodoPago.numeroCifrado` y `pendienteRegistro`; `Pago.idMetodoPago` + `Pago.idPedido` y `PagoSuscripcion.idMetodoPago` sustituyen a la asociación por 4 últimos dígitos. Una tarjeta heredada (sin cifrado) se muestra como pendiente y no puede pagar hasta volver a registrarla. No se guarda CVV. Migración manual y con simulación por defecto: `backend/scripts_auxiliares/migracion-tarjetas-hu18.js` (no se ejecuta al arrancar; solo sobre copia local, nunca en Atlas). Detalle completo en [docs/HU-18-tarjetas.md](docs/HU-18-tarjetas.md). Prefijo `CP-TAR`.
+- **HU-18, tarjetas cifradas.** `seguridad/CifradorTarjetas` (AES-256-GCM, `v1:nonce:cifrado`, AAD = dominio + versión + id de tarjeta). `MetodoPago.numeroCifrado` y `pendienteRegistro`; `Pago.idMetodoPago` + `Pago.idPedido` y `PagoSuscripcion.idMetodoPago` sustituyen a la asociación por 4 últimos dígitos. Una tarjeta heredada (sin cifrado) se muestra como pendiente y no puede pagar hasta volver a registrarla. No se guarda CVV. Migración manual y con simulación por defecto: `backend/scripts_auxiliares/migracion-tarjetas-hu18.js` (no se ejecuta al arrancar; solo sobre copia local, nunca en Atlas). Prefijo `CP-TAR`.
 - **Variables de entorno nuevas (obligatorias para dar de alta métodos de pago).** `ESIBUY_TARJETAS_ENCRYPTION_KEY` (HU-18) y `ESIBUY_CONTACTOS_PAGO_ENCRYPTION_KEY` (HU-17). Cada una es un Base64 de 32 bytes aleatorios, independiente del pepper y de la clave 2FA, sin valor por defecto: sin ellas el backend arranca, pero las altas de tarjeta o de PayPal/Bizum fallan sin persistir. Con un valor mal formado el componente no se construye y el backend no arranca. Añadirlas al `.env` (sin comillas ni espacios alrededor de `=`) y conservarlas: cambiarlas deja ilegible lo ya cifrado.
 - **Análisis de seguridad.** `analisis-seguridad-esibuy/` (árboles de ataque, casos de mal uso, pruebas e informe) y la skill `.agents/skills/esibuy-security-tutor/`: documentación, no afectan al código.
-- **Cifras de pruebas tras la integración** (según `docs/HU-18-tarjetas.md`): backend ~2719, frontend ~367.
+- **Cifras de pruebas tras la integración**: backend ~2719, frontend ~367.
 - **Problemas nuevos.** `docker ps` vacío con Docker Desktop abierto: los contenedores `mongo-esibuy` y `mailpit` pueden estar parados tras reiniciar; `docker compose up -d` o `.\ScriptLanzamiento.ps1`. El cambio de rama con `docs/HistoriasUsuario_Mantenimiento.docx` modificado en local funciona, pero ese fichero no debe entrar en commits de otras HU.
 
 ## Novedades traídas de `develop` el 24-11-2026: HU-19 (recomendaciones)
@@ -274,4 +274,34 @@ Decisiones: 2FA (TOTP) y 3FA (código por correo) **obligatorios solo para ADMIN
 
 ## HU-16: HTTPS local
 
-Perfil backend `https` en 8443, variables `ESIBUY_SSL_KEY_STORE` (URI file absoluta) y `ESIBUY_SSL_PASSWORD`; CORS y correos con frontend https://localhost:43127. Angular `npm run start:https` / `build:https` usa el entorno https y API https://localhost:8443. HTTP existente no cambia. Certificados OpenSSL en `.certs/`, ignorados; no hay redirección HTTP local. Guía: [docs/HU-16-https-local.md](docs/HU-16-https-local.md). Sin filtro por valoración, el catálogo consulta únicamente las valoraciones de la página; con filtro conserva el cálculo anterior.
+Optativo; el modo HTTP no cambia. Con HTTPS: Angular en `https://localhost:43127` y Spring Boot (perfil `https`, solo `127.0.0.1`) en `https://localhost:8443`, sin proxy ni redirección desde HTTP; CORS y enlaces de los correos usan el frontend HTTPS. Sin filtro por valoración, el catálogo consulta solo las valoraciones de la página.
+
+Una vez por equipo, en **Git Bash** desde la raíz (OpenSSL 3):
+```bash
+read -r -s -p "Contraseña HTTPS: " ESIBUY_SSL_PASSWORD; echo; export ESIBUY_SSL_PASSWORD
+MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' bash scripts/generar-certificados-locales.sh
+```
+- Instalar `.certs/ca.crt` en Windows: Instalar certificado → Usuario actual → «Entidades de certificación raíz de confianza», y reiniciar el navegador. No compartir ni instalar `ca.key` ni `localhost.key`. Si el repositorio está en OneDrive, `.certs/` se sincroniza con la nube: conviene borrar `ca.key` tras generar (solo sirve para firmar certificados nuevos).
+- Añadir a `.env`, sin comillas: `ESIBUY_SSL_PASSWORD` (la usada al generar) y `ESIBUY_SSL_KEY_STORE=file:///C:/ruta/al/repo/.certs/esibuy.p12` (barras `/`; los espacios en la ruta funcionan).
+- El certificado `localhost` caduca a los 90 días y el script no sobrescribe `.certs/`: para renovar, borrar la carpeta, volver a generar e instalar la CA nueva.
+
+Arranque (con el frontend HTTP parado, comparten el puerto 43127): `.\ScriptLanzamiento.ps1 -Https` (comprueba certificados y variables `ESIBUY_SSL_*`; sin `-Https` arranca HTTP como siempre). A mano:
+```powershell
+docker compose up -d
+cd backend; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=https"   # con .env cargado
+cd frontend; npm run start:https
+```
+Compilar para HTTPS: `npm run build:https`. Comprobar la API sin instalar la CA: `curl.exe --ssl-no-revoke --cacert .certs\ca.crt https://localhost:8443/api/public/recomendaciones`. Verificado en Windows el 27-11-2026.
+
+Problemas conocidos:
+- Con `core.autocrlf=true`, `scripts/generar-certificados-locales.sh` se descarga con CRLF y puede fallar con errores de `\r`: guardarlo con LF o lanzar `tr -d '\r' < scripts/generar-certificados-locales.sh | bash`.
+- `docs/HU-16-https-local.md` (enlazado desde `README.md`) no está en el repositorio: pedirlo a quien hizo la HU-16.
+- El commit de la HU-16 borró `docs/HU-18-tarjetas.md`, que `README.md` sigue enlazando: confirmar si fue intencionado.
+
+## Novedades traídas de `develop` el 27-11-2026: HU-02, 03, 06 a 10, 14 y 16
+
+- **HU-02:** estadísticas de valoraciones del vendedor (`ServicioEstadisticasValoraciones`). `/vendedor/estadisticas` es ahora un selector con las rutas `productos-vendidos` y `valoraciones`.
+- **HU-03:** estadísticas de administración (`ControladorEstadisticasAdmin`, `ServicioEstadisticasAdmin`; ruta `/admin/estadisticas`).
+- **Alertas (HU-06 a HU-10):** la aplicación ya crea alertas desde la gestión de productos: bajada de precio (`ServicioAlertasBajadaPrecio`, `ServicioDestinatariosBajadaPrecio`), producto nuevo de una categoría favorita (`ServicioAlertasNuevosProductos`) y disponibilidad (`ServicioAlertasDisponibilidad`). En `/api/cliente/alertas` se añaden `PATCH /{idAlerta}/leida`, `PATCH /leidas`, `DELETE /{idAlerta}` y `DELETE /leidas`. Esto sustituye a lo dicho en «HU-05» de que las alertas eran de solo lectura.
+- **Migraciones de alertas** (en bases existentes, a mano; `ScriptLanzamiento.ps1` no las aplica): `migracion-alertas.js` y, para una colección ya creada sin los campos de precio, `migracion-alertas-bajada-precio.js` (índice único `alertas_cliente_producto_cambio`).
+- **HU-14** y **HU-16:** descritas en sus secciones.
