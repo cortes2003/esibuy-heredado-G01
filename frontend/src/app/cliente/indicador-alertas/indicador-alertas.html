@@ -26,7 +26,27 @@
   >
     <div class="cabecera">
       <h2 id="titulo-resumen-alertas">Notificaciones</h2>
-      <button type="button" (click)="cerrar()" aria-label="Cerrar notificaciones">Cerrar</button>
+      <div class="acciones-cabecera">
+        @if (!servicio.cargando() && !servicio.error() && servicio.noLeidas() > 0) {
+          <button
+            type="button"
+            class="marcar-todas"
+            [disabled]="servicio.marcandoTodas()"
+            aria-label="Marcar todas como leídas"
+            (click)="marcarTodasComoLeidas()"
+          >
+            Marcar todas como leídas
+          </button>
+        }
+        <button
+          #cerrarBoton
+          type="button"
+          (click)="cerrar()"
+          aria-label="Cerrar notificaciones"
+        >
+          Cerrar
+        </button>
+      </div>
     </div>
     <div role="status" aria-live="polite">
       @if (servicio.cargando()) {
@@ -44,11 +64,14 @@
           {{ servicio.noLeidas() === 1 ? 'notificación sin leer' : 'notificaciones sin leer' }}.
         </p>
       }
+      @if (!servicio.cargando() && !servicio.error() && servicio.errorAccion()) {
+        <p class="error-accion">No se ha podido marcar la notificación como leída.</p>
+      }
     </div>
     @if (!servicio.cargando() && !servicio.error() && servicio.alertas().length > 0) {
       <ul class="lista-alertas" aria-label="Lista de notificaciones">
         @for (alerta of servicio.alertas(); track alerta.id) {
-          <li [class.nueva]="!alerta.leida">
+          <li [class.nueva]="!alerta.leida" [attr.data-alerta-id]="alerta.id">
             <a [routerLink]="['/cliente/productos', alerta.idProducto]" (click)="cerrar(false)">
               <span class="estado" [class.estado-nueva]="!alerta.leida">{{
                 alerta.leida ? 'Leída' : 'Nueva'
@@ -59,6 +82,17 @@
               }}</time>
               <span class="ver-producto">Ver producto <span aria-hidden="true">→</span></span>
             </a>
+            @if (!alerta.leida) {
+              <button
+                type="button"
+                class="marcar-leida"
+                [disabled]="servicio.estaMarcando(alerta.id)"
+                [attr.aria-label]="'Marcar como leída: ' + alerta.mensaje"
+                (click)="marcarComoLeida(alerta.id)"
+              >
+                Marcar como leída
+              </button>
+            }
           </li>
         }
       </ul>

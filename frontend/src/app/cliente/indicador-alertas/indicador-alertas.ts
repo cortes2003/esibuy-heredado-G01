@@ -17,8 +17,9 @@ import { AlertasService } from '../alertas.service';
 })
 export class IndicadorAlertas {
   readonly servicio = inject(AlertasService);
-  private readonly elemento = inject(ElementRef<HTMLElement>);
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly campana = viewChild<ElementRef<HTMLButtonElement>>('campana');
+  private readonly cerrarBoton = viewChild<ElementRef<HTMLButtonElement>>('cerrarBoton');
   private readonly auth = inject(AuthService);
   private readonly propietario = computed(() => this.auth.usuario()?.id);
   readonly abierto = signal(false);
@@ -40,6 +41,36 @@ export class IndicadorAlertas {
   }
 
   cerrarFuera(evento: Event): void {
-    if (!this.elemento.nativeElement.contains(evento.target as Node)) this.cerrar(false);
+    const raiz: HTMLElement = this.elemento.nativeElement;
+    if (!raiz.contains(evento.target as Node)) this.cerrar(false);
+  }
+
+  marcarComoLeida(idAlerta: string): void {
+    this.servicio.marcarComoLeida(idAlerta).subscribe({
+      next: () => {
+        queueMicrotask(() => {
+          const raiz: HTMLElement = this.elemento.nativeElement;
+          const fila = Array.from(
+            raiz.querySelectorAll<HTMLLIElement>('.lista-alertas li'),
+          ).find((item) => item.dataset['alertaId'] === idAlerta);
+          const enlace = fila?.querySelector<HTMLAnchorElement>('a');
+          if (enlace) {
+            enlace.focus();
+          } else {
+            this.cerrarBoton()?.nativeElement.focus();
+          }
+        });
+      },
+    });
+  }
+
+  marcarTodasComoLeidas(): void {
+    this.servicio.marcarTodasComoLeidas().subscribe({
+      next: () => {
+        queueMicrotask(() => {
+          this.cerrarBoton()?.nativeElement.focus();
+        });
+      },
+    });
   }
 }

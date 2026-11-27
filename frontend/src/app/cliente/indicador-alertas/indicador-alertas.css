@@ -55,7 +55,14 @@ button:focus-visible {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.acciones-cabecera {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 h2 {
   margin: 0;
@@ -64,14 +71,22 @@ h2 {
 p {
   margin: 0.8rem 0 0;
 }
+.error-accion {
+  color: var(--coral);
+  font-weight: 700;
+}
 .resumen button {
   min-height: 2.75rem;
-  padding: 0.5rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   background: var(--cream);
   color: var(--ink);
   cursor: pointer;
+}
+.resumen button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 .lista-alertas {
   list-style: none;
@@ -81,6 +96,7 @@ p {
   gap: 0.75rem;
 }
 .lista-alertas li {
+  display: grid;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
 }
@@ -103,6 +119,12 @@ p {
 .lista-alertas a:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+.marcar-leida {
+  justify-self: start;
+  margin: 0 0.9rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 .estado {
   padding: 0.2rem 0.5rem;

@@ -3,6 +3,7 @@ package com.esibuy.esibuy_backend.controlador;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,5 +29,15 @@ public class ControladorAlertas {
     @GetMapping("/{idAlerta}")
     public AlertaDTO consultarPropia(@PathVariable String idAlerta, Authentication autenticacion) {
         return servicio.consultarPropia(autenticacion.getName(), idAlerta);
+    }
+
+    @PatchMapping("/{idAlerta}/leida")
+    public AlertasDTO marcarComoLeida(@PathVariable String idAlerta, Authentication autenticacion) {
+        return servicio.marcarPropiaComoLeida(autenticacion.getName(), idAlerta);
+    }
+
+    @PatchMapping("/leidas")
+    public AlertasDTO marcarTodasComoLeidas(Authentication autenticacion) {
+        return servicio.marcarTodasComoLeidas(autenticacion.getName());
     }
 }

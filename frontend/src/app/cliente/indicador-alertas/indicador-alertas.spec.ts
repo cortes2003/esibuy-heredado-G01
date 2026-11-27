@@ -1,10 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { App } from '../../app';
+import { apiInterceptor } from '../../core/api.interceptor';
 import { AuthService, Usuario, Rol } from '../../core/auth.service';
 import { CarritoService } from '../carrito.service';
 import { AlertasService } from '../alertas.service';
@@ -13,7 +14,7 @@ const URL = 'http://localhost:8080/api/cliente/alertas';
 const AVISO = {
   id: 'aviso',
   idProducto: 'producto',
-  tipo: 'NUEVO_PRODUCTO',
+  tipo: 'NUEVO_PRODUCTO' as const,
   mensaje: 'Nuevo producto',
   fecha: '2026-11-23T10:00:00Z',
   leida: false,
@@ -399,5 +400,220 @@ describe('CP-NOT-03: indicador de alertas en la cabecera', () => {
     expect(servicio.noLeidas()).toBe(0);
     expect(boton()).toBeNull();
     expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
+  });
+});
+
+describe('CP-NOT-04: marcar notificaciones como leídas', () => {
+  const usuario = signal<Usuario | null>(null);
+  let http: HttpTestingController;
+  let fixture: ReturnType<typeof TestBed.createComponent<App>>;
+  let servicio: AlertasService;
+
+  function cuenta(id: string, rol: Rol = 'CLIENTE'): Usuario {
+    return { id, rol, nombre: 'Ana', email: 'ana@ejemplo.es' };
+  }
+
+  function actualizar() {
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+
+  function boton(): HTMLButtonElement | null {
+    return fixture.nativeElement.querySelector('app-indicador-alertas .campana');
+  }
+
+  beforeEach(() => {
+    usuario.set(null);
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter([{ path: 'cliente/productos/:id', component: FichaProductoPrueba }]),
+        provideHttpClient(withInterceptors([apiInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { usuario, logout: vi.fn() } },
+        {
+          provide: CarritoService,
+          useValue: { numeroArticulos: signal(0), obtener: vi.fn(() => of({})) },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    servicio = TestBed.inject(AlertasService);
+    fixture = TestBed.createComponent(App);
+  });
+
+  afterEach(() => {
+    http.verify();
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+  });
+
+  it('marca una alerta individual como leída, la mantiene en la lista y oculta el contador si llega a cero', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+
+    const fila = fixture.nativeElement.querySelector('.lista-alertas li');
+    const enlace = fila.querySelector('a');
+    const botonMarcar: HTMLButtonElement = fila.querySelector('button.marcar-leida');
+    expect(botonMarcar).not.toBeNull();
+    expect(botonMarcar.type).toBe('button');
+    expect(botonMarcar.textContent?.trim()).toBe('Marcar como leída');
+    expect(enlace.contains(botonMarcar)).toBe(false);
+
+    botonMarcar.focus();
+    botonMarcar.click();
+    actualizar();
+
+    const peticion = http.expectOne({ method: 'PATCH', url: `${URL}/aviso/leida` });
+    peticion.flush({ alertas: [{ ...AVISO, leida: true }], noLeidas: 0 });
+    actualizar();
+
+    http.expectNone(URL);
+    expect(servicio.noLeidas()).toBe(0);
+    expect(fixture.nativeElement.querySelector('.contador')).toBeNull();
+    expect(boton()?.getAttribute('aria-label')).toBe('Notificaciones, 0 sin leer');
+
+    const filasActualizadas = fixture.nativeElement.querySelectorAll('.lista-alertas li');
+    expect(filasActualizadas).toHaveLength(1);
+    expect(filasActualizadas[0].classList.contains('nueva')).toBe(false);
+    expect(filasActualizadas[0].querySelector('.estado')?.textContent).toBe('Leída');
+    expect(filasActualizadas[0].querySelector('button.marcar-leida')).toBeNull();
+    expect(document.activeElement).toBe(filasActualizadas[0].querySelector('a'));
+  });
+
+  it('marca todas las alertas como leídas con una única acción y actualiza el indicador y el foco', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    const segunda = { ...AVISO, id: 'aviso-2', idProducto: 'prod-2', mensaje: 'Bajó de precio' };
+    http.expectOne(URL).flush({ alertas: [AVISO, segunda], noLeidas: 2 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+
+    const botonTodas: HTMLButtonElement = fixture.nativeElement.querySelector('button.marcar-todas');
+    expect(botonTodas).not.toBeNull();
+    expect(botonTodas.type).toBe('button');
+    expect(botonTodas.textContent?.trim()).toBe('Marcar todas como leídas');
+
+    botonTodas.focus();
+    botonTodas.click();
+    actualizar();
+
+    const peticion = http.expectOne({ method: 'PATCH', url: `${URL}/leidas` });
+    peticion.flush({
+      alertas: [
+        { ...AVISO, leida: true },
+        { ...segunda, leida: true },
+      ],
+      noLeidas: 0,
+    });
+    actualizar();
+
+    http.expectNone(URL);
+    expect(servicio.noLeidas()).toBe(0);
+    expect(fixture.nativeElement.querySelector('.contador')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button.marcar-todas')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('button.marcar-leida')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('.lista-alertas li')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('#resumen-alertas').textContent).toContain(
+      'Tienes todas las notificaciones leídas',
+    );
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('[aria-label="Cerrar notificaciones"]'),
+    );
+  });
+
+  it('no muestra acciones innecesarias ni repite PATCH en alertas ya leídas', () => {
+    const leida = { ...AVISO, leida: true };
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [leida], noLeidas: 0 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+
+    expect(fixture.nativeElement.querySelector('button.marcar-leida')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button.marcar-todas')).toBeNull();
+
+    let completado = false;
+    servicio.marcarComoLeida('aviso').subscribe({ next: () => (completado = true) });
+    expect(completado).toBe(true);
+    servicio.marcarTodasComoLeidas().subscribe({ next: () => (completado = true) });
+    http.expectNone(`${URL}/aviso/leida`);
+    http.expectNone(`${URL}/leidas`);
+  });
+
+  it('conserva la lista y muestra aviso si el servidor responde 404 al marcar una alerta', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+
+    fixture.nativeElement.querySelector('button.marcar-leida').click();
+    actualizar();
+    http
+      .expectOne({ method: 'PATCH', url: `${URL}/aviso/leida` })
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    actualizar();
+
+    expect(servicio.noLeidas()).toBe(1);
+    expect(servicio.alertas()[0].leida).toBe(false);
+    expect(fixture.nativeElement.querySelectorAll('.lista-alertas li')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('#resumen-alertas').textContent).toContain(
+      'No se ha podido marcar la notificación como leída',
+    );
+  });
+
+  it('mantiene el estado leído al cerrar sesión y volver a entrar y descarta respuestas de otra cuenta', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+
+    fixture.nativeElement.querySelector('button.marcar-leida').click();
+    actualizar();
+    http
+      .expectOne({ method: 'PATCH', url: `${URL}/aviso/leida` })
+      .flush({ alertas: [{ ...AVISO, leida: true }], noLeidas: 0 });
+    actualizar();
+
+    usuario.set(null);
+    actualizar();
+    expect(servicio.alertas()).toEqual([]);
+
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [{ ...AVISO, leida: true }], noLeidas: 0 });
+    actualizar();
+    expect(servicio.noLeidas()).toBe(0);
+    expect(servicio.alertas()[0].leida).toBe(true);
+    expect(fixture.nativeElement.querySelector('.contador')).toBeNull();
+  });
+
+  it('envía withCredentials y token CSRF en las peticiones PATCH de marcado', () => {
+    document.cookie = 'XSRF-TOKEN=token-csrf-hu09; path=/';
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
+    actualizar();
+    boton()?.click();
+    actualizar();
+
+    fixture.nativeElement.querySelector('button.marcar-leida').click();
+    actualizar();
+
+    const peticion = http.expectOne({ method: 'PATCH', url: `${URL}/aviso/leida` });
+    expect(peticion.request.withCredentials).toBe(true);
+    expect(peticion.request.headers.get('X-XSRF-TOKEN')).toBe('token-csrf-hu09');
+    peticion.flush({ alertas: [{ ...AVISO, leida: true }], noLeidas: 0 });
+    actualizar();
   });
 });

@@ -1,11 +1,17 @@
 package com.esibuy.esibuy_backend.servicio;
 
 import org.bson.types.ObjectId;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import com.esibuy.esibuy_backend.dto.AlertaDTO;
 import com.esibuy.esibuy_backend.dto.AlertasDTO;
 import com.esibuy.esibuy_backend.excepcion.RecursoNoEncontradoException;
+import com.esibuy.esibuy_backend.modelo.Alerta;
 import com.esibuy.esibuy_backend.modelo.Rol;
 import com.esibuy.esibuy_backend.repositorio.RepositorioAlerta;
 import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
@@ -14,10 +20,17 @@ import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
 public class ServicioAlertas {
     private final RepositorioAlerta alertas;
     private final RepositorioUsuario usuarios;
+    private final MongoTemplate mongo;
 
     public ServicioAlertas(RepositorioAlerta alertas, RepositorioUsuario usuarios) {
+        this(alertas, usuarios, null);
+    }
+
+    @Autowired
+    public ServicioAlertas(RepositorioAlerta alertas, RepositorioUsuario usuarios, MongoTemplate mongo) {
         this.alertas = alertas;
         this.usuarios = usuarios;
+        this.mongo = mongo;
     }
 
     public AlertasDTO consultar(String idCliente) {
@@ -34,6 +47,28 @@ public class ServicioAlertas {
         return alertas.buscarPropia(new ObjectId(idAlerta), new ObjectId(idCliente))
                 .map(AlertaDTO::desde)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La alerta no existe"));
+    }
+
+    public AlertasDTO marcarPropiaComoLeida(String idCliente, String idAlerta) {
+        validarCliente(idCliente);
+        if (idAlerta == null || !ObjectId.isValid(idAlerta)) {
+            throw new RecursoNoEncontradoException("La alerta no existe");
+        }
+        Query consulta = Query.query(Criteria.where("_id").is(new ObjectId(idAlerta))
+                .and("idCliente").is(new ObjectId(idCliente)));
+        long coincidentes = mongo.updateFirst(consulta, Update.update("leida", true), Alerta.class)
+                .getMatchedCount();
+        if (coincidentes == 0) {
+            throw new RecursoNoEncontradoException("La alerta no existe");
+        }
+        return consultar(idCliente);
+    }
+
+    public AlertasDTO marcarTodasComoLeidas(String idCliente) {
+        validarCliente(idCliente);
+        Query consulta = Query.query(Criteria.where("idCliente").is(new ObjectId(idCliente)));
+        mongo.updateMulti(consulta, Update.update("leida", true), Alerta.class);
+        return consultar(idCliente);
     }
 
     private void validarCliente(String idCliente) {

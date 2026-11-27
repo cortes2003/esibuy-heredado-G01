@@ -2,9 +2,11 @@ package com.esibuy.esibuy_backend.integracion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.hamcrest.Matchers.containsString;
 
 import java.util.ArrayList;
@@ -223,5 +225,84 @@ class AlertasApiIntegracionMongoTest extends IntegracionLoginBase {
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(respuesta).doesNotContain("Mensaje privado", ajena.id().toHexString(), id.toHexString());
+    }
+
+    @Test
+    void cpNot08_marcarPropiaComoLeidaPersisteEsIdempotenteYActualizaElContador() throws Exception {
+        Cuenta propia = cuenta(Rol.CLIENTE);
+        ObjectId id = new ObjectId();
+        mongo.getCollection("alertas").insertOne(alerta(propia, id, 2000, false));
+
+        mvc.perform(patch(RUTA + "/" + id + "/leida").session(propia.sesion()))
+                .andExpect(status().isForbidden());
+        assertThat(mongo.getCollection("alertas").find(Filters.eq("_id", id)).first().getBoolean("leida"))
+                .isFalse();
+
+        mvc.perform(patch(RUTA + "/" + id + "/leida").session(propia.sesion()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alertas.length()").value(1))
+                .andExpect(jsonPath("$.alertas[0].id").value(id.toHexString()))
+                .andExpect(jsonPath("$.alertas[0].leida").value(true))
+                .andExpect(jsonPath("$.noLeidas").value(0));
+
+        mvc.perform(patch(RUTA + "/" + id + "/leida").session(propia.sesion()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alertas[0].leida").value(true))
+                .andExpect(jsonPath("$.noLeidas").value(0));
+        assertThat(mongo.getCollection("alertas").find(Filters.eq("_id", id)).first().getBoolean("leida"))
+                .isTrue();
+    }
+
+    @Test
+    void cpNot09_marcarTodasSoloActualizaAlertasPropiasYLasConserva() throws Exception {
+        Cuenta propia = cuenta(Rol.PREMIUM);
+        Cuenta ajena = cuenta(Rol.CLIENTE);
+        ObjectId propiaUna = new ObjectId();
+        ObjectId propiaDos = new ObjectId();
+        ObjectId propiaLeida = new ObjectId();
+        ObjectId ajenaId = new ObjectId();
+        mongo.getCollection("alertas").insertMany(List.of(
+                alerta(propia, propiaUna, 1000, false),
+                alerta(propia, propiaDos, 2000, false),
+                alerta(propia, propiaLeida, 3000, true),
+                alerta(ajena, ajenaId, 4000, false)));
+
+        mvc.perform(patch(RUTA + "/leidas").session(propia.sesion()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alertas.length()").value(3))
+                .andExpect(jsonPath("$.noLeidas").value(0))
+                .andExpect(jsonPath("$.alertas[0].leida").value(true))
+                .andExpect(jsonPath("$.alertas[1].leida").value(true))
+                .andExpect(jsonPath("$.alertas[2].leida").value(true));
+
+        assertThat(mongo.getCollection("alertas").find(Filters.eq("_id", propiaUna)).first().getBoolean("leida"))
+                .isTrue();
+        assertThat(mongo.getCollection("alertas").find(Filters.eq("_id", propiaDos)).first().getBoolean("leida"))
+                .isTrue();
+        assertThat(mongo.getCollection("alertas").find(Filters.eq("_id", ajenaId)).first().getBoolean("leida"))
+                .isFalse();
+        assertThat(mongo.getCollection("alertas").countDocuments(Filters.in("_id", propiaUna, propiaDos,
+                propiaLeida, ajenaId))).isEqualTo(4);
+    }
+
+    @Test
+    void cpNot10_marcarAlertaAjenaInexistenteOInvalidaDevuelve404() throws Exception {
+        Cuenta propia = cuenta(Rol.CLIENTE);
+        Cuenta ajena = cuenta(Rol.CLIENTE);
+        ObjectId ajenaId = new ObjectId();
+        mongo.getCollection("alertas").insertOne(alerta(ajena, ajenaId, 2000, false));
+
+        var ajenaRespuesta = mvc.perform(patch(RUTA + "/" + ajenaId + "/leida")
+                        .session(propia.sesion()).with(csrf()))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        var inexistenteRespuesta = mvc.perform(patch(RUTA + "/" + new ObjectId() + "/leida")
+                        .session(propia.sesion()).with(csrf()))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        mvc.perform(patch(RUTA + "/invalido/leida").session(propia.sesion()).with(csrf()))
+                .andExpect(status().isNotFound());
+
+        assertThat(ajenaRespuesta).isEqualTo(inexistenteRespuesta);
+        assertThat(mongo.getCollection("alertas").find(Filters.eq("_id", ajenaId)).first().getBoolean("leida"))
+                .isFalse();
     }
 }
