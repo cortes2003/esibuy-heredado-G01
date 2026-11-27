@@ -3,17 +3,20 @@
 #   1. Carga el .env de la raiz como variables de entorno de esta terminal.
 #   2. Arranca Docker (MongoDB 27018 y Mailpit 8025) y, aplica a la base local (dentro del contenedor) la
 #      migracion idempotente del estado EN_REVISION (nunca toca Atlas).
-#   3. Arranca el backend (8080) en una ventana nueva.
+#   3. Arranca el backend (8080; 8443 con -Https) en una ventana nueva.
 #   4. Arranca el frontend (43127) en otra ventana nueva.
 #
 # Uso (PowerShell, desde la raiz):
-#   .\ScriptLanzamiento.ps1
+#   .\ScriptLanzamiento.ps1           (HTTP)
+#   .\ScriptLanzamiento.ps1 -Https    (HTTPS, HU-16: antes hay que generar .certs y definir ESIBUY_SSL_* en el .env)
 # Si PowerShell bloquea la ejecucion de scripts:
 #   powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1
 #
 # Para parar: cierra las ventanas del backend y del frontend y ejecuta "docker compose down".
 # El script no imprime nunca los valores del .env (son secretos).
 # Nota: el texto del script va sin tildes a proposito, para que PowerShell 5.1 lo lea bien.
+
+param([switch]$Https)
 
 $raiz = $PSScriptRoot
 Set-Location $raiz
@@ -42,6 +45,25 @@ Get-Content $archivoEnv | ForEach-Object {
 if (-not $env:ESIBUY_PEPPER) {
     Write-Host '[ERROR] ESIBUY_PEPPER no esta definido en el .env: el backend no arrancaria.' -ForegroundColor Red
     exit 1
+}
+
+# Comprobaciones del modo HTTPS antes de arrancar nada
+if ($Https) {
+    $faltan = @('.certs\esibuy.p12', '.certs\localhost.crt', '.certs\localhost.key') | Where-Object { -not (Test-Path (Join-Path $raiz $_)) }
+    if ($faltan -or -not $env:ESIBUY_SSL_PASSWORD -or -not $env:ESIBUY_SSL_KEY_STORE) {
+        Write-Host '[ERROR] Falta la configuracion HTTPS: certificados en .certs y ESIBUY_SSL_PASSWORD y ESIBUY_SSL_KEY_STORE en el .env (ver CLAUDE.md, HU-16).' -ForegroundColor Red
+        exit 1
+    }
+    $puertoBackend = 8443
+    $esquema = 'https'
+    # Comillas simples: Start-Process elimina las dobles y PowerShell partiria el argumento
+    $argumentosBackend = " '-Dspring-boot.run.profiles=https'"
+    $arranqueFrontend = 'npm run start:https'
+} else {
+    $puertoBackend = 8080
+    $esquema = 'http'
+    $argumentosBackend = ''
+    $arranqueFrontend = 'npm start'
 }
 
 # ---------- 2. Docker ----------
@@ -111,11 +133,11 @@ if (-not $listo) {
 
 # ---------- 3. Backend ----------
 Write-Host '[3/4] Arrancando backend ...' -ForegroundColor Cyan
-if (Puerto-Ocupado 8080) {
-    Write-Host '[AVISO] El puerto 8080 ya esta ocupado (probablemente hay un backend en marcha). No se arranca otro.' -ForegroundColor Yellow
-    Write-Host '        Para ver quien lo usa: netstat -ano | findstr :8080'
+if (Puerto-Ocupado $puertoBackend) {
+    Write-Host "[AVISO] El puerto $puertoBackend ya esta ocupado (probablemente hay un backend en marcha). No se arranca otro." -ForegroundColor Yellow
+    Write-Host "        Para ver quien lo usa: netstat -ano | findstr :$puertoBackend"
 } else {
-    $ordenBackend = "`$Host.UI.RawUI.WindowTitle = 'ESIBuy Backend'; Set-Location '$raiz\backend'; .\mvnw.cmd spring-boot:run"
+    $ordenBackend = "`$Host.UI.RawUI.WindowTitle = 'ESIBuy Backend'; Set-Location '$raiz\backend'; .\mvnw.cmd spring-boot:run$argumentosBackend"
     # La ventana nueva hereda las variables de entorno cargadas arriba
     Start-Process powershell -ArgumentList '-NoExit', '-Command', $ordenBackend
 }
@@ -124,15 +146,16 @@ if (Puerto-Ocupado 8080) {
 Write-Host '[4/4] Arrancando frontend ...' -ForegroundColor Cyan
 if (Puerto-Ocupado 43127) {
     Write-Host '[AVISO] El puerto 43127 ya esta ocupado (probablemente hay un frontend en marcha). No se arranca otro.' -ForegroundColor Yellow
+    Write-Host '        Si es del otro modo (HTTP/HTTPS), cierra su ventana y vuelve a ejecutar el script.'
 } else {
     # npm ci solo si aun no se han instalado los paquetes
-    $ordenFrontend = "`$Host.UI.RawUI.WindowTitle = 'ESIBuy Frontend'; Set-Location '$raiz\frontend'; if (-not (Test-Path node_modules)) { npm ci }; npm start"
+    $ordenFrontend = "`$Host.UI.RawUI.WindowTitle = 'ESIBuy Frontend'; Set-Location '$raiz\frontend'; if (-not (Test-Path node_modules)) { npm ci }; $arranqueFrontend"
     Start-Process powershell -ArgumentList '-NoExit', '-Command', $ordenFrontend
 }
 
 Write-Host ''
 Write-Host 'Lanzado. El backend y el frontend tardan un poco en estar listos.' -ForegroundColor Green
-Write-Host '  Frontend : http://localhost:43127'
-Write-Host '  Backend  : http://localhost:8080'
+Write-Host "  Frontend : ${esquema}://localhost:43127"
+Write-Host "  Backend  : ${esquema}://localhost:$puertoBackend"
 Write-Host '  Mailpit  : http://localhost:8025'
 Write-Host '  MongoDB  : mongodb://localhost:27018/ESIBuy'
