@@ -2,6 +2,7 @@ package com.esibuy.esibuy_backend.modelo;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.UUID;
 
 import org.bson.types.ObjectId;
 import org.springframework.data.annotation.Id;
@@ -28,6 +29,9 @@ public class Alerta {
     private Instant fecha;
     @Field("leida")
     private boolean leida;
+    private String idCambioPrecio;
+    private Double precioAnterior;
+    private Double precioNuevo;
 
     protected Alerta() {
     }
@@ -51,6 +55,24 @@ public class Alerta {
         }
         return new ObjectId(id).toHexString();
     }
+
+    public static Alerta bajadaPrecio(String idCliente, String idProducto, String mensaje, Instant fecha,
+                                     String idCambioPrecio, double precioAnterior, double precioNuevo) {
+        UUID.fromString(Objects.requireNonNull(idCambioPrecio, "idCambioPrecio"));
+        if (!Double.isFinite(precioAnterior) || !Double.isFinite(precioNuevo)
+                || precioNuevo < 0 || precioAnterior <= precioNuevo) {
+            throw new IllegalArgumentException("La alerta debe contener una bajada real de precio");
+        }
+        Alerta alerta = new Alerta(idCliente, idProducto, TipoAlerta.BAJADA_PRECIO, mensaje, fecha);
+        alerta.idCambioPrecio = idCambioPrecio;
+        alerta.precioAnterior = precioAnterior;
+        alerta.precioNuevo = precioNuevo;
+        return alerta;
+    }
+
+    public String getIdCambioPrecio() { return idCambioPrecio; }
+    public Double getPrecioAnterior() { return precioAnterior; }
+    public Double getPrecioNuevo() { return precioNuevo; }
 
     public String getId() {
         return id;

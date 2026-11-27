@@ -45,6 +45,10 @@ public interface RepositorioUsuario extends MongoRepository<Usuario, String> {
     @Query("{ 'categoriasFavoritas': { '$in': ?0 }, 'rol': { '$in': ['CLIENTE', 'PREMIUM'] }, 'estado': 'ACTIVO' }")
     List<Usuario> buscarClientesPorCategoriasFavoritas(List<ObjectId> categorias);
 
+    @Query(value = "{ '_id': { '$in': ?0 }, 'rol': { '$in': ['CLIENTE', 'PREMIUM'] }, 'estado': 'ACTIVO' }",
+            fields = "{ '_id': 1, 'rol': 1, 'estado': 1 }")
+    List<Usuario> buscarClientesActivosPorIds(List<ObjectId> ids);
+
     //listado por defecto de todos los usuarios, sin filtrar por estado
     Page<Usuario> findByEstadoNot(EstadoUsuario estado, Pageable paginacion);
 

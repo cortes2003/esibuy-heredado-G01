@@ -2,11 +2,13 @@ import { DatePipe } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { AlertasService } from '../alertas.service';
+import { formatearPrecio } from '../../vendedor/producto.service';
+import { AlertasService, type Alerta } from '../alertas.service';
+import { DialogoConfirmacion } from '../../admin/dialogo-confirmacion/dialogo-confirmacion';
 
 @Component({
   selector: 'app-indicador-alertas',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, DialogoConfirmacion],
   templateUrl: './indicador-alertas.html',
   styleUrl: './indicador-alertas.css',
   host: {
@@ -23,16 +25,41 @@ export class IndicadorAlertas {
   private readonly auth = inject(AuthService);
   private readonly propietario = computed(() => this.auth.usuario()?.id);
   readonly abierto = signal(false);
+  readonly confirmandoBorrado = signal(false);
+  readonly eliminando = signal(false);
+  readonly errorEliminacion = signal('');
+
   private readonly cerrarAlCambiarCuenta = effect(() => {
     this.propietario();
     this.abierto.set(false);
   });
+
   readonly etiqueta = computed(() => {
     if (this.servicio.cargando()) return 'Notificaciones, cargando';
     if (this.servicio.error()) return 'Notificaciones, no se han podido cargar';
     const numero = this.servicio.noLeidas();
     return numero === 1 ? 'Notificaciones, 1 sin leer' : `Notificaciones, ${numero} sin leer`;
   });
+
+  readonly hayLeidas = computed(() =>
+    this.servicio.alertas().some((alerta) => alerta.leida),
+  );
+
+  preciosHistoricos(alerta: Alerta): { anterior: string; nuevo: string } | null {
+    const anterior = alerta.precioAnterior;
+    const nuevo = alerta.precioNuevo;
+    if (
+      alerta.tipo !== 'BAJADA_PRECIO' ||
+      typeof anterior !== 'number' ||
+      !Number.isFinite(anterior) ||
+      typeof nuevo !== 'number' ||
+      !Number.isFinite(nuevo) ||
+      nuevo >= anterior
+    ) {
+      return null;
+    }
+    return { anterior: formatearPrecio(anterior), nuevo: formatearPrecio(nuevo) };
+  }
 
   cerrar(devolverFoco = true): void {
     if (!this.abierto()) return;
@@ -70,6 +97,55 @@ export class IndicadorAlertas {
         queueMicrotask(() => {
           this.cerrarBoton()?.nativeElement.focus();
         });
+      },
+    });
+  }
+
+  eliminarAlerta(alerta: Alerta): void {
+    if (this.eliminando()) return;
+
+    this.errorEliminacion.set('');
+    this.eliminando.set(true);
+
+    this.servicio.eliminarAlerta(alerta.id).subscribe({
+      next: () => {
+        this.eliminando.set(false);
+        this.servicio.recargar();
+      },
+      error: () => {
+        this.eliminando.set(false);
+        this.errorEliminacion.set('No se pudo eliminar la notificación.');
+      },
+    });
+  }
+
+  confirmarEliminarLeidas(): void {
+    if (this.eliminando()) return;
+
+    this.errorEliminacion.set('');
+    this.confirmandoBorrado.set(true);
+  }
+
+  cancelarEliminarLeidas(): void {
+    if (this.eliminando()) return;
+    this.confirmandoBorrado.set(false);
+  }
+
+  eliminarLeidas(): void {
+    if (this.eliminando()) return;
+
+    this.errorEliminacion.set('');
+    this.eliminando.set(true);
+
+    this.servicio.eliminarLeidas().subscribe({
+      next: () => {
+        this.eliminando.set(false);
+        this.confirmandoBorrado.set(false);
+        this.servicio.recargar();
+      },
+      error: () => {
+        this.eliminando.set(false);
+        this.errorEliminacion.set('No se pudieron eliminar las notificaciones leídas.');
       },
     });
   }

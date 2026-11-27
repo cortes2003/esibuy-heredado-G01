@@ -11,6 +11,8 @@ export interface Alerta {
   mensaje: string;
   fecha: string;
   leida: boolean;
+  precioAnterior?: number | null;
+  precioNuevo?: number | null;
 }
 
 export interface RespuestaAlertas {
@@ -181,4 +183,15 @@ export class AlertasService {
       return { propietario, ids };
     });
   }
+
+  eliminarAlerta(idAlerta: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.url}/${encodeURIComponent(idAlerta)}`,
+    );
+  }
+
+  eliminarLeidas(): Observable<void> {
+    return this.http.delete<void>(`${this.url}/leidas`);
+  }
+
 }

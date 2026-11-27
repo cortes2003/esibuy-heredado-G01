@@ -189,6 +189,77 @@ describe('CP-NOT-03: indicador de alertas en la cabecera', () => {
     expect(servicio.noLeidas()).toBe(1);
   });
 
+  it('CP-NOT-05 muestra el producto y sus precios históricos con formato monetario', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({
+      alertas: [
+        {
+          ...AVISO,
+          id: 'bajada',
+          idProducto: 'auriculares',
+          tipo: 'BAJADA_PRECIO',
+          mensaje: 'El producto Auriculares Bluetooth ha bajado de precio',
+          leida: true,
+          precioAnterior: 79.99,
+          precioNuevo: 59.99,
+        },
+      ],
+      noLeidas: 0,
+    });
+    actualizar();
+    boton()?.click();
+    actualizar();
+
+    const fila: HTMLLIElement = fixture.nativeElement.querySelector('.lista-alertas li');
+    const importes = Array.from(fila.querySelectorAll('.precios-historicos dd')).map((elemento) =>
+      elemento.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(fila.querySelector('.tipo-alerta')?.textContent).toBe('Bajada de precio');
+    expect(fila.querySelector('.mensaje')?.textContent).toBe(
+      'El producto Auriculares Bluetooth ha bajado de precio',
+    );
+    expect(importes).toEqual(['79,99 €', '59,99 €']);
+    expect(fila.querySelector('.estado')?.textContent).toBe('Leída');
+    expect(fila.querySelector('a')?.getAttribute('href')).toBe('/cliente/productos/auriculares');
+  });
+
+  it('conserva alertas antiguas sin precios y no muestra importes en otros tipos', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+    http.expectOne(URL).flush({
+      alertas: [
+        {
+          ...AVISO,
+          id: 'bajada-antigua',
+          tipo: 'BAJADA_PRECIO',
+          mensaje: 'Aviso de bajada antiguo',
+        },
+        {
+          ...AVISO,
+          id: 'disponibilidad',
+          tipo: 'DISPONIBILIDAD',
+          mensaje: 'El producto vuelve a estar disponible',
+          precioAnterior: 100,
+          precioNuevo: 80,
+        },
+      ],
+      noLeidas: 2,
+    });
+    actualizar();
+    boton()?.click();
+    actualizar();
+
+    const filas: NodeListOf<HTMLLIElement> =
+      fixture.nativeElement.querySelectorAll('.lista-alertas li');
+    expect(filas).toHaveLength(2);
+    expect(filas[0].querySelector('.mensaje')?.textContent).toBe('Aviso de bajada antiguo');
+    expect(filas[0].querySelector('.precios-historicos')).toBeNull();
+    expect(filas[1].querySelector('.mensaje')?.textContent).toBe('El producto vuelve a estar disponible');
+    expect(filas[1].querySelector('.tipo-alerta')).toBeNull();
+    expect(filas[1].querySelector('.precios-historicos')).toBeNull();
+  });
+
   it('cierra al pulsar Escape y devuelve el foco a la campana', () => {
     usuario.set(cuenta('A'));
     actualizar();
@@ -401,6 +472,125 @@ describe('CP-NOT-03: indicador de alertas en la cabecera', () => {
     expect(boton()).toBeNull();
     expect(fixture.nativeElement.querySelector('#resumen-alertas')).toBeNull();
   });
+
+    
+  it('HU-10: cancelar el borrado de leídas no envía DELETE', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+
+    http.expectOne({ method: 'GET', url: URL }).flush({
+      alertas: [{ ...AVISO, leida: true }],
+      noLeidas: 0,
+    });
+    actualizar();
+
+    boton()?.click();
+    actualizar();
+
+    const botones = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '#resumen-alertas button',
+      ),
+    ) as HTMLButtonElement[];
+
+    const borrarLeidas = botones.find((b) =>
+      b.textContent?.includes('Eliminar todas las leídas'),
+    );
+
+    expect(borrarLeidas).toBeTruthy();
+    borrarLeidas!.click();
+    actualizar();
+
+    const dialogo = fixture.nativeElement.querySelector(
+      'app-dialogo-confirmacion',
+    ) as HTMLElement;
+
+    expect(dialogo).not.toBeNull();
+
+    const cancelar = Array.from(
+      dialogo.querySelectorAll('button'),
+    ).find((b) => /cancelar/i.test(b.textContent ?? ''));
+
+    expect(cancelar).toBeTruthy();
+    cancelar!.click();
+    actualizar();
+
+    expect(
+      fixture.nativeElement.querySelector('app-dialogo-confirmacion'),
+    ).toBeNull();
+
+    http.expectNone({ method: 'DELETE', url: URL + '/leidas' });
+  });
+
+  it('HU-10: confirmar el borrado de leídas envía DELETE y recarga', () => {
+    usuario.set(cuenta('A'));
+    actualizar();
+
+    http.expectOne({ method: 'GET', url: URL }).flush({
+      alertas: [
+        { ...AVISO, id: 'leida', leida: true },
+        { ...AVISO, id: 'nueva', leida: false },
+      ],
+      noLeidas: 1,
+    });
+    actualizar();
+
+    boton()?.click();
+    actualizar();
+
+    const botones = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '#resumen-alertas button',
+      ),
+    ) as HTMLButtonElement[];
+
+    const borrarLeidas = botones.find((b) =>
+      b.textContent?.includes('Eliminar todas las leídas'),
+    );
+
+    expect(borrarLeidas).toBeTruthy();
+    borrarLeidas!.click();
+    actualizar();
+
+    const dialogo = fixture.nativeElement.querySelector(
+      'app-dialogo-confirmacion',
+    ) as HTMLElement;
+
+    expect(dialogo).not.toBeNull();
+
+    const confirmar = Array.from(
+      dialogo.querySelectorAll('button'),
+    ).find((b) => /eliminar/i.test(b.textContent ?? ''));
+
+    expect(confirmar).toBeTruthy();
+    confirmar!.click();
+    actualizar();
+
+    http.expectOne({
+      method: 'DELETE',
+      url: URL + '/leidas',
+    }).flush(null);
+
+    actualizar();
+
+    http.expectOne({
+      method: 'GET',
+      url: URL,
+    }).flush({
+      alertas: [{ ...AVISO, id: 'nueva', leida: false }],
+      noLeidas: 1,
+    });
+
+    actualizar();
+
+    expect(
+      fixture.nativeElement.querySelector('app-dialogo-confirmacion'),
+    ).toBeNull();
+
+    expect(
+      fixture.nativeElement.querySelector('#resumen-alertas')?.textContent,
+    ).not.toContain('Eliminar todas las leídas');
+  }); 
 });
 
 describe('CP-NOT-04: marcar notificaciones como leídas', () => {

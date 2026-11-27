@@ -28,6 +28,7 @@ import com.esibuy.esibuy_backend.modelo.TipoAlerta;
 import com.esibuy.esibuy_backend.modelo.Usuario;
 import com.esibuy.esibuy_backend.repositorio.RepositorioAlerta;
 import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class ServicioAlertasTest {
@@ -52,6 +53,25 @@ class ServicioAlertasTest {
         assertThat(respuesta.alertas()).hasSize(1);
         assertThatThrownBy(() -> respuesta.alertas().clear()).isInstanceOf(UnsupportedOperationException.class);
         verify(alertas).buscarPorCliente(new ObjectId(CLIENTE));
+    }
+
+    @Test
+    void cpNot05_listaDevuelveLosImportesHistoricosDeLaBajada() {
+        usuario(Rol.CLIENTE);
+        String idProducto = "64b7f0c2a1b2c3d4e5f60718";
+        Alerta bajada = Alerta.bajadaPrecio(CLIENTE, idProducto,
+                "El producto Auriculares ha bajado de precio", Instant.EPOCH,
+                "123e4567-e89b-12d3-a456-426614174000", 79.99, 59.99);
+        when(alertas.buscarPorCliente(new ObjectId(CLIENTE))).thenReturn(List.of(bajada));
+
+        var dto = servicio.consultar(CLIENTE).alertas().getFirst();
+
+        assertThat(dto.idProducto()).isEqualTo(idProducto);
+        assertThat(dto.tipo()).isEqualTo(TipoAlerta.BAJADA_PRECIO);
+        assertThat(dto.precioAnterior()).isEqualTo(79.99);
+        assertThat(dto.precioNuevo()).isEqualTo(59.99);
+        assertThat(dto.fecha()).isEqualTo(Instant.EPOCH);
+        assertThat(dto.leida()).isFalse();
     }
 
     @ParameterizedTest
@@ -117,4 +137,61 @@ class ServicioAlertasTest {
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(alertas);
     }
+
+
+    @Test
+    void cpAle13_eliminaUnaAlertaPropia() {
+        usuario(Rol.CLIENTE);
+
+        ObjectId idAlerta = new ObjectId();
+        ObjectId idCliente = new ObjectId(CLIENTE);
+
+        when(alertas.eliminarPropia(idAlerta, idCliente))
+                .thenReturn(1L);
+
+        servicio.eliminarPropia(CLIENTE, idAlerta.toHexString());
+
+        verify(alertas).eliminarPropia(idAlerta, idCliente);
+    }
+
+    @Test
+    void cpAle14_alertaAjenaDevuelve404() {
+        usuario(Rol.CLIENTE);
+
+        ObjectId idAlerta = new ObjectId();
+        ObjectId idCliente = new ObjectId(CLIENTE);
+
+        when(alertas.eliminarPropia(idAlerta, idCliente))
+                .thenReturn(0L);
+
+        assertThatThrownBy(() ->
+                servicio.eliminarPropia(CLIENTE, idAlerta.toHexString()))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessage("La alerta no existe");
+
+        verify(alertas).eliminarPropia(idAlerta, idCliente);
+    }
+
+    @Test
+    void cpAle13_eliminaSoloLasAlertasLeidasDelCliente() {
+        usuario(Rol.CLIENTE);
+
+        ObjectId idCliente = new ObjectId(CLIENTE);
+
+        servicio.eliminarLeidas(CLIENTE);
+
+        verify(alertas).eliminarLeidas(idCliente);
+    }
+
+    @Test
+    void cpAle17_idAlertaInvalidoNoBorraNada() {
+        usuario(Rol.CLIENTE);
+
+        assertThatThrownBy(() ->
+                servicio.eliminarPropia(CLIENTE, "id-invalido"))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+
+        verifyNoInteractions(alertas);
+    }
+
 }

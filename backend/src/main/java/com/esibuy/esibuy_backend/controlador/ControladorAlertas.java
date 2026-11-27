@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.esibuy.esibuy_backend.dto.AlertasDTO;
 import com.esibuy.esibuy_backend.dto.AlertaDTO;
 import com.esibuy.esibuy_backend.servicio.ServicioAlertas;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+
 
 @RestController
 @RequestMapping("/api/cliente/alertas")
@@ -39,5 +43,22 @@ public class ControladorAlertas {
     @PatchMapping("/leidas")
     public AlertasDTO marcarTodasComoLeidas(Authentication autenticacion) {
         return servicio.marcarTodasComoLeidas(autenticacion.getName());
+    
+    @DeleteMapping("/{idAlerta}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminar(
+            @PathVariable String idAlerta,
+            Authentication autenticacion) {
+
+        servicio.eliminarPropia(
+                autenticacion.getName(),
+                idAlerta
+        );
+    }
+
+    @DeleteMapping("/leidas")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminarLeidas(Authentication autenticacion) {
+        servicio.eliminarLeidas(autenticacion.getName());
     }
 }
