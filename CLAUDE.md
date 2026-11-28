@@ -19,9 +19,7 @@ Roles: `CLIENTE`, `PREMIUM` (hereda de CLIENTE), `VENDEDOR`, `ADMIN`. Cada usuar
 
 - `backend/`: API REST en Spring Boot 4.1.1, Java 21, Maven (`mvnw`). Código en `com.esibuy.esibuy_backend`.
 - `frontend/`: SPA Angular 21.2 (standalone, señales, zoneless), TypeScript 5.9, RxJS 7.8, tests con Vitest + jsdom.
-- `db/esibuy.gz`: volcado de MongoDB.
 - `docs/`: guía de traspaso, plan de 2FA, plan de recuperación de contraseña, guía de pipeline CI y, para el Sprint 3 de mantenimiento, historias de usuario y tareas por HU (en .docx). Ver la sección «Mantenimiento (Sprint 3)».
-- `_original/`: material original recibido del equipo anterior. No modificar. Contiene credenciales: no volcar su contenido en el chat ni en commits.
 - `docker-compose.yml`: MongoDB 8.0 (puerto 27018) y Mailpit (SMTP 1025, web 8025).
 - `.vscode/tasks.json`: tareas "1. Infra", "2. Backend", "3. Frontend" y "Arrancar todo".
 
@@ -53,7 +51,7 @@ cd frontend; npm ci; npm start           # npm ci solo si cambia package-lock.js
 ```
 
 Variables de entorno del backend:
-- `ESIBUY_PEPPER`: obligatorio, la aplicación no arranca sin él. Debe ser el mismo con el que se crearon los hashes de la base. El de desarrollo de `.vscode/tasks.json` **no** sirve con el volcado: la tarea "Arrancar todo" no usa el `.env`.
+- `ESIBUY_PEPPER`: obligatorio, la aplicación no arranca sin él. Debe ser el mismo con el que se crearon los hashes de la base. El de desarrollo de `.vscode/tasks.json` **no** sirve con datos creados con otro pepper: la tarea "Arrancar todo" no usa el `.env`.
 - `MONGODB_URI`: por defecto `mongodb://localhost:27017/ESIBuy`. En el `.env` del equipo apunta a la base local (27018) o a Atlas (URI que termina en `/ESIBuy`).
 - `ESIBUY_2FA_CLAVE`: clave AES-256 (Base64, 32 bytes) de los secretos TOTP. Obligatoria en el perfil `prod`. En desarrollo hay una clave de pruebas en `application.properties`.
 - `ESIBUY_SMTP_*` y `ESIBUY_URL_FRONTEND`: correo saliente y enlaces. En desarrollo, Mailpit en localhost:1025.
@@ -63,8 +61,7 @@ Los secretos (pepper, clave 2FA, credenciales) no van al repositorio ni a los lo
 
 ## Base de datos
 
-- Restaurar el volcado en local (pisa lo que haya): `docker exec mongo-esibuy mongorestore --gzip --archive=/dump/esibuy.gz --drop`
-- Restaurar en Atlas: `mongorestore --uri="$env:MONGODB_URI" --archive=db\esibuy.gz --gzip` (requiere MongoDB Database Tools, instalado en `C:\Program Files\MongoDB\Tools\100\bin`; hay que añadirlo al `PATH` de la terminal o abrir una nueva). Atlas ya tiene la base `ESIBuy` con 14 colecciones y 155 documentos tras la restauración de prueba.
+- El repositorio ya no incluye volcado de datos ni material original del equipo anterior: las carpetas `db/` y `_original/` se eliminaron (siguen en el historial de Git, así que lo que contenían no deja de estar expuesto por borrarlas). Una base local nueva se crea con el script de base limpia. Atlas conserva la base `ESIBuy` restaurada antes de la eliminación.
 - Base limpia (esquema, validadores e índices, sin usuarios): `mongosh "mongodb://localhost:27018/ESIBuy" --file backend/src/test/resources/mongo/init-esibuy.js`.
   **Borra las colecciones existentes.** Solo sobre bases nuevas o de prueba.
 - Para bases existentes usar las migraciones idempotentes de `backend/scripts_auxiliares/` (`migracion-2fa.js`, `migracion-recuperacion-contrasena.js`, `migracion-pedidos-estado-finalizado.js`, `migracion-pedidos-estados-envio.js`, `migracion-categorias-favoritas.js`, `migracion-estado-en-revision.js`, `migracion-factores-hu14.js`). Cada script se lanza con `mongosh` sobre la base indicada y solo amplía validadores o datos de forma idempotente. Utilidades: `ver-usuarios.mongodb.js`, `generador_secret.py`.
@@ -169,7 +166,6 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
 - `frontend/README.md` es de una versión antigua del proyecto (solo Home); el estado real está en la guía de traspaso y en el código.
 - Problemas ya vistos al configurar el entorno (para no repetirlos):
   - `.env` con comillas en `MONGODB_URI` o con un comando de `mongorestore` pegado: el cargador lo interpreta mal y `docker compose` falla con "key cannot contain a space".
-  - `mongorestore` no está en el `PATH` tras instalar MongoDB Database Tools hasta abrir una terminal nueva.
   - `npm start` falla con "Could not find the '@angular/build:dev-server'" si no se han instalado los paquetes: ejecutar `npm install` (o `npm ci`).
   - `npm ci` puede fallar con EPERM si hay un `ng serve` en marcha que bloquea `node_modules`: parar el servidor antes.
   - El cargador de una línea del `.env` (el `Get-Content ... Set-Item` de arriba) **no quita las comillas**: con `ESIBUY_CORREO_PUERTO="587"` Spring recibe el valor con comillas y no arranca (`Failed to bind properties under 'esibuy.correo.puerto'`; fallan a la vez ~340 tests al lanzar `mvnw verify` con ese entorno). `.\ScriptLanzamiento.ps1` sí las quita, igual que `docker compose`. Para arrancar usa el script; para los tests basta no cargar el `.env` (CI no lo tiene) o quitar las comillas.

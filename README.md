@@ -1,12 +1,11 @@
 # ESIBuy
 
-Monorepo: `backend/` (Spring Boot 4.1.1, Java 21) y `frontend/` (Angular 21). Documentación en `docs/`, volcado de BD en `db/`.
+Monorepo: `backend/` (Spring Boot 4.1.1, Java 21) y `frontend/` (Angular 21). Documentación en `docs/`.
 
 ## Requisitos
 - JDK 21
 - Node 22 + npm
 - Docker Desktop (abierto antes de empezar)
-- MongoDB Database Tools, solo si vas a restaurar el volcado en Atlas (`winget install MongoDB.DatabaseTools`)
 
 ## Configuración local: fichero `.env`
 
@@ -45,7 +44,7 @@ Spring Boot no lee `.env` por sí solo: la variable solo existe en la terminal d
    También puedes lanzar cada tarea por separado (`1. Infra`, `2. Backend`, `3. Frontend`).
 3. Abre http://localhost:43127.
 
-Ten en cuenta que la tarea **Arrancar todo** define su propio `ESIBUY_PEPPER` de desarrollo, que no sirve con el volcado. Para usar tu `.env`, arranca el backend a mano.
+Ten en cuenta que la tarea **Arrancar todo** define su propio `ESIBUY_PEPPER` de desarrollo, que no sirve con datos creados con otro pepper. Para usar tu `.env`, arranca el backend a mano.
 
 ## Arranque manual (PowerShell)
 
@@ -70,24 +69,16 @@ Para parar: `Ctrl+C` en las terminales de backend y frontend, y `docker compose 
 
 ## Base de datos
 
-Hay dos opciones.
+El repositorio no incluye ningún volcado de datos. Hay dos opciones.
 
-### Opción A: MongoDB local con el volcado
-Con los contenedores levantados:
-```powershell
-docker exec mongo-esibuy mongorestore --gzip --archive=/dump/esibuy.gz --drop
-```
-`--drop` borra las colecciones existentes.
+### Opción A: MongoDB local
+Con los contenedores levantados, crea la base con el script de la sección «Base limpia». Los datos se conservan en el volumen `mongo-data` de Docker.
 
 ### Opción B: MongoDB Atlas
-1. Crea un cluster en Atlas (puede ser un proyecto propio dentro de tu organización).
+1. Crea un cluster en Atlas (puede ser un proyecto propio dentro de tu organización) o usa el del equipo.
 2. Crea un usuario de base de datos con contraseña, y añade tu IP en *Network Access*.
 3. Copia la URI (*Connect → Drivers*). Debe terminar en `/ESIBuy`, por ejemplo `mongodb+srv://USUARIO:CONTRASEÑA@cluster.xxxxx.mongodb.net/ESIBuy`.
-4. Restaura el volcado (necesitas `mongorestore` de MongoDB Database Tools, en `C:\Program Files\MongoDB\Tools\100\bin` tras instalarlo):
-   ```powershell
-   mongorestore --uri="$env:MONGODB_URI" --archive=db\esibuy.gz --gzip
-   ```
-5. Cambia `MONGODB_URI` en el `.env` por esa URI. Recuerda cargarlo de nuevo en la terminal del backend.
+4. Cambia `MONGODB_URI` en el `.env` por esa URI. Recuerda cargarlo de nuevo en la terminal del backend.
 
 La contraseña de Atlas es un secreto: no la pegues en comandos que queden en el historial de la terminal ni en el repositorio.
 
@@ -99,7 +90,7 @@ mongosh "mongodb://localhost:27018/ESIBuy" --file backend/src/test/resources/mon
 Este script borra las colecciones existentes: úsalo solo en una base nueva o de pruebas.
 
 ## Pepper y login (IMPORTANTE)
-Los hashes de contraseña del volcado dependen del `ESIBUY_PEPPER` con el que se crearon. Sin el pepper original, el login de las cuentas del volcado falla con `CONTRASENA_INCORRECTA` (el backend lo registra en el log de seguridad), aunque la contraseña sea correcta.
+Los hashes de contraseña dependen del `ESIBUY_PEPPER` con el que se crearon. Con un pepper distinto, el login de las cuentas existentes falla con `CONTRASENA_INCORRECTA` (el backend lo registra en el log de seguridad), aunque la contraseña sea correcta.
 
 - El valor de desarrollo de las tareas de VS Code **no** es el original.
 - Los secretos (pepper y clave 2FA) se piden al equipo que entregó el proyecto, por un canal seguro, y nunca se suben al repositorio.
