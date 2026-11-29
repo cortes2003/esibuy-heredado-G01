@@ -621,7 +621,17 @@ describe('CP-NOT-04: marcar notificaciones como leídas', () => {
         provideRouter([{ path: 'cliente/productos/:id', component: FichaProductoPrueba }]),
         provideHttpClient(withInterceptors([apiInterceptor])),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { usuario, logout: vi.fn() } },
+        // El interceptor pide el token CSRF a AuthService en cada petición que modifica datos
+        {
+          provide: AuthService,
+          useValue: {
+            usuario,
+            logout: vi.fn(),
+            tokenCsrf: () => of({ headerName: 'X-CSRF-TOKEN', token: 'token-csrf-hu09' }),
+            olvidarCsrf: vi.fn(),
+            sesionCaducada: vi.fn(),
+          },
+        },
         {
           provide: CarritoService,
           useValue: { numeroArticulos: signal(0), obtener: vi.fn(() => of({})) },
@@ -635,10 +645,9 @@ describe('CP-NOT-04: marcar notificaciones como leídas', () => {
 
   afterEach(() => {
     http.verify();
-    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
   });
 
-  it('marca una alerta individual como leída, la mantiene en la lista y oculta el contador si llega a cero', () => {
+  it('marca una alerta individual como leída, la mantiene en la lista y oculta el contador si llega a cero', async () => {
     usuario.set(cuenta('A'));
     actualizar();
     http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
@@ -672,10 +681,11 @@ describe('CP-NOT-04: marcar notificaciones como leídas', () => {
     expect(filasActualizadas[0].classList.contains('nueva')).toBe(false);
     expect(filasActualizadas[0].querySelector('.estado')?.textContent).toBe('Leída');
     expect(filasActualizadas[0].querySelector('button.marcar-leida')).toBeNull();
+    await Promise.resolve(); // el componente mueve el foco en una microtarea
     expect(document.activeElement).toBe(filasActualizadas[0].querySelector('a'));
   });
 
-  it('marca todas las alertas como leídas con una única acción y actualiza el indicador y el foco', () => {
+  it('marca todas las alertas como leídas con una única acción y actualiza el indicador y el foco', async () => {
     usuario.set(cuenta('A'));
     actualizar();
     const segunda = { ...AVISO, id: 'aviso-2', idProducto: 'prod-2', mensaje: 'Bajó de precio' };
@@ -712,6 +722,7 @@ describe('CP-NOT-04: marcar notificaciones como leídas', () => {
     expect(fixture.nativeElement.querySelector('#resumen-alertas').textContent).toContain(
       'Tienes todas las notificaciones leídas',
     );
+    await Promise.resolve(); // el componente mueve el foco en una microtarea
     expect(document.activeElement).toBe(
       fixture.nativeElement.querySelector('[aria-label="Cerrar notificaciones"]'),
     );
@@ -789,7 +800,6 @@ describe('CP-NOT-04: marcar notificaciones como leídas', () => {
   });
 
   it('envía withCredentials y token CSRF en las peticiones PATCH de marcado', () => {
-    document.cookie = 'XSRF-TOKEN=token-csrf-hu09; path=/';
     usuario.set(cuenta('A'));
     actualizar();
     http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 1 });
@@ -802,7 +812,7 @@ describe('CP-NOT-04: marcar notificaciones como leídas', () => {
 
     const peticion = http.expectOne({ method: 'PATCH', url: `${URL}/aviso/leida` });
     expect(peticion.request.withCredentials).toBe(true);
-    expect(peticion.request.headers.get('X-XSRF-TOKEN')).toBe('token-csrf-hu09');
+    expect(peticion.request.headers.get('X-CSRF-TOKEN')).toBe('token-csrf-hu09');
     peticion.flush({ alertas: [{ ...AVISO, leida: true }], noLeidas: 0 });
     actualizar();
   });
