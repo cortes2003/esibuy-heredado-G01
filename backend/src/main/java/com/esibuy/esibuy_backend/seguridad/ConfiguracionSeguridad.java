@@ -73,9 +73,14 @@ public class ConfiguracionSeguridad {
     //Spring Security localiza este bean por su nombre (corsConfigurationSource): no renombrar.
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors.allowed-origin:http://localhost:43127}") String origenPermitido) {
+            @Value("${app.cors.allowed-origin:http://localhost:43127}") String origenesPermitidos) {
         CorsConfiguration configuracion = new CorsConfiguration();
-        configuracion.setAllowedOrigins(List.of(origenPermitido));
+        configuracion.setAllowedOrigins(
+                java.util.Arrays.stream(origenesPermitidos.split(","))
+                        .map(String::trim)
+                        .filter(origen -> !origen.isEmpty())
+                        .toList()
+        );
         configuracion.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuracion.setAllowedHeaders(List.of("*"));
         // La sesion viaja en una cookie y el frontend esta en otro origen: sin esto el navegador no la envia ni la
