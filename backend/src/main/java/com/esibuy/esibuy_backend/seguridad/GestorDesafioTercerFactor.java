@@ -32,15 +32,7 @@ public class GestorDesafioTercerFactor {
     private final Clock reloj;
 
     public GestorDesafioTercerFactor(Duration caducidad, int maxIntentos, Clock reloj) {
-        if (caducidad == null || caducidad.isZero() || caducidad.isNegative()) {
-            throw new IllegalArgumentException("La caducidad del codigo debe ser una duracion positiva");
-        }
-        if (maxIntentos < 1) {
-            throw new IllegalArgumentException("El maximo de intentos debe ser al menos 1");
-        }
-        if (reloj == null) {
-            throw new IllegalArgumentException("El reloj es obligatorio");
-        }
+        ParametrosCodigo.comprobar(caducidad, maxIntentos, reloj);
         this.caducidad = caducidad;
         this.maxIntentos = maxIntentos;
         this.reloj = reloj;
