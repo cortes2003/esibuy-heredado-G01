@@ -13,58 +13,14 @@
       </form>
     </header>
 
-    @if (categorias().length > 0) {
-      <nav class="categorias-nav" aria-label="Categorías">
-        <span class="etiqueta">Categorías</span>
-        @for (c of categoriasVisibles(); track c.id) {
-          @let elegida = filtros().idCategoria === c.id;
-          <button type="button" class="chip" [class.elegida]="elegida" [attr.aria-pressed]="elegida"
-                  [attr.title]="elegida ? 'Quitar esta categoría' : null" (click)="alternarCategoria(c.id)">
-            {{ c.nombre }}
-            @if (elegida) {
-              <span class="quitar" aria-hidden="true">✕</span>
-            }
-          </button>
-        }
-        @if (categoriasDesplegable().length > 0) {
-          <select class="mas-categorias" aria-label="Más categorías" (change)="elegirDelDesplegable($event)">
-            <option value="">Más categorías…</option>
-            @for (c of categoriasDesplegable(); track c.id) {
-              <option [value]="c.id">{{ c.nombre }}</option>
-            }
-          </select>
-        }
-      </nav>
-    }
-
-    <div class="filtros">
-      <div class="filtro precio" role="group" aria-label="Precio">
-        <span class="etiqueta">Precio (€)</span>
-        <input type="number" min="0" step="0.01" placeholder="Mín." aria-label="Precio mínimo"
-               [ngModel]="filtros().precioMinimo" (input)="escribirPrecio('precioMinimo', $event)"
-               (change)="confirmarPrecio('precioMinimo', $event)">
-        <span aria-hidden="true">–</span>
-        <input type="number" min="0" step="0.01" placeholder="Máx." aria-label="Precio máximo"
-               [ngModel]="filtros().precioMaximo" (input)="escribirPrecio('precioMaximo', $event)"
-               (change)="confirmarPrecio('precioMaximo', $event)">
-      </div>
-      <label class="filtro">
-        <span class="etiqueta">Valoración</span>
-        <select [ngModel]="filtros().valoracionMinima ?? ''" (ngModelChange)="cambiarValoracion($event)">
-          <option value="">Cualquiera</option>
-          @for (v of valoraciones; track v) {
-            <option [value]="v">{{ v }} ★ o más</option>
-          }
-        </select>
-      </label>
-      <label class="filtro disponibles">
-        <input type="checkbox" [ngModel]="filtros().soloDisponibles" (ngModelChange)="cambiarSoloDisponibles($event)">
-        Solo disponibles
-      </label>
-      @if (hayFiltros()) {
-        <button type="button" class="btn-secundario btn-mini" (click)="limpiarFiltros()">✕ Quitar filtros</button>
-      }
-    </div>
+    <app-panel-filtros
+      [categorias]="categorias()" [categoriasVisibles]="categoriasVisibles()"
+      [categoriasDesplegable]="categoriasDesplegable()" [filtros]="filtros()" [hayFiltros]="hayFiltros()"
+      (categoriaPulsada)="alternarCategoria($event)" (desplegableCambiado)="elegirDelDesplegable($event)"
+      (precioEscrito)="escribirPrecio($event.campo, $event.evento)"
+      (precioConfirmado)="confirmarPrecio($event.campo, $event.evento)"
+      (valoracionElegida)="cambiarValoracion($event)" (disponiblesCambiado)="cambiarSoloDisponibles($event)"
+      (filtrosLimpiados)="limpiarFiltros()" />
 
     @if (errorFiltros()) {
       <div class="aviso aviso-error" role="alert">{{ errorFiltros() }}</div>

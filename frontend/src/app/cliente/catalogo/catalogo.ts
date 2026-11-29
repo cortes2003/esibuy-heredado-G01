@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 
+import { PanelFiltros } from '../../compartido/panel-filtros/panel-filtros';
 import { RecomendacionesService } from '../../home/recomendaciones.service';
 import { Categoria } from '../../admin/categoria.service';
 import { AuthService } from '../../core/auth.service';
@@ -15,7 +16,6 @@ import {
   FILTROS_VACIOS,
   FiltrosCatalogo,
   ProductoCliente,
-  VALORACIONES,
   filtrosAParametros,
   filtrosDeParametros,
   hayFiltros,
@@ -35,7 +35,7 @@ type CampoPrecio = 'precioMinimo' | 'precioMaximo';
 
 @Component({
   selector: 'app-catalogo',
-  imports: [FormsModule, TarjetaProducto],
+  imports: [FormsModule, PanelFiltros, TarjetaProducto],
   templateUrl: './catalogo.html',
   styleUrl: './catalogo.css',
 })
@@ -47,8 +47,6 @@ export class Catalogo implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-
-  readonly valoraciones = VALORACIONES;
 
   readonly premium = computed(() => this.auth.usuario()?.rol === 'PREMIUM');
 
