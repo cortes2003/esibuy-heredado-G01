@@ -87,7 +87,7 @@ cd frontend && npm test -- --watch=false && npm run build    # 508 pruebas (29-1
 ```
 Sonar: definir `SONAR_TOKEN` y ejecutar `sonar-scanner` dentro de `backend/` (antes `mvnw clean verify`, para las clases y la cobertura) y de `frontend/`. Requiere VPN UCLM. Servidor `http://seralu4.esi.uclm.es:1521`, proyectos `2026-g04-backend` y `2026-g04-frontend` (somos el grupo 04: no cambiar a otro).
 
-Estado del análisis del 29-11-2026: Quality Gate en rojo en los dos proyectos (backend: 2 bugs y 25 incidencias críticas; frontend: 6 bugs y 1 crítica). Cobertura backend 92,0 %; el frontend marca 0 % porque no se le pasa informe de cobertura. Duplicidad: backend 0,5 % (objetivo ≤ 0,25 %, quitar al menos 58 líneas) y frontend 1,4 % (objetivo ≤ 1,3 %, al menos 32). Detalle por clase en `docs/informe-duplicidad.md` y `docs/informe-cobertura-backend.md` (fotos de esa fecha: regenerarlas tras cambios).
+Estado del análisis del 29-11-2026: Quality Gate en rojo en los dos proyectos (backend: 2 bugs y 25 incidencias críticas; frontend: 6 bugs y 1 crítica). Cobertura backend 92,0 %; el frontend marca 0 % porque no se le pasa informe de cobertura. Duplicidad tras la reducción: backend 0,2 % (objetivo ≤ 0,25 %) y frontend 1,1 % (objetivo ≤ 1,3 %); no volver a superarlos. Detalle por clase en `docs/informe-duplicidad.md` y `docs/informe-cobertura-backend.md` (fotos de esa fecha: regenerarlas tras cambios).
 
 ## Convenciones de código
 
@@ -101,6 +101,7 @@ Estado del análisis del 29-11-2026: Quality Gate en rojo en los dos proyectos (
   - Servicios con `Clock` y `Pausador` inyectados para que los tests controlen el tiempo.
   - Errores de validación por campo con códigos (`OBLIGATORIO`, `FORMATO_INVALIDO`, ...).
 - **Seguridad:** no registrar datos sensibles en logs (usar `AuditoriaSeguridad` y `EnmascaradorDatosLog`). Los endpoints están denegados por defecto; cada ruta tiene su rol en `ConfiguracionSeguridad`.
+- **No duplicar:** antes de copiar un bloque, reutilizar o extraer. Ya compartidos: `compartido/panel-filtros` (categorías y filtros de los catálogos de cliente y admin), `servicio/ValidacionAlta` (contraseña y dominio del email en las altas) y `seguridad/ParametrosCodigo` (gestores de códigos del 3FA).
 - **Frontend:** componentes standalone (`.ts`, `.html`, `.css`), servicios HTTP junto a las pantallas que los usan, estado con señales. Carga perezosa de pantallas de acceso. Las validaciones del navegador replican las del backend, pero el servidor siempre vuelve a validar. Los guards (`rolGuard`, `portadaGuard`) son solo UX: la autorización real es del backend.
 - **API del frontend:** `api.config.ts` toma la URL de `src/environments/` (`environment.ts`: `http://localhost:8080`; `environment.https.ts`: `https://localhost:8443`). Peticiones con `withCredentials`; las que modifican datos llevan token CSRF (lo añade `apiInterceptor`). Un 401 fuera de auth cierra la sesión local.
 - **Backend y CORS:** admite un solo origen: `http://localhost:43127` (`https://localhost:43127` con el perfil `https`).
