@@ -11,6 +11,10 @@ import java.util.regex.Pattern;
  */
 public class PlantillasCorreo {
 
+    private static final String PATRON_CODIGO = "\\d{6}";
+    private static final String CODIGO_MAL_FORMADO = "El codigo del tercer factor no tiene el formato esperado";
+    private static final String VALIDEZ_NO_POSITIVA = "La validez del codigo debe ser positiva";
+
     /** Ruta de la pantalla de restablecimiento del frontend. */
     static final String RUTA_RESTABLECER = "/restablecer-contrasena";
 
@@ -70,11 +74,11 @@ public class PlantillasCorreo {
 
     /** Codigo de un solo uso del tercer factor (HU-14). Seis cifras; sin enlaces. */
     public MensajeCorreo codigoTercerFactor(String destinatario, String codigo, Duration validez) {
-        if (codigo == null || !codigo.matches("\\d{6}")) {
-            throw new IllegalArgumentException("El codigo del tercer factor no tiene el formato esperado");
+        if (codigo == null || !codigo.matches(PATRON_CODIGO)) {
+            throw new IllegalArgumentException(CODIGO_MAL_FORMADO);
         }
         if (validez == null || validez.isZero() || validez.isNegative()) {
-            throw new IllegalArgumentException("La validez del codigo debe ser positiva");
+            throw new IllegalArgumentException(VALIDEZ_NO_POSITIVA);
         }
         String cuerpo = """
                 Hola,
@@ -94,11 +98,11 @@ public class PlantillasCorreo {
 
     /** Codigo del tercer factor para confirmar un cambio en la seguridad de la cuenta (activarlo, desactivarlo...). */
     public MensajeCorreo codigoTercerFactorCuenta(String destinatario, String codigo, Duration validez) {
-        if (codigo == null || !codigo.matches("\\d{6}")) {
-            throw new IllegalArgumentException("El codigo del tercer factor no tiene el formato esperado");
+        if (codigo == null || !codigo.matches(PATRON_CODIGO)) {
+            throw new IllegalArgumentException(CODIGO_MAL_FORMADO);
         }
         if (validez == null || validez.isZero() || validez.isNegative()) {
-            throw new IllegalArgumentException("La validez del codigo debe ser positiva");
+            throw new IllegalArgumentException(VALIDEZ_NO_POSITIVA);
         }
         String cuerpo = """
                 Hola,
@@ -162,11 +166,11 @@ public class PlantillasCorreo {
 
     /** Codigo de un solo uso para verificar el correo al registrarse con el tercer factor (HU-14). Sin enlaces. */
     public MensajeCorreo codigoTercerFactorRegistro(String destinatario, String codigo, Duration validez) {
-        if (codigo == null || !codigo.matches("\\d{6}")) {
-            throw new IllegalArgumentException("El codigo del tercer factor no tiene el formato esperado");
+        if (codigo == null || !codigo.matches(PATRON_CODIGO)) {
+            throw new IllegalArgumentException(CODIGO_MAL_FORMADO);
         }
         if (validez == null || validez.isZero() || validez.isNegative()) {
-            throw new IllegalArgumentException("La validez del codigo debe ser positiva");
+            throw new IllegalArgumentException(VALIDEZ_NO_POSITIVA);
         }
         String cuerpo = """
                 Hola,

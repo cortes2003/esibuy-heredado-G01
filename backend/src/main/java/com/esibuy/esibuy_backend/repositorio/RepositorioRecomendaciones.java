@@ -20,6 +20,13 @@ import com.esibuy.esibuy_backend.servicio.NormalizadorBusqueda;
  */
 @Repository
 public class RepositorioRecomendaciones {
+
+    private static final String ETAPA_FILTRAR = "$match";
+    private static final String CAMPO_ID_CLIENTE = "idCliente";
+    private static final String ETAPA_DESPLEGAR = "$unwind";
+    private static final String ETAPA_PROYECTAR = "$project";
+    private static final String SI_ES_NULO = "$ifNull";
+    private static final String REF_ID_CATEGORIAS = "$idCategorias";
     private final MongoTemplate mongo;
 
 
@@ -41,18 +48,18 @@ public class RepositorioRecomendaciones {
             if (perfil != null)
                 categorias = ids(perfil, "categoriasFavoritas");
             favoritos.addAll(productosLista(usuario, true));
-            favoritos.addAll(agrupar("favoritos", List.of(new Document("$match", new Document("idCliente", usuario))),
+            favoritos.addAll(agrupar("favoritos", List.of(new Document(ETAPA_FILTRAR, new Document(CAMPO_ID_CLIENTE, usuario))),
                     "$idProducto"));
             listas = productosLista(usuario, false);
-            compras = agrupar("pedidos", List.of(new Document("$match", new Document("idCliente", usuario)
+            compras = agrupar("pedidos", List.of(new Document(ETAPA_FILTRAR, new Document(CAMPO_ID_CLIENTE, usuario)
                     .append("estado",
                             new Document("$in",
                                     List.of("PAGADO", "EN_PREPARACION", "ENVIADO", "EN_REPARTO", "ENTREGADO",
                                             "FINALIZADO")))),
-                    new Document("$unwind", "$lineas")), "$lineas.idProducto");
+                    new Document(ETAPA_DESPLEGAR, "$lineas")), "$lineas.idProducto");
             // Ventana estricta independiente del retardo de borrado TTL. Ultimas 20
             // consultas distintas.
-            mongo.getCollection("busquedasCliente").find(new Document("idCliente", usuario)
+            mongo.getCollection("busquedasCliente").find(new Document(CAMPO_ID_CLIENTE, usuario)
                     .append("fecha",
                             new Document("$gt", Date.from(ahora.minusSeconds(172800))).append("$lte",
                                     Date.from(ahora))))
@@ -67,7 +74,7 @@ public class RepositorioRecomendaciones {
         if (!premium)
             filtro.append("soloPremium", new Document("$ne", true));
         List<Document> pasos = new ArrayList<>();
-        pasos.add(new Document("$match", filtro));
+        pasos.add(new Document(ETAPA_FILTRAR, filtro));
         List<Object> puntos = new ArrayList<>();
         puntos.add(puntos(new Document("$in", List.of("$_id", favoritos)), 50));
         puntos.add(puntos(new Document("$in", List.of("$_id", listas)), 40));
@@ -78,21 +85,21 @@ public class RepositorioRecomendaciones {
         if (!busquedas.isEmpty()) {
             pasos.add(new Document("$lookup", new Document("from", "usuarios").append("localField", "idVendedor")
                     .append("foreignField", "_id")
-                    .append("pipeline", List.of(new Document("$project", new Document("perfil.nombreComercial", 1))))
+                    .append("pipeline", List.of(new Document(ETAPA_PROYECTAR, new Document("perfil.nombreComercial", 1))))
                     .append("as", "tienda")));
             pasos.add(new Document("$lookup", new Document("from", "categorias")
                     .append("localField", "idCategorias").append("foreignField", "_id")
-                    .append("pipeline", List.of(new Document("$project", new Document("nombre", 1))))
+                    .append("pipeline", List.of(new Document(ETAPA_PROYECTAR, new Document("nombre", 1))))
                     .append("as", "categoriasBusqueda")));
             List<Document> coincidencias = new ArrayList<>();
             for (String termino : busquedas) {
                 String patron = NormalizadorBusqueda.patron(termino);
-                coincidencias.add(regex(new Document("$ifNull", List.of("$nombre", "")), patron));
+                coincidencias.add(regex(new Document(SI_ES_NULO, List.of("$nombre", "")), patron));
                 coincidencias.add(new Document("$anyElementTrue", List.of(new Document("$map",
                         new Document("input", "$categoriasBusqueda").append("as", "categoria")
-                                .append("in", regex(new Document("$ifNull", List.of("$$categoria.nombre", "")), patron))))));
+                                .append("in", regex(new Document(SI_ES_NULO, List.of("$$categoria.nombre", "")), patron))))));
                 coincidencias.add(regex(
-                        new Document("$ifNull", List
+                        new Document(SI_ES_NULO, List
                                 .of(new Document("$arrayElemAt", List.of("$tienda.perfil.nombreComercial", 0)), "")),
                         patron));
             }
@@ -103,7 +110,7 @@ public class RepositorioRecomendaciones {
         // entre ambas selecciones.
         pasos.add(new Document("$sort", new Document("puntuacion", -1).append("_id", -1)));
         pasos.add(new Document("$limit", 5));
-        pasos.add(new Document("$project", new Document("_id", 1)));
+        pasos.add(new Document(ETAPA_PROYECTAR, new Document("_id", 1)));
         List<String> resultado = new ArrayList<>();
         mongo.getCollection("productos").aggregate(pasos)
                 .forEach(d -> resultado.add(d.getObjectId("_id").toHexString()));
@@ -112,17 +119,17 @@ public class RepositorioRecomendaciones {
 
 
     private List<ObjectId> productosLista(ObjectId cliente, boolean favorita) {
-        return agrupar("listas", List.of(new Document("$match", new Document("idUsuario", cliente)
+        return agrupar("listas", List.of(new Document(ETAPA_FILTRAR, new Document("idUsuario", cliente)
                 .append("porDefecto", favorita ? true : new Document("$ne", true))),
-                new Document("$unwind", "$idProductos")), "$idProductos");
+                new Document(ETAPA_DESPLEGAR, "$idProductos")), "$idProductos");
     }
 
 
     private List<ObjectId> categoriasDe(List<ObjectId> productos) {
         if (productos.isEmpty())
             return List.of();
-        return agrupar("productos", List.of(new Document("$match", new Document("_id", new Document("$in", productos))),
-                new Document("$unwind", "$idCategorias")), "$idCategorias");
+        return agrupar("productos", List.of(new Document(ETAPA_FILTRAR, new Document("_id", new Document("$in", productos))),
+                new Document(ETAPA_DESPLEGAR, REF_ID_CATEGORIAS)), REF_ID_CATEGORIAS);
     }
 
 
@@ -144,7 +151,7 @@ public class RepositorioRecomendaciones {
 
     private static Document coincideCategoria(List<ObjectId> categorias) {
         return new Document("$gt", List.of(new Document("$size", new Document("$setIntersection", List.of(
-                new Document("$ifNull", List.of("$idCategorias", List.of())), categorias))), 0));
+                new Document(SI_ES_NULO, List.of(REF_ID_CATEGORIAS, List.of())), categorias))), 0));
     }
 
 

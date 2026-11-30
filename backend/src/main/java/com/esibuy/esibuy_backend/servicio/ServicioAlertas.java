@@ -18,6 +18,8 @@ import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
 
 @Service
 public class ServicioAlertas {
+
+    private static final String ALERTA_INEXISTENTE = "La alerta no existe";
     private final RepositorioAlerta alertas;
     private final RepositorioUsuario usuarios;
     private final MongoTemplate mongo;
@@ -42,11 +44,11 @@ public class ServicioAlertas {
     public AlertaDTO consultarPropia(String idCliente, String idAlerta) {
         validarCliente(idCliente);
         if (idAlerta == null || !ObjectId.isValid(idAlerta)) {
-            throw new RecursoNoEncontradoException("La alerta no existe");
+            throw new RecursoNoEncontradoException(ALERTA_INEXISTENTE);
         }
         return alertas.buscarPropia(new ObjectId(idAlerta), new ObjectId(idCliente))
                 .map(AlertaDTO::desde)
-                .orElseThrow(() -> new RecursoNoEncontradoException("La alerta no existe"));
+                .orElseThrow(() -> new RecursoNoEncontradoException(ALERTA_INEXISTENTE));
     }
     
 
@@ -54,7 +56,7 @@ public class ServicioAlertas {
         validarCliente(idCliente);
 
         if (idAlerta == null || !ObjectId.isValid(idAlerta)) {
-            throw new RecursoNoEncontradoException("La alerta no existe");
+            throw new RecursoNoEncontradoException(ALERTA_INEXISTENTE);
         }
 
         long eliminadas = alertas.eliminarPropia(
@@ -63,7 +65,7 @@ public class ServicioAlertas {
         );
 
         if (eliminadas == 0) {
-            throw new RecursoNoEncontradoException("La alerta no existe");
+            throw new RecursoNoEncontradoException(ALERTA_INEXISTENTE);
         }
     }
 
@@ -75,14 +77,14 @@ public class ServicioAlertas {
     public AlertasDTO marcarPropiaComoLeida(String idCliente, String idAlerta) {
         validarCliente(idCliente);
         if (idAlerta == null || !ObjectId.isValid(idAlerta)) {
-            throw new RecursoNoEncontradoException("La alerta no existe");
+            throw new RecursoNoEncontradoException(ALERTA_INEXISTENTE);
         }
         Query consulta = Query.query(Criteria.where("_id").is(new ObjectId(idAlerta))
                 .and("idCliente").is(new ObjectId(idCliente)));
         long coincidentes = mongo.updateFirst(consulta, Update.update("leida", true), Alerta.class)
                 .getMatchedCount();
         if (coincidentes == 0) {
-            throw new RecursoNoEncontradoException("La alerta no existe");
+            throw new RecursoNoEncontradoException(ALERTA_INEXISTENTE);
         }
         return consultar(idCliente);
     }

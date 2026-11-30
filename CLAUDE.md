@@ -346,3 +346,4 @@ Problemas conocidos:
 ## Limpieza de incidencias de Sonar (30-11-2026)
 
 - **Expresiones regulares.** `NormalizadorBusqueda` y la validación del correo PayPal (`ServicioMetodoPago`) ya no usan repeticiones anidadas: se comprueban por partes. Al añadir validaciones, evitar patrones como `(?:x[...]*)+` (Sonar los marca como bug por desbordamiento de pila). CP-RCM-11 a 13 y CP-PAG-11.
+- **Literales y complejidad (back).** Los textos que se repiten 3 veces o más van en una constante (`private static final String`), también los nombres de campo y etapas de las agregaciones de MongoDB. Complejidad cognitiva máxima por método: 15.

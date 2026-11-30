@@ -24,6 +24,8 @@ final class ValidadorDireccion {
     static final int LONGITUD_NUMERO = 5;
     static final int LONGITUD_PISO_PUERTA = 30;
 
+    private static final String CAMPO_NUMERO = "numero";
+
     private static final Pattern TIENE_LETRA = Pattern.compile("[\\p{L}&&[^ºª]]"); // º y ª son letras para Unicode, pero no cuentan
     private static final Pattern SOLO_CARACTERES_DE_CALLE = Pattern.compile("^[\\p{L}0-9 .,'’ºª/-]+$");
     private static final Pattern SOLO_CIFRAS = Pattern.compile("^[0-9]+$");
@@ -59,14 +61,14 @@ final class ValidadorDireccion {
 
     private static void validarNumero(String numero, ErroresValidacion errores) {
         if (numero == null || numero.isBlank()) {
-            errores.anadir("numero", CodigoError.OBLIGATORIO);
+            errores.anadir(CAMPO_NUMERO, CodigoError.OBLIGATORIO);
             return;
         }
         String texto = numero.strip();
         if (!SOLO_CIFRAS.matcher(texto).matches()) {
-            errores.anadir("numero", CodigoError.SOLO_NUMEROS);
+            errores.anadir(CAMPO_NUMERO, CodigoError.SOLO_NUMEROS);
         } else if (texto.length() > LONGITUD_NUMERO) {
-            errores.anadir("numero", CodigoError.LONGITUD_EXCESIVA);
+            errores.anadir(CAMPO_NUMERO, CodigoError.LONGITUD_EXCESIVA);
         }
     }
 

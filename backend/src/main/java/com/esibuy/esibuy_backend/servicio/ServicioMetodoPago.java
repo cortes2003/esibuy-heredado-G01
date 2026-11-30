@@ -36,6 +36,7 @@ public class ServicioMetodoPago {
     private static final String PATRON_NUMERO = "\\d{12,19}";
     private static final String PATRON_CADUCIDAD = "(0[1-9]|1[0-2])/\\d{2}";
     private static final String PATRON_CVV = "\\d{3,4}";
+    private static final String PATRON_MOVIL = "[67]\\d{8}";
     private static final int LONGITUD_MAXIMA_CORREO = 254;
     private static final String PATRON_USUARIO_CORREO = "[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+";
     private static final String PATRON_ETIQUETA_DOMINIO = "[A-Za-z0-9-]+";
@@ -81,7 +82,7 @@ public class ServicioMetodoPago {
         if (datos.correo() != null || datos.telefono() != null) {
             throw new MetodoPagoInvalidoException("Los campos no corresponden al metodo elegido");
         }
-        String titular = datos.titular() == null ? "" : datos.titular().trim();
+        String titular = recortado(datos.titular());
         if (titular.isEmpty() || titular.length() > LONGITUD_MAXIMA_TITULAR) {
             throw new MetodoPagoInvalidoException("Indica el titular de la tarjeta");
         }
@@ -90,7 +91,7 @@ public class ServicioMetodoPago {
         if (!numero.matches(PATRON_NUMERO)) {
             throw new MetodoPagoInvalidoException("El numero de tarjeta debe tener entre 12 y 19 digitos");
         }
-        String caducidad = datos.caducidad() == null ? "" : datos.caducidad().trim();
+        String caducidad = recortado(datos.caducidad());
         if (!caducidad.matches(PATRON_CADUCIDAD)) {
             throw new MetodoPagoInvalidoException("La caducidad debe tener el formato MM/AA");
         }
@@ -98,13 +99,11 @@ public class ServicioMetodoPago {
             throw new MetodoPagoInvalidoException("La tarjeta esta caducada");
         }
         // El CVV se comprueba como en un pago normal, pero no se guarda nunca
-        String cvv = datos.cvv() == null ? "" : datos.cvv().trim();
+        String cvv = recortado(datos.cvv());
         if (!cvv.matches(PATRON_CVV)) {
             throw new MetodoPagoInvalidoException("El CVV debe tener 3 o 4 digitos");
         }
-        if (repositorio.contarPorCliente(new ObjectId(idCliente)) >= MAXIMO_POR_CLIENTE) {
-            throw new MetodoPagoInvalidoException("Como maximo puedes guardar " + MAXIMO_POR_CLIENTE + " metodos de pago");
-        }
+        comprobarMaximo(idCliente);
         String ultimosDigitos = numero.substring(numero.length() - 4);
         String id = new ObjectId().toHexString();
         MetodoPago nueva = new MetodoPago(id, idCliente, titular, ultimosDigitos, caducidad, Instant.now(reloj),
@@ -124,25 +123,12 @@ public class ServicioMetodoPago {
         if (datos.numeroTarjeta() != null || datos.cvv() != null || datos.caducidad() != null || datos.titular() != null) {
             throw new MetodoPagoInvalidoException("Los campos no corresponden al metodo elegido");
         }
-        String contacto;
-        String descripcion;
-        if (datos.tipo() == com.esibuy.esibuy_backend.modelo.TipoMetodoPago.PAYPAL) {
-            contacto = datos.correo() == null ? "" : datos.correo().trim();
-            if (datos.telefono() != null || !esCorreoValido(contacto)) {
-                throw new MetodoPagoInvalidoException("Indica un correo PayPal valido");
-            }
-            descripcion = "PayPal " + contacto.charAt(0) + "***@" + contacto.charAt(contacto.indexOf('@') + 1) + "***";
-        } else {
-            contacto = datos.telefono() == null ? "" : datos.telefono().replace(" ", "");
-            if (contacto.startsWith("+34")) contacto = contacto.substring(3);
-            if (datos.correo() != null || !contacto.matches("[67][0-9]{8}")) {
-                throw new MetodoPagoInvalidoException("Indica un movil español de nueve cifras que empiece por 6 o 7");
-            }
-            descripcion = "Bizum *** *** " + contacto.substring(6);
-        }
-        if (repositorio.contarPorCliente(new ObjectId(cliente)) >= MAXIMO_POR_CLIENTE) {
-            throw new MetodoPagoInvalidoException("Como maximo puedes guardar " + MAXIMO_POR_CLIENTE + " metodos de pago");
-        }
+        boolean paypal = datos.tipo() == com.esibuy.esibuy_backend.modelo.TipoMetodoPago.PAYPAL;
+        String contacto = paypal ? correoPaypal(datos) : telefonoBizum(datos);
+        String descripcion = paypal
+                ? "PayPal " + contacto.charAt(0) + "***@" + contacto.charAt(contacto.indexOf('@') + 1) + "***"
+                : "Bizum *** *** " + contacto.substring(6);
+        comprobarMaximo(cliente);
         String id = new ObjectId().toHexString();
         MetodoPago nuevo = MetodoPago.contacto(id, cliente, datos.tipo(),
                 contactos.cifrar(contacto, datos.tipo() + ":" + id), descripcion, reloj.instant());
@@ -150,6 +136,36 @@ public class ServicioMetodoPago {
             return aDTO(repositorio.save(nuevo));
         } catch (DataAccessException e) {
             throw new ServicioNoDisponibleException(null);
+        }
+    }
+
+    private static String correoPaypal(MetodoPagoAltaDTO datos) {
+        String correo = recortado(datos.correo());
+        if (datos.telefono() != null || !esCorreoValido(correo)) {
+            throw new MetodoPagoInvalidoException("Indica un correo PayPal valido");
+        }
+        return correo;
+    }
+
+    // Movil español, con o sin espacios y prefijo +34
+    private static String telefonoBizum(MetodoPagoAltaDTO datos) {
+        String telefono = datos.telefono() == null ? "" : datos.telefono().replace(" ", "");
+        if (telefono.startsWith("+34")) {
+            telefono = telefono.substring(3);
+        }
+        if (datos.correo() != null || !telefono.matches(PATRON_MOVIL)) {
+            throw new MetodoPagoInvalidoException("Indica un movil español de nueve cifras que empiece por 6 o 7");
+        }
+        return telefono;
+    }
+
+    private static String recortado(String valor) {
+        return valor == null ? "" : valor.trim();
+    }
+
+    private void comprobarMaximo(String idCliente) {
+        if (repositorio.contarPorCliente(new ObjectId(idCliente)) >= MAXIMO_POR_CLIENTE) {
+            throw new MetodoPagoInvalidoException("Como maximo puedes guardar " + MAXIMO_POR_CLIENTE + " metodos de pago");
         }
     }
 
