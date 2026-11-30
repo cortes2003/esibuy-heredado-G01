@@ -31,7 +31,7 @@ import com.esibuy.esibuy_backend.util.RelojMutable;
  *
  * El desafio vive en la sesion HTTP, en memoria como el resto de la sesion: sin tablas ni campos nuevos en la base de datos.
  * Lo esencial es que NO concede nada: la sesion con un desafio pendiente no tiene contexto de seguridad ni los atributos
- * de una sesion autenticada, asi que para el resto de la aplicacion sigue siendo anonima (401 en /me y en todo lo
+ * de una sesion autenticada, asi que para el resto de la aplicacion sigue siendo anonima (401 en /me y en cualquier ruta
  * protegido). Caduca a los 5 minutos exactos y se descarta al quinto codigo fallido. Si el primer paso se repite, el desafio
  * se sustituye y los intentos vuelven a cero: lo acota el limite por cuenta del segundo factor (10 fallos en 15 minutos),
  * que no depende de la sesion.

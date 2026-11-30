@@ -88,6 +88,8 @@ export class IndicadorAlertas {
           }
         });
       },
+      // El servicio ya muestra el aviso: aquí solo se evita que el error quede sin capturar
+      error: () => undefined,
     });
   }
 
@@ -98,6 +100,8 @@ export class IndicadorAlertas {
           this.cerrarBoton()?.nativeElement.focus();
         });
       },
+      // El servicio ya muestra el aviso: aquí solo se evita que el error quede sin capturar
+      error: () => undefined,
     });
   }
 

@@ -21,7 +21,7 @@
     }
 
     @if (exito()) {
-      <div class="aviso aviso-exito" role="status">{{ exito() }}</div>
+      <div class="aviso aviso-exito" aria-live="polite" aria-atomic="true">{{ exito() }}</div>
     }
 
     @if (errorEliminar()) {

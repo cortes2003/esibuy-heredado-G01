@@ -1,5 +1,7 @@
 package com.esibuy.esibuy_backend.integracion;
 
+import static org.awaitility.Awaitility.await;
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -49,7 +51,7 @@ import com.mongodb.client.model.Filters;
  *    no se puede entrar a nada protegido (401). Solo configurando el 2FA (QR y primer codigo) y el 3FA (codigo del correo) y
  *    completando se obtiene la sesion; despues, el login pide los dos factores, en orden, y solo asi da sesion.
  *  - Quien ya tenia el 2FA pero no el 3FA pasa primero por el codigo de su aplicacion; configurar el 3FA no se lo salta.
- *  - Sin configuracion pendiente, las operaciones de configuracion son un 401; y no se puede completar sin tener todo (409).
+ *  - Sin configuracion pendiente, las operaciones de configuracion son un 401; y no se puede completar sin tenerlos completos (409).
  *  - Un CLIENTE activa y desactiva el 3FA desde su perfil (contrasena + codigo del correo) y el 2FA (contrasena + codigo);
  *    un ADMIN no puede desactivar ninguno (409), aunque llame a la API directamente.
  */
@@ -171,12 +173,8 @@ class ConfiguracionFactoresIntegracionMongoTest extends IntegracionLoginBase {
      * n-esimo. Los avisos (2FA activado, 3FA activado...) no llevan ningun codigo y no cuentan.
      */
     private String ultimoCodigoDelCorreo(int n) throws Exception {
-        long limite = System.currentTimeMillis() + 5000;
+        await().atMost(Duration.ofSeconds(5)).pollInterval(Duration.ofMillis(25)).until(() -> codigosRecibidos().size() >= n);
         List<String> codigos = codigosRecibidos();
-        while (codigos.size() < n && System.currentTimeMillis() < limite) {
-            Thread.sleep(25);
-            codigos = codigosRecibidos();
-        }
         assertThat(codigos).as("correos con codigo recibidos").hasSizeGreaterThanOrEqualTo(n);
         return codigos.get(n - 1);
     }
@@ -243,7 +241,7 @@ class ConfiguracionFactoresIntegracionMongoTest extends IntegracionLoginBase {
         assertThat((Boolean) JsonPath.read(cuerpoDe(estado), "$.faltaDosFactores")).isTrue();
         assertThat((Boolean) JsonPath.read(cuerpoDe(estado), "$.faltaTercerFactor")).isTrue();
 
-        // Sin tenerlo todo no se puede completar
+        // Sin tenerlos completos no se puede completar
         assertThat(enviar("/api/auth/configuracion-factores/completar", sesion, null).getResponse().getStatus()).isEqualTo(409);
 
         DosFactoresConfigurados dosFactores = configurarDosFactores(sesion);
@@ -403,7 +401,7 @@ class ConfiguracionFactoresIntegracionMongoTest extends IntegracionLoginBase {
 
         assertThat(intento.getResponse().getStatus()).isEqualTo(400);
         assertThat((String) JsonPath.read(cuerpoDe(intento), "$.errores.contrasena[0]")).isEqualTo("CONTRASENA_INCORRECTA");
-        Thread.sleep(150);
+        await().during(Duration.ofMillis(150)).atMost(Duration.ofSeconds(2)).until(() -> correo.recibidos.isEmpty());
         assertThat(correo.recibidos).isEmpty();
     }
 

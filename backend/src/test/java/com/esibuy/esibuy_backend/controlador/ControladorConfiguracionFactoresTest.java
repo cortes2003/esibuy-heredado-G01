@@ -44,7 +44,7 @@ import com.esibuy.esibuy_backend.servicio.ServicioConfiguracionFactores;
 
 /**
  * HU-14, T14.5: las respuestas HTTP de la configuracion forzada de factores. Casos CP-3FA-151 a CP-3FA-160. Seguridad, CSRF y
- * ManejadorExcepciones reales; el servicio, mockeado. Sin configuracion pendiente todo es un 401; el codigo en la URL se
+ * ManejadorExcepciones reales; el servicio, mockeado. Sin configuracion pendiente la respuesta es un 401; el codigo en la URL se
  * rechaza; y solo completar crea la sesion definitiva (o pide el codigo del login).
  */
 @WebMvcTest(ControladorConfiguracionFactores.class)

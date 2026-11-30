@@ -27,7 +27,7 @@ describe('EstadisticasVendedor', () => {
   afterEach(() => http.verify());
 
   it('muestra la carga y respeta el orden de las dos listas que devuelve el GET', () => {
-    expect(pantalla.querySelector('[role="status"]')?.textContent).toContain('Cargando');
+    expect(pantalla.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain('Cargando');
     const productos = Array.from({ length: 10 }, (_, i) => ({
       idProducto: String(i + 1),
       nombre: 'Producto ' + (i + 1),
@@ -78,7 +78,7 @@ describe('EstadisticasVendedor', () => {
     http.expectOne(URL).flush({ masVendidos: [], menosVendidos: [] });
     fixture.detectChanges();
 
-    expect(pantalla.querySelector('[role="status"]')?.textContent).toContain(
+    expect(pantalla.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain(
       'Todavía no tienes ventas registradas.',
     );
     expect(pantalla.querySelector('table')).toBeNull();
@@ -91,7 +91,7 @@ describe('EstadisticasVendedor', () => {
     });
     fixture.detectChanges();
 
-    expect(pantalla.querySelector('[role="status"]')?.textContent).toContain('no tienes ventas');
+    expect(pantalla.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain('no tienes ventas');
     const tablas = pantalla.querySelectorAll('table');
     expect(tablas[1].querySelector('tbody tr')?.textContent).toContain('Producto sin ventas');
     expect(tablas[1].querySelector('.unidades')?.textContent?.trim()).toBe('0');
@@ -110,7 +110,7 @@ describe('EstadisticasVendedor', () => {
 
     pantalla.querySelector('button')?.click();
     fixture.detectChanges();
-    expect(pantalla.querySelector('[role="status"]')?.textContent).toContain('Cargando');
+    expect(pantalla.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain('Cargando');
     http.expectOne(URL).flush({ masVendidos: [], menosVendidos: [] });
   });
 });

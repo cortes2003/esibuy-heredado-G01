@@ -32,7 +32,6 @@ import com.esibuy.esibuy_backend.dto.UsuarioDTO;
 import com.esibuy.esibuy_backend.excepcion.CodigoError;
 import com.esibuy.esibuy_backend.excepcion.OperacionNoPermitidaException;
 import com.esibuy.esibuy_backend.excepcion.RegistroNoCompletadoException;
-import com.esibuy.esibuy_backend.excepcion.ServicioNoDisponibleException;
 import com.esibuy.esibuy_backend.excepcion.UsuarioConProductosException;
 import com.esibuy.esibuy_backend.excepcion.UsuarioNoEncontradoException;
 import com.esibuy.esibuy_backend.modelo.EstadoUsuario;
@@ -60,8 +59,6 @@ public class ServicioGestionUsuarios {
     private static final String CAMPO_TELEFONO = "telefono";
     private static final String CAMPO_SEDE = "sede";
     private static final String CAMPO_AVATAR = "avatar";
-    private static final String CAMPO_CONTRASENA = "contrasena";
-    private static final String CAMPO_REPETIR_CONTRASENA = "repetirContrasena";
     private static final String CAMPO_CATEGORIA_PRINCIPAL = "categoriaPrincipalId";
     private static final String CAMPO_FECHA_NACIMIENTO = "fechaNacimiento";
     private static final String CAMPO_NOMBRE_COMERCIAL = "nombreComercial";
@@ -116,7 +113,7 @@ public class ServicioGestionUsuarios {
         errores.lanzarSiHay();
 
         ErroresValidacion erroresExternos = new ErroresValidacion();
-        comprobarDominioEmail(datos.email(), erroresExternos);
+        ValidacionAlta.comprobarDominioEmail(validadorDominioEmail, datos.email(), erroresExternos);
         erroresExternos.lanzarSiHay();
 
         PerfilUsuario perfil = PerfilUsuario.builder()
@@ -240,16 +237,17 @@ public class ServicioGestionUsuarios {
         erroresExternos.lanzarSiHay();
 
         // 6) Actualizar y guardar
-        usuario.actualizarDatosPersonales(
-                nombre,
-                apellidos,
-                dni,
-                telefono,
-                sede,
-                fechaNacimiento,
-                nombreComercial,
-                categoriaPrincipalId,
-                avatar);
+        usuario.actualizarDatosPersonales(PerfilUsuario.builder()
+                .nombre(nombre)
+                .apellidos(apellidos)
+                .dni(dni)
+                .telefono(telefono)
+                .sede(sede)
+                .fechaNacimiento(fechaNacimiento)
+                .nombreComercial(nombreComercial)
+                .categoriaPrincipalId(categoriaPrincipalId)
+                .avatarUrl(avatar)
+                .build());
 
         Usuario guardado = repositorioUsuario.save(usuario);
 
@@ -313,31 +311,10 @@ public class ServicioGestionUsuarios {
         if (datos.avatar() != null && !catalogoAvatares.esAvatarValido(datos.avatar())) {
             errores.anadir(CAMPO_AVATAR, CodigoError.AVATAR_NO_PERMITIDO);
         }
-        validarContrasena(datos, errores);
+        ValidacionAlta.validarContrasena(validadorContrasena,
+                new DatosPersonalesContrasena(datos.nombre(), datos.apellidos(), datos.email(), null),
+                datos.contrasena(), datos.repetirContrasena(), errores);
         return errores;
-    }
-
-    private void validarContrasena(DatosAdministrador datos, ErroresValidacion errores) {
-        DatosPersonalesContrasena datosPersonales =
-                new DatosPersonalesContrasena(datos.nombre(), datos.apellidos(), datos.email(), null);
-        errores.anadirTodos(CAMPO_CONTRASENA, validadorContrasena.validar(datos.contrasena(), datosPersonales));
-        // Comparacion exacta (tras NFC): una diferencia solo de mayusculas tambien cuenta (CP-PWD-14)
-        if (datos.contrasena() != null && !datos.contrasena().equals(datos.repetirContrasena())) {
-            errores.anadir(CAMPO_REPETIR_CONTRASENA, CodigoError.CONTRASENAS_NO_COINCIDEN);
-        }
-    }
-
-    // Si el servicio de dominios falla, se aborta el alta con un error controlado (CP-REG-25).
-    private void comprobarDominioEmail(String email, ErroresValidacion errores) {
-        boolean dominioValido;
-        try {
-            dominioValido = validadorDominioEmail.tieneDominioValido(email);
-        } catch (RuntimeException e) {
-            throw new ServicioNoDisponibleException(e);
-        }
-        if (!dominioValido) {
-            errores.anadir(CAMPO_EMAIL, CodigoError.DOMINIO_EMAIL_INEXISTENTE);
-        }
     }
 
     /* helpers */

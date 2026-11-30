@@ -75,7 +75,7 @@ import jakarta.servlet.http.HttpSession;
  *  - POST /api/2fa/activacion                 {contrasena} -> 200 {uri, secreto}
  *  - POST /api/2fa/activacion/confirmar       {codigo} -> 200 {codigosRecuperacion: [...]}
  *  - POST /api/2fa/codigos-recuperacion       {contrasena, codigo} -> 200 {codigosRecuperacion: [...]}
- *  - Cuelgan de /api/2fa y no de /api/auth: todo /api/auth permite POST anonimo, y estas operaciones exigen sesion
+ *  - Cuelgan de /api/2fa y no de /api/auth: cualquier ruta de /api/auth permite POST anonimo, y estas operaciones exigen sesion
  *    (401 sin ella), ademas de token CSRF (403 sin el). El usuario es siempre el de la sesion: el cuerpo nunca lleva su id
  *    (un campo desconocido es un 400), asi que nadie puede tocar el 2FA de otro.
  *  - Tras activar o regenerar los codigos con exito, la sesion se RENUEVA: se invalida la actual y se crea una

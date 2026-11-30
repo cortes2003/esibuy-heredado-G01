@@ -287,7 +287,7 @@ class ServicioConfiguracionFactoresTest {
     void completar_leeLosFactoresDeLaBaseDeDatos_noDeLoQueDiganLasMarcas() { // CP-3FA-144
         conConfiguracion(true);
         gestor.marcarTercerFactorSuperado(peticion);
-        // Las marcas dicen que todo esta superado, pero la cuenta no tiene el 3FA guardado
+        // Las marcas dicen que esta superado, pero la cuenta no tiene el 3FA guardado
         dadaLaCuenta(cuenta(Rol.ADMIN, true, false));
 
         assertThrows(OperacionNoPermitidaException.class, () -> servicio.completar(peticion, CONTEXTO));

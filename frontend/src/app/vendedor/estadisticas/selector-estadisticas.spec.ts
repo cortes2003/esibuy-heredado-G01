@@ -81,7 +81,7 @@ describe('CP-EST-12 / CP-EST-13 · Navegación de estadísticas', () => {
     await pulsar(`app-selector-estadisticas a[href="${RUTA}/valoraciones"]`);
     expect(router.url).toBe(RUTA + '/valoraciones');
     expect(pantalla.querySelector('h1')?.textContent).toContain('Estadísticas de valoraciones');
-    expect(pantalla.querySelector('[role="status"]')?.textContent).toContain('Cargando');
+    expect(pantalla.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain('Cargando');
     http.expectOne({ method: 'GET', url: API + '/valoraciones' }).flush({
       mejorValorados: [],
       peorValorados: [],
@@ -90,7 +90,7 @@ describe('CP-EST-12 / CP-EST-13 · Navegación de estadísticas', () => {
       productosValorados: 0,
     });
     fixture.detectChanges();
-    expect(pantalla.querySelector('[role="status"]')?.textContent).toContain(
+    expect(pantalla.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain(
       'Todavía no tienes productos valorados',
     );
     expect(pantalla.querySelector('.grafico')).toBeNull();

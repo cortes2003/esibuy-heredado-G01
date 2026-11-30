@@ -126,7 +126,7 @@ public class ServicioDosFactores {
         Instant ahora = reloj.instant();
         byte[] secreto = totp.nuevoSecreto();
         String cifrado = protegido(() -> cifrador.cifrar(secreto, idUsuario));
-        if (!protegido(() -> repositorioDosFactores.guardarActivacionPendiente(idUsuario, cifrado, ahora))) {
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.guardarActivacionPendiente(idUsuario, cifrado, ahora)))) {
             throw new OperacionNoPermitidaException();
         }
         auditoria.registrarDosFactoresActivacionIniciada(contexto, usuario.getEmail(), idUsuario);
@@ -188,7 +188,7 @@ public class ServicioDosFactores {
         Instant ahora = reloj.instant();
         comprobarCodigo(usuario, codigo, ahora, contexto);
 
-        if (!protegido(() -> repositorioDosFactores.desactivar(idUsuario))) {
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.desactivar(idUsuario)))) {
             throw new OperacionNoPermitidaException();
         }
         cambioDeSeguridad(usuario, ahora);
@@ -210,7 +210,7 @@ public class ServicioDosFactores {
 
         List<String> codigos = generadorCodigos.nuevosCodigos(propiedades.codigosRecuperacion());
         List<String> hashes = codigos.stream().map(generadorCodigos::hash).toList();
-        if (!protegido(() -> repositorioDosFactores.reemplazarCodigosRecuperacion(idUsuario, hashes))) {
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.reemplazarCodigosRecuperacion(idUsuario, hashes)))) {
             throw new OperacionNoPermitidaException();
         }
         cambioDeSeguridad(usuario, ahora);
@@ -295,7 +295,7 @@ public class ServicioDosFactores {
     }
 
     private void comprobarContrasena(Usuario usuario, String contrasena, ContextoPeticion contexto) {
-        if (!protegido(() -> codificador.matches(contrasena, usuario.getPasswordHash()))) {
+        if (!Boolean.TRUE.equals(protegido(() -> codificador.matches(contrasena, usuario.getPasswordHash())))) {
             limitador.registrarFallo(usuario.getId(), contexto.ip());
             auditoria.registrarDosFactoresFallido(contexto, usuario.getEmail(), usuario.getId(),
                     MotivoFalloDosFactores.CONTRASENA_INCORRECTA);
@@ -313,7 +313,7 @@ public class ServicioDosFactores {
         String recuperacion = GeneradorCodigosRecuperacion.normalizar(codigo);
         if (recuperacion != null) {
             String hash = generadorCodigos.hash(recuperacion);
-            if (!protegido(() -> repositorioDosFactores.consumirCodigoRecuperacion(id, hash, ahora))) {
+            if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.consumirCodigoRecuperacion(id, hash, ahora)))) {
                 throw rechazoDelCodigo(usuario, contexto, MotivoFalloDosFactores.CODIGO_INCORRECTO);
             }
             auditoria.registrarDosFactoresCodigoRecuperacionUsado(contexto, usuario.getEmail(), id,
@@ -325,7 +325,7 @@ public class ServicioDosFactores {
         if (paso.isEmpty()) {
             throw rechazoDelCodigo(usuario, contexto, MotivoFalloDosFactores.CODIGO_INCORRECTO);
         }
-        if (!protegido(() -> repositorioDosFactores.registrarPasoAceptado(id, paso.getAsLong()))) {
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.registrarPasoAceptado(id, paso.getAsLong())))) {
             // El codigo es correcto pero otra peticion ya lo gasto: al cliente le llega como incorrecto
             throw rechazoDelCodigo(usuario, contexto, MotivoFalloDosFactores.CODIGO_REUTILIZADO);
         }

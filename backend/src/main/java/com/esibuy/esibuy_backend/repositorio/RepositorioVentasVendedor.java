@@ -27,6 +27,14 @@ import com.esibuy.esibuy_backend.modelo.Usuario;
 @Repository
 public class RepositorioVentasVendedor {
 
+    private static final String UNIDADES_VENDIDAS = "unidadesVendidas";
+    private static final String ETAPA_PROYECTAR = "$project";
+    private static final String CAMPO_ID_PRODUCTO = "idProducto";
+    private static final String A_TEXTO = "$toString";
+    private static final String CAMPO_NOMBRE = "nombre";
+    private static final String PRODUCTO = "producto";
+    private static final String VENDEDOR = "vendedor";
+
     private final MongoTemplate mongo;
 
     public RepositorioVentasVendedor(MongoTemplate mongo) {
@@ -40,28 +48,28 @@ public class RepositorioVentasVendedor {
         etapas.addAll(agruparVentas("$lineas.idProducto", "_id"));
         etapas.addAll(List.<AggregationOperation>of(
                 match(Criteria.where("producto.idVendedor").is(idVendedor)),
-                match(Criteria.where("unidadesVendidas").gt(0)),
-                contexto -> new Document("$project", new Document("_id", 0)
-                        .append("idProducto", new Document("$toString", "$_id"))
-                        .append("nombre", "$producto.nombre")
-                        .append("unidadesVendidas", 1))));
+                match(Criteria.where(UNIDADES_VENDIDAS).gt(0)),
+                contexto -> new Document(ETAPA_PROYECTAR, new Document("_id", 0)
+                        .append(CAMPO_ID_PRODUCTO, new Document(A_TEXTO, "$_id"))
+                        .append(CAMPO_NOMBRE, "$producto.nombre")
+                        .append(UNIDADES_VENDIDAS, 1))));
 
         if (orden == Sort.Direction.ASC) {
             // El catalogo aporta una fila con cero por producto. Sumarla conserva las ventas reales.
             etapas.add(contexto -> new Document("$unionWith", new Document("coll", catalogo)
                     .append("pipeline", List.of(
                             new Document("$match", new Document("idVendedor", idVendedor)),
-                            new Document("$project", new Document("_id", 0)
-                                    .append("idProducto", new Document("$toString", "$_id"))
-                                    .append("nombre", 1)
-                                    .append("unidadesVendidas", new Document("$literal", 0L)))))));
+                            new Document(ETAPA_PROYECTAR, new Document("_id", 0)
+                                    .append(CAMPO_ID_PRODUCTO, new Document(A_TEXTO, "$_id"))
+                                    .append(CAMPO_NOMBRE, 1)
+                                    .append(UNIDADES_VENDIDAS, new Document("$literal", 0L)))))));
             etapas.add(contexto -> new Document("$group", new Document("_id", "$idProducto")
-                    .append("idProducto", new Document("$first", "$idProducto"))
-                    .append("nombre", new Document("$first", "$nombre"))
-                    .append("unidadesVendidas", new Document("$sum", "$unidadesVendidas"))));
+                    .append(CAMPO_ID_PRODUCTO, new Document("$first", "$idProducto"))
+                    .append(CAMPO_NOMBRE, new Document("$first", "$nombre"))
+                    .append(UNIDADES_VENDIDAS, new Document("$sum", "$unidadesVendidas"))));
         }
 
-        etapas.add(sort(orden, "unidadesVendidas"));
+        etapas.add(sort(orden, UNIDADES_VENDIDAS));
         etapas.add(limit(maximo));
         Aggregation consulta = newAggregation(etapas);
 
@@ -72,24 +80,24 @@ public class RepositorioVentasVendedor {
         var etapas = new ArrayList<AggregationOperation>();
         etapas.add(match(pedidosNoCancelados()));
         etapas.addAll(agruparVentas(
-                new Document("producto", "$lineas.idProducto").append("vendedor", "$idVendedor"),
+                new Document(PRODUCTO, "$lineas.idProducto").append(VENDEDOR, "$idVendedor"),
                 "_id.producto"));
         etapas.addAll(List.<AggregationOperation>of(
                 contexto -> new Document("$match", new Document("$expr",
                         new Document("$eq", List.of("$_id.vendedor", "$producto.idVendedor")))),
-                match(Criteria.where("unidadesVendidas").gt(0)),
-                sort(Sort.Direction.DESC, "unidadesVendidas"),
+                match(Criteria.where(UNIDADES_VENDIDAS).gt(0)),
+                sort(Sort.Direction.DESC, UNIDADES_VENDIDAS),
                 limit(10),
-                lookup(mongo.getCollectionName(Usuario.class), "_id.vendedor", "_id", "vendedor"),
-                unwind("vendedor", true),
-                contexto -> new Document("$project", new Document("_id", 0)
-                        .append("idProducto", new Document("$toString", "$_id.producto"))
-                        .append("nombre", "$producto.nombre")
+                lookup(mongo.getCollectionName(Usuario.class), "_id.vendedor", "_id", VENDEDOR),
+                unwind(VENDEDOR, true),
+                contexto -> new Document(ETAPA_PROYECTAR, new Document("_id", 0)
+                        .append(CAMPO_ID_PRODUCTO, new Document(A_TEXTO, "$_id.producto"))
+                        .append(CAMPO_NOMBRE, "$producto.nombre")
                         .append("nombreVendedor", new Document("$ifNull", List.of(
                                 new Document("$cond", List.of(
                                         new Document("$eq", List.of("$vendedor.perfil.nombreComercial", "")),
                                         "Vendedor", "$vendedor.perfil.nombreComercial")), "Vendedor")))
-                        .append("unidadesVendidas", 1))));
+                        .append(UNIDADES_VENDIDAS, 1))));
         return mongo.aggregate(newAggregation(etapas), mongo.getCollectionName(Pedido.class), VentaGlobal.class)
                 .getMappedResults();
     }
@@ -102,9 +110,9 @@ public class RepositorioVentasVendedor {
         return List.of(
                 unwind("lineas"),
                 contexto -> new Document("$group", new Document("_id", claveProducto)
-                        .append("unidadesVendidas", new Document("$sum", new Document("$toLong", "$lineas.cantidad")))),
-                lookup(mongo.getCollectionName(Producto.class), referenciaProducto, "_id", "producto"),
-                unwind("producto"));
+                        .append(UNIDADES_VENDIDAS, new Document("$sum", new Document("$toLong", "$lineas.cantidad")))),
+                lookup(mongo.getCollectionName(Producto.class), referenciaProducto, "_id", PRODUCTO),
+                unwind(PRODUCTO));
     }
 
     public record VentaGlobal(String idProducto, String nombre, String nombreVendedor, long unidadesVendidas) {

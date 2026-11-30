@@ -14,7 +14,7 @@
       <div class="campo-grupo">
         <label class="campo" for="destinatario">Destinatario</label>
         <span class="entrada">
-          <input id="destinatario" formControlName="destinatario" autocomplete="name" maxlength="100"
+          <input type="text" id="destinatario" formControlName="destinatario" autocomplete="name" maxlength="100"
                  [attr.aria-invalid]="invalido('destinatario')" aria-describedby="error-destinatario" />
         </span>
         @if (mensaje('destinatario'); as texto) {
@@ -26,7 +26,7 @@
         <div class="campo-grupo">
           <label class="campo" for="calle">Calle</label>
           <span class="entrada">
-            <input id="calle" formControlName="calle" autocomplete="address-line1" maxlength="100"
+            <input type="text" id="calle" formControlName="calle" autocomplete="address-line1" maxlength="100"
                    [attr.aria-invalid]="invalido('calle')" aria-describedby="error-calle" />
           </span>
           @if (mensaje('calle'); as texto) {
@@ -50,7 +50,7 @@
         <div class="campo-grupo">
           <label class="campo" for="pisoPuerta">Piso y puerta <span class="opcional">(opcional)</span></label>
           <span class="entrada">
-            <input id="pisoPuerta" formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30"
+            <input type="text" id="pisoPuerta" formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30"
                    [attr.aria-invalid]="invalido('pisoPuerta')" aria-describedby="error-piso" />
           </span>
           @if (mensaje('pisoPuerta'); as texto) {
@@ -61,7 +61,7 @@
         <div class="campo-grupo">
           <label class="campo" for="codigoPostal">Código postal</label>
           <span class="entrada">
-            <input id="codigoPostal" formControlName="codigoPostal" inputmode="numeric" autocomplete="postal-code" maxlength="5"
+            <input type="text" id="codigoPostal" formControlName="codigoPostal" inputmode="numeric" autocomplete="postal-code" maxlength="5"
                    [attr.aria-invalid]="invalido('codigoPostal')" aria-describedby="error-cp" />
           </span>
           @if (mensaje('codigoPostal'); as texto) {
@@ -72,7 +72,7 @@
         <div class="campo-grupo">
           <label class="campo" for="ciudad">Ciudad</label>
           <span class="entrada">
-            <input id="ciudad" formControlName="ciudad" autocomplete="address-level2" maxlength="80"
+            <input type="text" id="ciudad" formControlName="ciudad" autocomplete="address-level2" maxlength="80"
                    [attr.aria-invalid]="invalido('ciudad')" aria-describedby="error-ciudad" />
           </span>
           @if (mensaje('ciudad'); as texto) {
@@ -83,7 +83,7 @@
         <div class="campo-grupo">
           <label class="campo" for="provincia">Provincia</label>
           <span class="entrada">
-            <input id="provincia" formControlName="provincia" autocomplete="address-level1" maxlength="80"
+            <input type="text" id="provincia" formControlName="provincia" autocomplete="address-level1" maxlength="80"
                    [attr.aria-invalid]="invalido('provincia')" aria-describedby="error-provincia" />
           </span>
           @if (mensaje('provincia'); as texto) {

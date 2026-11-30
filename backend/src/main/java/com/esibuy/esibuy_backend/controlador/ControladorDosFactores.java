@@ -29,7 +29,7 @@ import jakarta.servlet.http.HttpSession;
 
 /*
  * Segundo factor (TOTP) de la cuenta de la sesion: consultar el estado, activarlo y regenerar los codigos de
- * recuperacion. Cuelga de /api/2fa y no de /api/auth: todo POST de /api/auth es publico y estas operaciones exigen sesion
+ * recuperacion. Cuelga de /api/2fa y no de /api/auth: cualquier POST de /api/auth es publico y estas operaciones exigen sesion
  * (401 sin ella) y token CSRF. La cuenta es siempre la de la sesion (el principal es su id): nunca se recibe por parametro,
  * asi que nadie puede tocar el 2FA de otro. Los errores los traduce {@link ManejadorExcepciones}. Tests:
  * ControladorDosFactoresTest.

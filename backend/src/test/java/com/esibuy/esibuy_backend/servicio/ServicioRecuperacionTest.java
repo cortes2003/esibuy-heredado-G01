@@ -249,7 +249,7 @@ class ServicioRecuperacionTest {
         verify(auditoria).registrarRecuperacionSolicitada(CONTEXTO, EMAIL, ID_USUARIO);
         assertThat(tareasPendientes).isNotEmpty();
 
-        // y al ejecutarse la tarea, ocurre todo
+        // y al ejecutarse la tarea, ocurre el resto
         tareasPendientes.forEach(Runnable::run);
         verify(tokens).emitir(ID_USUARIO);
         assertThat(enviados).hasSize(1);

@@ -1,7 +1,7 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
 // Réplica en el navegador de las reglas del backend, solo para avisar antes de enviar: el servidor
-// vuelve a validar todo y es quien decide. Los errores usan los mismos códigos que devuelve el backend
+// vuelve a validar los datos y es quien decide. Los errores usan los mismos códigos que devuelve el backend
 // (OBLIGATORIO, FORMATO_INVALIDO...), así un fallo local y uno del servidor se muestran igual.
 
 export const LONGITUD_MAXIMA_TEXTO = 100;
@@ -14,10 +14,10 @@ export const EDAD_MAXIMA = 120;
 // Caracteres que el backend rechaza en nombres: se usan en XSS y en operadores NoSQL.
 const CARACTERES_PROHIBIDOS = /[<>{}$]/;
 const FORMATO_EMAIL = /^[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
-const FORMATO_TELEFONO = /^[0-9]{9}$/;
+const FORMATO_TELEFONO = /^\d{9}$/;
 
-const FORMATO_DNI = /^[0-9]{8}[A-Za-z]$/;
-const FORMATO_CIF = /^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$/i;
+const FORMATO_DNI = /^\d{8}[A-Za-z]$/;
+const FORMATO_CIF = /^[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]$/i;
 
 export function dniValido(permiteCif = false): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
@@ -44,7 +44,7 @@ export function dniValido(permiteCif = false): ValidatorFn {
 // Composición de la contraseña, igual que el backend: un dígito 0-9, una mayúscula y una minúscula (Unicode, con
 // acentos y la ñ) y un carácter especial, que es cualquier signo de puntuación o símbolo (un emoji cuenta; los
 // espacios no).
-const HAY_NUMERO = /[0-9]/;
+const HAY_NUMERO = /\d/;
 const HAY_MAYUSCULA = /\p{Lu}/u;
 const HAY_MINUSCULA = /\p{Ll}/u;
 const HAY_ESPECIAL = /[\p{P}\p{S}]/u;

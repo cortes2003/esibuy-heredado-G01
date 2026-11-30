@@ -2,7 +2,6 @@ package com.esibuy.esibuy_backend.integracion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.util.List;
 
 import org.bson.Document;
@@ -84,7 +83,7 @@ class RepositorioVentasVendedorMongoTest {
         String baseDatos = "ventas_servicio";
         try (var cliente = MongoClients.create(MONGO.getReplicaSetUrl(baseDatos))) {
             var mongo = new MongoTemplate(cliente, baseDatos);
-            var servicio = new ServicioEstadisticasVendedor(new RepositorioVentasVendedor(mongo), Clock.systemUTC());
+            var servicio = new ServicioEstadisticasVendedor(new RepositorioVentasVendedor(mongo));
             var vendedor = new ObjectId();
             String idVendedor = vendedor.toHexString();
 
@@ -119,7 +118,7 @@ class RepositorioVentasVendedorMongoTest {
         String baseDatos = "ventas_servicio_cancelaciones";
         try (var cliente = MongoClients.create(MONGO.getReplicaSetUrl(baseDatos))) {
             var mongo = new MongoTemplate(cliente, baseDatos);
-            var servicio = new ServicioEstadisticasVendedor(new RepositorioVentasVendedor(mongo), Clock.systemUTC());
+            var servicio = new ServicioEstadisticasVendedor(new RepositorioVentasVendedor(mongo));
             var vendedor = new ObjectId();
             var primero = guardarProducto(mongo, vendedor, "Producto A");
             var segundo = guardarProducto(mongo, vendedor, "Producto B");
@@ -144,7 +143,7 @@ class RepositorioVentasVendedorMongoTest {
         String baseDatos = "ventas_servicio_ausencia";
         try (var cliente = MongoClients.create(MONGO.getReplicaSetUrl(baseDatos))) {
             var mongo = new MongoTemplate(cliente, baseDatos);
-            var servicio = new ServicioEstadisticasVendedor(new RepositorioVentasVendedor(mongo), Clock.systemUTC());
+            var servicio = new ServicioEstadisticasVendedor(new RepositorioVentasVendedor(mongo));
             var vendedor = new ObjectId();
             String idVendedor = vendedor.toHexString();
 

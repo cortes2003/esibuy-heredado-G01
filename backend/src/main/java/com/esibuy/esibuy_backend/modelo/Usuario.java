@@ -1,7 +1,6 @@
 package com.esibuy.esibuy_backend.modelo;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
@@ -134,11 +133,8 @@ public class Usuario {
         this.estado = Objects.requireNonNull(nuevoEstado, "estado");
     }
 
-    public void actualizarDatosPersonales(String nombre, String apellidos, String dni, String telefono,
-                                          String sede, LocalDate fechaNacimiento, String nombreComercial,
-                                          String categoriaPrincipalId, String avatarUrl) {
-        perfil.actualizarDatosPersonales(nombre, apellidos, dni, telefono, sede,
-                fechaNacimiento, nombreComercial, categoriaPrincipalId, avatarUrl);
+    public void actualizarDatosPersonales(PerfilUsuario cambios) {
+        perfil.actualizarDatosPersonales(cambios);
     }
 
     /**

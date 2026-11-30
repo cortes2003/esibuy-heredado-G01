@@ -1,5 +1,7 @@
 package com.esibuy.esibuy_backend.integracion;
 
+import static org.awaitility.Awaitility.await;
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -330,12 +332,8 @@ class LoginPorRolIntegracionMongoTest extends IntegracionLoginBase {
     }
 
     private String ultimoCodigoDelCorreo() throws Exception {
-        long limite = System.currentTimeMillis() + 5000;
+        await().atMost(Duration.ofSeconds(5)).pollInterval(Duration.ofMillis(25)).until(() -> !codigosRecibidos().isEmpty());
         List<String> codigos = codigosRecibidos();
-        while (codigos.isEmpty() && System.currentTimeMillis() < limite) {
-            Thread.sleep(25);
-            codigos = codigosRecibidos();
-        }
         assertThat(codigos).as("correos con codigo").isNotEmpty();
         return codigos.get(codigos.size() - 1);
     }

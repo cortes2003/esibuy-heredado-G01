@@ -20,6 +20,10 @@ import com.mongodb.client.model.IndexOptions;
 
 @Service
 public class ServicioAlertasBajadaPrecio {
+
+    private static final String CAMPO_ID_CLIENTE = "idCliente";
+    private static final String CAMPO_ID_PRODUCTO = "idProducto";
+    private static final String CAMPO_ID_CAMBIO_PRECIO = "idCambioPrecio";
     public static final String INDICE_UNICO = "alertas_cliente_producto_cambio";
     private final ServicioDestinatariosBajadaPrecio destinatarios;
     private final MongoTemplate mongo;
@@ -50,8 +54,8 @@ public class ServicioAlertasBajadaPrecio {
     }
 
     private void asegurarIndice() {
-        Document clave = new Document("idCliente", 1).append("idProducto", 1).append("idCambioPrecio", 1);
-        Document parcial = new Document("idCambioPrecio", new Document("$type", "string"));
+        Document clave = new Document(CAMPO_ID_CLIENTE, 1).append(CAMPO_ID_PRODUCTO, 1).append(CAMPO_ID_CAMBIO_PRECIO, 1);
+        Document parcial = new Document(CAMPO_ID_CAMBIO_PRECIO, new Document("$type", "string"));
         var coleccion = mongo.getCollection("alertas");
         var existente = coleccion.listIndexes().into(new ArrayList<>()).stream()
                 .filter(indice -> clave.equals(indice.get("key"))).findFirst();
@@ -69,13 +73,13 @@ public class ServicioAlertasBajadaPrecio {
     private void guardarLote(List<Alerta> alertas) {
         BulkOperations lote = mongo.bulkOps(BulkOperations.BulkMode.UNORDERED, Alerta.class);
         for (Alerta alerta : alertas) {
-            Query clave = Query.query(Criteria.where("idCliente").is(new ObjectId(alerta.getIdCliente()))
-                    .and("idProducto").is(new ObjectId(alerta.getIdProducto()))
-                    .and("idCambioPrecio").is(alerta.getIdCambioPrecio()));
+            Query clave = Query.query(Criteria.where(CAMPO_ID_CLIENTE).is(new ObjectId(alerta.getIdCliente()))
+                    .and(CAMPO_ID_PRODUCTO).is(new ObjectId(alerta.getIdProducto()))
+                    .and(CAMPO_ID_CAMBIO_PRECIO).is(alerta.getIdCambioPrecio()));
             Update alta = new Update()
-                    .setOnInsert("idCliente", new ObjectId(alerta.getIdCliente()))
-                    .setOnInsert("idProducto", new ObjectId(alerta.getIdProducto()))
-                    .setOnInsert("idCambioPrecio", alerta.getIdCambioPrecio())
+                    .setOnInsert(CAMPO_ID_CLIENTE, new ObjectId(alerta.getIdCliente()))
+                    .setOnInsert(CAMPO_ID_PRODUCTO, new ObjectId(alerta.getIdProducto()))
+                    .setOnInsert(CAMPO_ID_CAMBIO_PRECIO, alerta.getIdCambioPrecio())
                     .setOnInsert("tipo", alerta.getTipo().name())
                     .setOnInsert("mensaje", alerta.getMensaje())
                     .setOnInsert("fecha", alerta.getFecha())

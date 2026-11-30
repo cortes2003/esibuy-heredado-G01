@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import com.esibuy.esibuy_backend.modelo.EstadoUsuario;
 import com.esibuy.esibuy_backend.modelo.Rol;
+import com.esibuy.esibuy_backend.modelo.Usuario;
 import com.esibuy.esibuy_backend.repositorio.RepositorioFavorito;
 import com.esibuy.esibuy_backend.repositorio.RepositorioListaProductos;
 import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
@@ -30,8 +31,7 @@ public class ServicioDestinatariosBajadaPrecio {
     public record Destinatario(String idCliente, double precioAnterior, double precioNuevo) { }
 
     public List<Destinatario> obtener(BajadaPrecioProducto cambio) {
-        if (cambio == null || cambio.idProducto() == null || !ObjectId.isValid(cambio.idProducto())
-                || !cambio.visible() || (!cambio.hayBajadaPara(false) && !cambio.hayBajadaPara(true))) {
+        if (!esAvisable(cambio)) {
             return List.of();
         }
 
@@ -49,22 +49,36 @@ public class ServicioDestinatariosBajadaPrecio {
 
         var destinatarios = new LinkedHashMap<String, Destinatario>();
         for (var usuario : usuarios.buscarClientesActivosPorIds(List.copyOf(candidatos))) {
-            if (usuario.getEstado() != EstadoUsuario.ACTIVO || usuario.getRoles() == null
-                    || usuario.getId() == null || !ObjectId.isValid(usuario.getId())
-                    || !candidatos.contains(new ObjectId(usuario.getId()))) {
-                continue;
+            if (esCandidatoActivo(usuario, candidatos) && leAfecta(usuario, cambio)) {
+                String id = new ObjectId(usuario.getId()).toHexString();
+                destinatarios.putIfAbsent(id, destinatario(id, usuario.getRoles().contains(Rol.PREMIUM), cambio));
             }
-            boolean premium = usuario.getRoles().contains(Rol.PREMIUM);
-            if ((!premium && !usuario.getRoles().contains(Rol.CLIENTE))
-                    || (cambio.soloPremium() && !premium) || !cambio.hayBajadaPara(premium)) {
-                continue;
-            }
-            String id = new ObjectId(usuario.getId()).toHexString();
-            destinatarios.putIfAbsent(id, new Destinatario(id,
-                    premium ? cambio.precioAnteriorPremium() : cambio.precioAnterior(),
-                    premium ? cambio.precioNuevoPremium() : cambio.precioNuevo()));
         }
         return List.copyOf(destinatarios.values());
+    }
+
+    private static boolean esAvisable(BajadaPrecioProducto cambio) {
+        return cambio != null && cambio.idProducto() != null && ObjectId.isValid(cambio.idProducto())
+                && cambio.visible() && (cambio.hayBajadaPara(false) || cambio.hayBajadaPara(true));
+    }
+
+    private static boolean esCandidatoActivo(Usuario usuario, Set<ObjectId> candidatos) {
+        return usuario.getEstado() == EstadoUsuario.ACTIVO && usuario.getRoles() != null
+                && usuario.getId() != null && ObjectId.isValid(usuario.getId())
+                && candidatos.contains(new ObjectId(usuario.getId()));
+    }
+
+    // Solo clientes; un producto solo premium no avisa al resto, y cada tipo de cliente ve su propio precio
+    private static boolean leAfecta(Usuario usuario, BajadaPrecioProducto cambio) {
+        boolean premium = usuario.getRoles().contains(Rol.PREMIUM);
+        boolean cliente = premium || usuario.getRoles().contains(Rol.CLIENTE);
+        return cliente && (premium || !cambio.soloPremium()) && cambio.hayBajadaPara(premium);
+    }
+
+    private static Destinatario destinatario(String id, boolean premium, BajadaPrecioProducto cambio) {
+        return premium
+                ? new Destinatario(id, cambio.precioAnteriorPremium(), cambio.precioNuevoPremium())
+                : new Destinatario(id, cambio.precioAnterior(), cambio.precioNuevo());
     }
 
     private static void anadirId(Set<ObjectId> ids, String id) {

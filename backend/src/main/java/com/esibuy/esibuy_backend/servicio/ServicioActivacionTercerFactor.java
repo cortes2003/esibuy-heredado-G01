@@ -22,7 +22,7 @@ public class ServicioActivacionTercerFactor extends ServicioTercerFactor {
             NotificadorCorreo notificador, PlantillasCorreo plantillas, AuditoriaSeguridad auditoria, Clock reloj,
             @Value("${esibuy.tercerfactor.espera-reenvio}") Duration esperaReenvio,
             @Value("${esibuy.tercerfactor.max-reenvios}") int maxReenvios) {
-        super(gestor, generador, notificador, plantillas::codigoTercerFactorCuenta, auditoria, reloj, esperaReenvio,
-                maxReenvios);
+        super(gestor, generador, notificador, plantillas::codigoTercerFactorCuenta, auditoria, reloj,
+                new PoliticaReenvio(esperaReenvio, maxReenvios));
     }
 }

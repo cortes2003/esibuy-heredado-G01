@@ -5,7 +5,7 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Va
 import { DialogoConfirmacion } from '../../admin/dialogo-confirmacion/dialogo-confirmacion';
 import { MetodoPago, MetodoPagoService, TipoMetodoPago } from '../metodo-pago.service';
 
-// La tarjeta vale hasta el final del mes indicado: "10/26" vale todo octubre de 2026
+// La tarjeta vale hasta el final del mes indicado: "10/26" vale octubre de 2026 entero
 function tarjetaNoCaducada(control: AbstractControl): ValidationErrors | null {
   const partes = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(control.value ?? '');
   if (!partes) {
@@ -37,7 +37,7 @@ export class MetodosPago implements OnInit {
     this.contacto.reset();
     this.contacto.setValidators(valor === 'PAYPAL'
       ? [Validators.required, Validators.email, Validators.maxLength(254)]
-      : [Validators.required, Validators.pattern(/^(?:\+34)?[67][0-9]{8}$/)]);
+      : [Validators.required, Validators.pattern(/^(?:\+34)?[67]\d{8}$/)]);
     this.contacto.updateValueAndValidity();
   }
 
@@ -100,9 +100,7 @@ export class MetodosPago implements OnInit {
     }
     this.enviando.set(true);
     this.error.set(null);
-    this.servicio.anadir(this.tipo() === 'TARJETA' ? this.formulario.getRawValue()
-      : this.tipo() === 'PAYPAL' ? { tipo: 'PAYPAL', correo: this.contacto.value.trim() }
-      : { tipo: 'BIZUM', telefono: this.contacto.value }).subscribe({
+    this.servicio.anadir(this.datosDeAlta()).subscribe({
       next: (metodo) => {
         this.metodos.update((lista) => [...lista, metodo]);
         // Se vacía el formulario: el número y el CVV no se quedan en la página
@@ -144,5 +142,16 @@ export class MetodosPago implements OnInit {
   private mostrarError(e: unknown): void {
     const mensaje = e instanceof HttpErrorResponse ? e.error?.mensaje : null;
     this.error.set(mensaje ?? 'No se ha podido completar la operación. Inténtalo de nuevo.');
+  }
+
+  /** Solo se envían los campos del método elegido. */
+  private datosDeAlta() {
+    if (this.tipo() === 'TARJETA') {
+      return this.formulario.getRawValue();
+    }
+    if (this.tipo() === 'PAYPAL') {
+      return { tipo: 'PAYPAL' as const, correo: this.contacto.value.trim() };
+    }
+    return { tipo: 'BIZUM' as const, telefono: this.contacto.value };
   }
 }

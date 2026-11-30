@@ -127,7 +127,7 @@ describe('CP-FAV-05: selector en Mi perfil con PerfilService y RegistroApiServic
       expect(primera.nativeElement.textContent).not.toContain('Categorías favoritas guardadas.');
       cambio.flush({ categoriasFavoritas: [B] });
       primera.detectChanges();
-      expect(primera.nativeElement.querySelector('[role="status"]').textContent).toContain(
+      expect(primera.nativeElement.querySelector('[aria-live="polite"][aria-atomic="true"]').textContent).toContain(
         'Categorías favoritas guardadas.',
       );
       primera.destroy();

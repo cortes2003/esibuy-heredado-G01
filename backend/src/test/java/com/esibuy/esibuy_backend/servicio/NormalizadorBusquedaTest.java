@@ -22,4 +22,16 @@ class NormalizadorBusquedaTest {
         new ServicioHistorialBusquedas(repo, Clock.systemUTC()).registrar("id", texto);
         verifyNoInteractions(repo);
     }
+    @ParameterizedTest @ValueSource(strings={"1234567", "pedido 123 456-7", "12 34 - 56 7 euros"})
+    void cpRcm11_descartaSieteCifrasAunqueVayanSeparadas(String texto) {
+        assertThat(NormalizadorBusqueda.normalizar(texto)).isEmpty();
+    }
+    @ParameterizedTest @ValueSource(strings={"123456", "123456 x 7", "modelo 1234.5678"})
+    void cpRcm12_conservaCifrasCortasOInterrumpidas(String texto) {
+        assertThat(NormalizadorBusqueda.normalizar(texto)).isEqualTo(texto);
+    }
+    @Test void cpRcm13_unaEntradaLargaNoDesbordaLaPila() {
+        assertThat(NormalizadorBusqueda.normalizar("1 ".repeat(50))).isEmpty();
+        assertThat(NormalizadorBusqueda.normalizar("ab -".repeat(25))).isNotEmpty();
+    }
 }

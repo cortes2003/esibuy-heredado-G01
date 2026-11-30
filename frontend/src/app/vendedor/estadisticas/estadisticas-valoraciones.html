@@ -17,7 +17,7 @@
       </div>
     } @else if (datos(); as ranking) {
       @if (ranking.productosValorados === 0) {
-        <div class="card estado-pantalla" role="status">
+        <div class="card estado-pantalla" aria-live="polite" aria-atomic="true">
           <strong>Todavía no tienes productos valorados</strong>
           <p class="sub">
             Cuando tus productos reciban valoraciones, podrás consultar aquí cuáles son los mejor y
@@ -53,7 +53,7 @@
               <h2 id="titulo-grafico">Comparativa de valoraciones</h2>
               <p class="sub">Puntuación media de 1 a {{ escala }}</p>
             </div>
-            <div class="selector" role="group" aria-label="Clasificación del gráfico">
+            <fieldset class="selector sin-marco" aria-label="Clasificación del gráfico">
               <button
                 type="button"
                 [attr.aria-pressed]="seleccion() === 'mejorValorados'"
@@ -68,7 +68,7 @@
               >
                 Peor valorados
               </button>
-            </div>
+            </fieldset>
           </header>
           <ul class="barras" [class.menos]="seleccion() === 'peorValorados'">
             @for (producto of comparativa(); track producto.idProducto) {
@@ -112,7 +112,7 @@
         </div>
       }
     } @else {
-      <p class="card estado-pantalla" role="status">Cargando estadísticas…</p>
+      <p class="card estado-pantalla" aria-live="polite" aria-atomic="true">Cargando estadísticas…</p>
     }
   </div>
 </section>

@@ -300,7 +300,7 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflictoNegocioException.class)
     public ResponseEntity<Map<String, Object>> conflictoNegocio(ConflictoNegocioException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of(CLAVE_MENSAJE, ex.getMessage(), "codigo", ex.getCodigo()));
+                .body(Map.of(CLAVE_MENSAJE, ex.getMessage(), CLAVE_CODIGO, ex.getCodigo()));
     }
     /**
      * JSON ilegible. Si el fallo esta en el valor de un campo conocido (fecha con formato incorrecto, objeto

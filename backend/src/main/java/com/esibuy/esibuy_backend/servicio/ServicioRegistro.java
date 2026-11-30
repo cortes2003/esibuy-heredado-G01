@@ -24,7 +24,6 @@ import com.esibuy.esibuy_backend.dto.TipoCuenta;
 import com.esibuy.esibuy_backend.excepcion.CodigoError;
 import com.esibuy.esibuy_backend.excepcion.DatosRegistroInvalidosException;
 import com.esibuy.esibuy_backend.excepcion.RegistroNoCompletadoException;
-import com.esibuy.esibuy_backend.excepcion.ServicioNoDisponibleException;
 import com.esibuy.esibuy_backend.modelo.PerfilUsuario;
 import com.esibuy.esibuy_backend.modelo.Rol;
 import com.esibuy.esibuy_backend.modelo.TercerFactor;
@@ -63,8 +62,6 @@ public class ServicioRegistro {
     private static final String CAMPO_EMAIL = "email";
     private static final String CAMPO_TELEFONO = "telefono";
     private static final String CAMPO_AVATAR = "avatar";
-    private static final String CAMPO_CONTRASENA = "contrasena";
-    private static final String CAMPO_REPETIR_CONTRASENA = "repetirContrasena";
     private static final String CAMPO_FECHA_NACIMIENTO = "fechaNacimiento";
     private static final String CAMPO_NOMBRE_COMERCIAL = "nombreComercial";
     private static final String CAMPO_CATEGORIA_PRINCIPAL = "categoriaPrincipalId";
@@ -132,7 +129,7 @@ public class ServicioRegistro {
         }
 
         ErroresValidacion erroresExternos = new ErroresValidacion();
-        comprobarDominioEmail(datos.email(), erroresExternos);
+        ValidacionAlta.comprobarDominioEmail(validadorDominioEmail, datos.email(), erroresExternos);
         erroresExternos.lanzarSiHay();
 
         PerfilUsuario perfil = perfilComun(datos, catalogoAvatares::avatarPorDefectoCliente)
@@ -165,7 +162,7 @@ public class ServicioRegistro {
         exigirPendienteVigente(datos.email(), pendiente, contexto);
 
         ErroresValidacion erroresExternos = new ErroresValidacion();
-        comprobarDominioEmail(datos.email(), erroresExternos);
+        ValidacionAlta.comprobarDominioEmail(validadorDominioEmail, datos.email(), erroresExternos);
         if (repositorioUsuario.existePorNombreComercial(Normalizador.claveNombreComercial(nombreComercial))) {
             erroresExternos.anadir(CAMPO_NOMBRE_COMERCIAL, CodigoError.NOMBRE_COMERCIAL_DUPLICADO);
         }
@@ -211,31 +208,10 @@ public class ServicioRegistro {
         if (datos.avatar() != null && !catalogoAvatares.esAvatarValido(datos.avatar())) {
             errores.anadir(CAMPO_AVATAR, CodigoError.AVATAR_NO_PERMITIDO);
         }
-        validarContrasena(datos, nombreComercial, errores);
+        ValidacionAlta.validarContrasena(validadorContrasena,
+                new DatosPersonalesContrasena(datos.nombre(), datos.apellidos(), datos.email(), nombreComercial),
+                datos.contrasena(), datos.repetirContrasena(), errores);
         return errores;
-    }
-
-    private void validarContrasena(DatosComunes datos, String nombreComercial, ErroresValidacion errores) {
-        DatosPersonalesContrasena datosPersonales =
-                new DatosPersonalesContrasena(datos.nombre(), datos.apellidos(), datos.email(), nombreComercial);
-        errores.anadirTodos(CAMPO_CONTRASENA, validadorContrasena.validar(datos.contrasena(), datosPersonales));
-        // Comparacion exacta (tras NFC): una diferencia solo de mayusculas tambien cuenta (CP-PWD-14)
-        if (datos.contrasena() != null && !datos.contrasena().equals(datos.repetirContrasena())) {
-            errores.anadir(CAMPO_REPETIR_CONTRASENA, CodigoError.CONTRASENAS_NO_COINCIDEN);
-        }
-    }
-
-    /** Si el servicio de dominios falla, se aborta el registro con un error controlado (CP-REG-25). */
-    private void comprobarDominioEmail(String email, ErroresValidacion errores) {
-        boolean dominioValido;
-        try {
-            dominioValido = validadorDominioEmail.tieneDominioValido(email);
-        } catch (RuntimeException e) {
-            throw new ServicioNoDisponibleException(e);
-        }
-        if (!dominioValido) {
-            errores.anadir(CAMPO_EMAIL, CodigoError.DOMINIO_EMAIL_INEXISTENTE);
-        }
     }
 
     // ------------------------------------------------------------------ creacion de la cuenta

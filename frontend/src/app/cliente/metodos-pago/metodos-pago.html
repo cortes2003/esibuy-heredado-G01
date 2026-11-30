@@ -2,7 +2,7 @@
   <h2 id="titulo-metodos">Mis métodos de pago</h2>
 
   @if (aviso()) {
-    <p class="aviso" role="status">{{ aviso() }}</p>
+    <p class="aviso" aria-live="polite" aria-atomic="true">{{ aviso() }}</p>
   }
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
@@ -56,7 +56,7 @@
 
         <label>
           Titular
-          <input formControlName="titular" autocomplete="cc-name" maxlength="100" />
+          <input type="text" formControlName="titular" autocomplete="cc-name" maxlength="100" />
           @if (invalido('titular')) { <span class="campo-error">Indica el titular de la tarjeta.</span> }
         </label>
 
@@ -70,7 +70,7 @@
         <div class="fila">
           <label>
             Caducidad
-            <input formControlName="caducidad" autocomplete="cc-exp" maxlength="5" placeholder="MM/AA" />
+            <input type="text" formControlName="caducidad" autocomplete="cc-exp" maxlength="5" placeholder="MM/AA" />
             @if (invalido('caducidad')) {
               <span class="campo-error">
                 {{ formulario.controls.caducidad.hasError('caducada') ? 'La tarjeta está caducada.' : 'Formato MM/AA.' }}
@@ -80,7 +80,7 @@
 
           <label>
             CVV
-            <input formControlName="cvv" type="password" inputmode="numeric" autocomplete="cc-csc"
+            <input formControlName="cvv" type="password" inputmode="numeric" autocomplete="off"
                    maxlength="4" placeholder="123" />
             @if (invalido('cvv')) { <span class="campo-error">3 o 4 dígitos.</span> }
           </label>

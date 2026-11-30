@@ -29,7 +29,7 @@
           <div class="campo-grupo">
             <label class="campo" for="nombre">Nombre</label>
             <span class="entrada">
-              <input id="nombre" formControlName="nombre" autocomplete="given-name"
+              <input type="text" id="nombre" formControlName="nombre" autocomplete="given-name"
                      [attr.aria-invalid]="invalido('nombre')" aria-describedby="error-nombre" />
             </span>
             @if (invalido('nombre')) {
@@ -40,7 +40,7 @@
           <div class="campo-grupo">
             <label class="campo" for="apellidos">Apellidos</label>
             <span class="entrada">
-              <input id="apellidos" formControlName="apellidos" autocomplete="family-name"
+              <input type="text" id="apellidos" formControlName="apellidos" autocomplete="family-name"
                      [attr.aria-invalid]="invalido('apellidos')" aria-describedby="error-apellidos" />
             </span>
             @if (invalido('apellidos')) {
@@ -51,7 +51,7 @@
           <div class="campo-grupo">
             <label class="campo" for="telefono">Teléfono <span class="opcional">(opcional)</span></label>
             <span class="entrada">
-              <input id="telefono" formControlName="telefono" inputmode="numeric" maxlength="9" autocomplete="tel"
+              <input type="tel" id="telefono" formControlName="telefono" inputmode="numeric" maxlength="9" autocomplete="tel"
                      [attr.aria-invalid]="invalido('telefono')" aria-describedby="error-telefono" />
             </span>
             @if (invalido('telefono')) {
@@ -80,7 +80,7 @@
             <div class="campo-grupo">
               <label class="campo" for="nombreComercial">Nombre comercial</label>
               <span class="entrada">
-                <input id="nombreComercial" formControlName="nombreComercial" autocomplete="organization"
+                <input type="text" id="nombreComercial" formControlName="nombreComercial" autocomplete="organization"
                        [attr.aria-invalid]="invalido('nombreComercial')" aria-describedby="error-comercial" />
               </span>
               @if (invalido('nombreComercial')) {

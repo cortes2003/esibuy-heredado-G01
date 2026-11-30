@@ -62,7 +62,7 @@
             <div class="campo-grupo">
               <label class="campo" for="titular">Titular de la tarjeta</label>
               <span class="entrada">
-                <input id="titular" formControlName="titular" autocomplete="cc-name"
+                <input type="text" id="titular" formControlName="titular" autocomplete="cc-name"
                        [attr.aria-invalid]="invalido('titular')" aria-describedby="error-titular" />
               </span>
               @if (invalido('titular')) {
@@ -85,7 +85,7 @@
               <div class="campo-grupo">
                 <label class="campo" for="caducidad">Caducidad</label>
                 <span class="entrada">
-                  <input id="caducidad" formControlName="caducidad" placeholder="MM/AA" autocomplete="cc-exp" maxlength="5"
+                  <input type="text" id="caducidad" formControlName="caducidad" placeholder="MM/AA" autocomplete="cc-exp" maxlength="5"
                          [attr.aria-invalid]="invalido('caducidad')" aria-describedby="error-caducidad" />
                 </span>
                 @if (invalido('caducidad')) {

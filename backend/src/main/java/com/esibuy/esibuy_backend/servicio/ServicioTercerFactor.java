@@ -52,25 +52,30 @@ public class ServicioTercerFactor {
         MensajeCorreo de(String destinatario, String codigo, Duration validez);
     }
 
+    /** Cuanto hay que esperar entre un envio y otro, y cuantos reenvios se admiten. */
+    protected record PoliticaReenvio(Duration espera, int maximo) {
+    }
+
     @Autowired
     public ServicioTercerFactor(@Qualifier("gestorDesafioTercerFactor") GestorDesafioTercerFactor gestor, GeneradorCodigoTercerFactor generador,
             NotificadorCorreo notificador, PlantillasCorreo plantillas, AuditoriaSeguridad auditoria, Clock reloj,
             @Value("${esibuy.tercerfactor.espera-reenvio}") Duration esperaReenvio,
             @Value("${esibuy.tercerfactor.max-reenvios}") int maxReenvios) {
-        this(gestor, generador, notificador, plantillas::codigoTercerFactor, auditoria, reloj, esperaReenvio, maxReenvios);
+        this(gestor, generador, notificador, plantillas::codigoTercerFactor, auditoria, reloj,
+                new PoliticaReenvio(esperaReenvio, maxReenvios));
     }
 
     protected ServicioTercerFactor(GestorDesafioTercerFactor gestor, GeneradorCodigoTercerFactor generador,
             NotificadorCorreo notificador, PlantillaCodigo plantilla, AuditoriaSeguridad auditoria, Clock reloj,
-            Duration esperaReenvio, int maxReenvios) {
+            PoliticaReenvio reenvio) {
         this.gestor = gestor;
         this.generador = generador;
         this.notificador = notificador;
         this.plantilla = plantilla;
         this.auditoria = auditoria;
         this.reloj = reloj;
-        this.esperaReenvio = esperaReenvio;
-        this.maxReenvios = maxReenvios;
+        this.esperaReenvio = reenvio.espera();
+        this.maxReenvios = reenvio.maximo();
     }
 
     /** Abre el desafio y manda el primer codigo al correo de la cuenta. */

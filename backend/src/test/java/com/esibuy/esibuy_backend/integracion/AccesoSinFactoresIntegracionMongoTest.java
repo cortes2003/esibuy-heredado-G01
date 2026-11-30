@@ -1,5 +1,7 @@
 package com.esibuy.esibuy_backend.integracion;
 
+import static org.awaitility.Awaitility.await;
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -162,12 +164,8 @@ class AccesoSinFactoresIntegracionMongoTest extends IntegracionLoginBase {
 
     /** Espera (los correos van en segundo plano) hasta que haya `n` correos con un codigo y devuelve el n-esimo. */
     private String codigoDelCorreo(int n) throws Exception {
-        long limite = System.currentTimeMillis() + 5000;
+        await().atMost(Duration.ofSeconds(5)).pollInterval(Duration.ofMillis(25)).until(() -> codigosRecibidos().size() >= n);
         List<String> codigos = codigosRecibidos();
-        while (codigos.size() < n && System.currentTimeMillis() < limite) {
-            Thread.sleep(25);
-            codigos = codigosRecibidos();
-        }
         assertThat(codigos).as("correos con codigo").hasSizeGreaterThanOrEqualTo(n);
         return codigos.get(n - 1);
     }
@@ -245,7 +243,7 @@ class AccesoSinFactoresIntegracionMongoTest extends IntegracionLoginBase {
         assertThat(verificar.getResponse().getStatus()).isEqualTo(401);
         assertThat(reenviar.getResponse().getStatus()).isEqualTo(401);
         assertSinAcceso(sesion);
-        Thread.sleep(150);
+        await().during(Duration.ofMillis(150)).atMost(Duration.ofSeconds(2)).until(() -> correo.recibidos.isEmpty());
         assertThat(correo.recibidos).isEmpty();
     }
 

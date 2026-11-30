@@ -59,7 +59,7 @@ public class ServicioProductoAdmin {
         int paginaSegura = Math.max(pagina, 0);
         int tamanoSeguro = Math.clamp(tamano, 1, TAMANO_MAXIMO);
 
-        // Sin filtro por "visible" ni "soloPremium": el admin lo ve todo. Las imagenes (base64) se piden solo para la
+        // Sin filtro por "visible" ni "soloPremium": el admin ve el catalogo completo. Las imagenes (base64) se piden solo para la
         // pagina que se muestra
         Query consulta = new Query().with(Sort.by("nombre")).collation(Collation.of("es"));
         consulta.fields().exclude("imagen");

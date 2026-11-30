@@ -5,7 +5,7 @@ export function normalizarTexto(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
-// true si el texto contiene lo buscado. Una búsqueda vacía coincide con todo.
+// true si el texto contiene lo buscado. Una búsqueda vacía coincide con cualquier texto.
 export function coincideBusqueda(texto: string, busqueda: string): boolean {
   return normalizarTexto(texto).includes(normalizarTexto(busqueda));
 }

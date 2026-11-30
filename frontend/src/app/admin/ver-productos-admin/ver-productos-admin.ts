@@ -3,16 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
+import { PanelFiltros } from '../../compartido/panel-filtros/panel-filtros';
 import { mensajeDeError } from '../../core/mensaje-error';
 import {
   FILTROS_VACIOS,
   FiltrosCatalogo,
-  VALORACIONES,
   formatearValoracion,
   hayFiltros,
   validarFiltros,
 } from '../../cliente/catalogo.service';
-import { IMAGEN_POR_DEFECTO, ProductoService, urlImagen } from '../../vendedor/producto.service';
+import { IMAGEN_POR_DEFECTO, ProductoService, textoAlternativo, urlImagen } from '../../vendedor/producto.service';
 import { Categoria } from '../categoria.service';
 import { Pagina, ProductoAdmin, ProductoAdminService } from '../producto-admin.service';
 
@@ -27,7 +27,7 @@ type CampoPrecio = 'precioMinimo' | 'precioMaximo';
  */
 @Component({
   selector: 'app-ver-productos-admin',
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, PanelFiltros],
   templateUrl: './ver-productos-admin.html',
   styleUrls: ['../admin-shared.css', './ver-productos-admin.css'],
 })
@@ -35,8 +35,8 @@ export class VerProductosAdmin {
   private readonly servicio = inject(ProductoAdminService);
   private readonly productoService = inject(ProductoService);
 
-  protected readonly valoraciones = VALORACIONES;
   protected readonly urlImagen = urlImagen;
+  protected readonly textoAlternativo = textoAlternativo;
   protected readonly imagenPorDefecto = IMAGEN_POR_DEFECTO;
   protected readonly formatearValoracion = formatearValoracion;
   protected readonly formatoPrecio = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });

@@ -141,7 +141,7 @@ describe('Login', () => {
     const { componente, html } = await enviar();
 
     const aviso = html.querySelector('.aviso-revision');
-    expect(aviso?.getAttribute('role')).toBe('status');
+    expect(aviso?.getAttribute('aria-live')).toBe('polite');
     expect(aviso?.textContent).toContain('en proceso de revisión');
     expect(aviso?.textContent).toContain('soporte');
     expect(html.querySelector('.error')).toBeNull();

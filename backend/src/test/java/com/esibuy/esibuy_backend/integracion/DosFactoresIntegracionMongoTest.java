@@ -202,7 +202,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
     }
 
     /** Activa el 2FA como lo haria la persona: pide el QR, "escanea" el secreto y confirma con el primer codigo. */
-    private Activado activar(Cuenta cuenta, MockHttpSession sesion) throws Exception {
+    private Activado activar(MockHttpSession sesion) throws Exception {
         MvcResult inicio = mockMvc.perform(postJson("/api/2fa/activacion", sesion, cuerpoContrasena())).andReturn();
         assertThat(inicio.getResponse().getStatus()).as(cuerpoDe(inicio)).isEqualTo(200);
         byte[] secreto = Base32.decodificar(JsonPath.read(cuerpoDe(inicio), "$.secreto"));
@@ -279,7 +279,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
     @Test
     void activar_avisaPorCorreoSinSecretosNiCodigos() throws Exception { // CP-2FA-272
         Cuenta cuenta = crearCuenta();
-        Activado activado = activar(cuenta, iniciarSesion(cuenta));
+        Activado activado = activar(iniciarSesion(cuenta));
 
         esperarCorreos(1);
 
@@ -297,7 +297,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
         Cuenta luis = crearCuenta();
         MockHttpSession sesionDeLuis = iniciarSesion(luis);
 
-        activar(ana, iniciarSesion(ana));
+        activar(iniciarSesion(ana));
 
         assertThat(estadoDe(sesionDeLuis, "/api/auth/me")).isEqualTo(200);
         MvcResult estado = mockMvc.perform(get("/api/2fa").session(sesionDeLuis)).andReturn();
@@ -310,7 +310,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
     @Test
     void unCodigoTotpNoVale2Veces_peroElSiguienteSi_yRegenerarRenuevaLaSesion() throws Exception { // CP-2FA-274
         Cuenta cuenta = crearCuenta();
-        Activado activado = activar(cuenta, iniciarSesion(cuenta));
+        Activado activado = activar(iniciarSesion(cuenta));
         MockHttpSession sesion = activado.sesion();
         String codigoYaUsado = totp.codigo(activado.secreto(), activado.paso());
 
@@ -340,7 +340,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
     void elDosFactoresEsFijo_noSePuedeDesactivarNiRestablecer() throws Exception { // CP-2FA-275
         // Decision del PO para el prototipo: una vez activado, queda fijo. No hay endpoint para quitarlo
         Cuenta cuenta = crearCuenta();
-        Activado activado = activar(cuenta, iniciarSesion(cuenta));
+        Activado activado = activar(iniciarSesion(cuenta));
         Document antes = dosFactoresDe(cuenta);
 
         for (String ruta : List.of("/api/2fa/desactivacion", "/api/2fa/restablecimiento")) {
@@ -355,7 +355,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
     @Test
     void regenerarCodigos_conUnCodigoDeRecuperacion_dejaLosAntiguosSinValor() throws Exception { // CP-2FA-276
         Cuenta cuenta = crearCuenta();
-        Activado activado = activar(cuenta, iniciarSesion(cuenta));
+        Activado activado = activar(iniciarSesion(cuenta));
         List<String> antiguos = activado.codigosRecuperacion();
 
         MvcResult regenerado = mockMvc.perform(postJson("/api/2fa/codigos-recuperacion", activado.sesion(),
@@ -389,7 +389,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
     void conTresFallos_elCuartoIntentoDa429AunqueSeaCorrecto_sinTocarLaSesionNiOtrasCuentas() throws Exception { // CP-2FA-277
         Cuenta cuenta = crearCuenta();
         Cuenta otra = crearCuenta();
-        Activado activado = activar(cuenta, iniciarSesion(cuenta));
+        Activado activado = activar(iniciarSesion(cuenta));
         MockHttpSession sesion = activado.sesion();
 
         for (int i = 0; i < 3; i++) {
@@ -440,7 +440,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
                 .andReturn().getResponse().getStatus()).isEqualTo(409);
 
         // Con el 2FA activo no se puede volver a empezar la activacion
-        Activado activado = activar(cuenta, sesion);
+        Activado activado = activar(sesion);
         assertThat(mockMvc.perform(postJson("/api/2fa/activacion", activado.sesion(), cuerpoContrasena()))
                 .andReturn().getResponse().getStatus()).isEqualTo(409);
     }
@@ -475,7 +475,7 @@ class DosFactoresIntegracionMongoTest extends IntegracionLoginBase {
         try (CapturadorLogs logs = CapturadorLogs.iniciar()) {
             MockHttpSession sesion = iniciarSesion(cuenta);
             mockMvc.perform(postJson("/api/2fa/activacion", sesion, "{\"contrasena\":\"Otra-Contrasena-99!\"}"));
-            Activado activado = activar(cuenta, sesion);
+            Activado activado = activar(sesion);
             sensibles.add(Base32.codificar(activado.secreto()));
             sensibles.addAll(activado.codigosRecuperacion());
             sensibles.addAll(activado.codigosRecuperacion().stream().map(c -> c.replace("-", "")).toList());

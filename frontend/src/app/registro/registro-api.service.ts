@@ -19,7 +19,7 @@ export class RegistroApiService {
     return this.http.post<void>(`${API_URL}/auth/registro/3fa`, { email });
   }
 
-  // Segundo paso, un único endpoint para cualquier tipo de cuenta; devuelve 201 si todo va bien. Lleva el primer código del 2FA.
+  // Segundo paso, un único endpoint para cualquier tipo de cuenta; devuelve 201 si va bien. Lleva el primer código del 2FA.
   registrar(solicitud: SolicitudRegistro): Observable<RespuestaRegistro> {
     return this.http.post<RespuestaRegistro>(`${API_URL}/auth/registro`, solicitud);
   }
