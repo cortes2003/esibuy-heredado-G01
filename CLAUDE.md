@@ -84,11 +84,11 @@ cd backend && ./mvnw -B clean verify    # 3543 pruebas (30-11-2026), JaCoCo en t
 ```
 Frontend:
 ```bash
-cd frontend && npm test -- --watch=false && npm run build    # 513 pruebas (30-11-2026). El build avisa de que el bundle inicial (~813 kB) supera el presupuesto de 500 kB
+cd frontend && npm test -- --watch=false && npm run build    # 513 pruebas (30-11-2026). El build avisa de que el bundle inicial (~815 kB) supera el presupuesto de 500 kB
 ```
 Sonar: definir `SONAR_TOKEN` y ejecutar `sonar-scanner` dentro de `backend/` (antes `mvnw clean verify`, para las clases y la cobertura) y de `frontend/`. Requiere VPN UCLM. Servidor `http://seralu4.esi.uclm.es:1521`, proyectos `2026-g04-backend` y `2026-g04-frontend` (somos el grupo 04: no cambiar a otro).
 
-Estado del análisis del 30-11-2026 (`feature/calidad-sonar` con `develop` integrada, HU-11 incluida): Quality Gate en rojo en los dos proyectos (backend: 2 bugs y 25 incidencias críticas; frontend: 6 bugs y 1 crítica). Cobertura backend 94,3 % (objetivo del equipo: 93 % o más; el código nuevo debe traer tests para no bajar); el frontend marca 0 % porque no se le pasa informe de cobertura. Duplicidad tras la reducción: backend 0,2 % (objetivo ≤ 0,25 %) y frontend 1,1 % (objetivo ≤ 1,3 %); no volver a superarlos. Incidencias abiertas, con su causa y su arreglo, en `docs/issues-backend.md` y `docs/issues-frontend.md`.
+Estado del análisis del 30-11-2026 (`feature/calidad-sonar`): **Quality Gate en verde en los dos proyectos, 0 incidencias y 0 security hotspots**; mantenerlo así. Cobertura backend 94,4 % (objetivo del equipo: 93 % o más; el código nuevo debe traer tests para no bajar); el frontend marca 0 % porque no se le pasa informe de cobertura. Duplicidad: backend 0,2 % (objetivo ≤ 0,25 %) y frontend 1,2 % (objetivo ≤ 1,3 %). `docs/issues-backend.md` y `docs/issues-frontend.md` recogen las incidencias que había, por qué salían y cómo evitarlas.
 
 Estas cifras solo valen para `feature/calidad-sonar` mientras no se fusione en `develop`: Sonar muestra la última rama analizada, sea cual sea. Analizar `develop` sin esos cambios da cobertura backend 91,3 %, duplicidad backend 0,5 % y frontend 1,4 % (medido el 30-11-2026).
 
@@ -350,3 +350,4 @@ Problemas conocidos:
 - **Resto de reglas (back).** Comentarios: no usar la palabra suelta «todo» (Sonar la toma por una marca TODO) ni terminar líneas de comentario en «;» (las toma por código). Tests: esperar con Awaitility, nunca `Thread.sleep`. `actualizarDatosPersonales` recibe ahora un `PerfilUsuario` con los cambios y `ServicioEstadisticasVendedor` ya no recibe `Clock`.
 - **Callbacks de suscripciones (front).** `next` no devuelve promesas: cuerpo de bloque y `void` (o un método `async` privado).
 - **Estado del back tras la limpieza:** 0 incidencias, 0 hotspots y Quality Gate en verde.
+- **Accesibilidad (front).** Avisos que cambian solos: `aria-live="polite" aria-atomic="true"`, no `role="status"`. Grupos: `<fieldset class="sin-marco">`; diálogos: `<dialog open class="plano">` (reinicios en `styles.css`); texto solo para lectores: `.solo-lectores`. Todo `input` con `autocomplete` declara su `type`. Foto de producto: `[alt]="textoAlternativo(p)"` (una expresión de `alt` que contenga «imagen» dispara Sonar).

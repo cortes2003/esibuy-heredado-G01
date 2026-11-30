@@ -39,7 +39,7 @@
       }
 
       @if (confirmacion(); as textoConfirmacion) {
-        <p class="exito" role="status">
+        <p class="exito" aria-live="polite" aria-atomic="true">
           {{ textoConfirmacion }}.
           Si no lo ves, revisa la carpeta de spam. El enlace caduca en 15 minutos.
         </p>

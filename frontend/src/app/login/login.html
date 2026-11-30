@@ -6,7 +6,7 @@
     <p class="intro">Identifícate para acceder al área que corresponde a tu cuenta.</p>
 
     @if (contrasenaRestablecida()) {
-      <p class="exito" role="status">Contraseña restablecida. Ya puedes iniciar sesión con la nueva.</p>
+      <p class="exito" aria-live="polite" aria-atomic="true">Contraseña restablecida. Ya puedes iniciar sesión con la nueva.</p>
     }
 
     @if (configurando(); as paso) {
@@ -58,7 +58,7 @@
           </form>
         }
         @case ('codigos') {
-          <p class="exito" role="status">Verificación en dos pasos activada. Guarda tus códigos de recuperación.</p>
+          <p class="exito" aria-live="polite" aria-atomic="true">Verificación en dos pasos activada. Guarda tus códigos de recuperación.</p>
           <p class="intro">
             Si pierdes el acceso a tu aplicación, cada uno de estos códigos te deja entrar una vez. Es la única vez que los verás.
           </p>
@@ -96,7 +96,7 @@
               <p class="error" role="alert">{{ mensajeError }}</p>
             }
             @if (reenviado()) {
-              <p class="exito" role="status">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
+              <p class="exito" aria-live="polite" aria-atomic="true">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
             }
             <button type="submit" class="btn btn-coral btn-ancho" [disabled]="enviando()">
               {{ enviando() ? 'Comprobando...' : 'Confirmar y entrar' }}
@@ -140,7 +140,7 @@
           <p class="error" role="alert">{{ mensajeError }}</p>
         }
         @if (reenviado()) {
-          <p class="exito" role="status">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
+          <p class="exito" aria-live="polite" aria-atomic="true">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
         }
 
         <button type="submit" class="btn btn-coral btn-ancho" [disabled]="enviando()">
@@ -206,7 +206,7 @@
     } @else {
     @if (cuentaEnRevision()) {
       <!-- La contraseña era correcta, pero la cuenta está en revisión (HU-13). Solo se muestra tras comprobarla. -->
-      <div class="aviso-revision" role="status">
+      <div class="aviso-revision" aria-live="polite" aria-atomic="true">
         <strong>Tu cuenta está en proceso de revisión</strong>
         <p>Todavía no puedes iniciar sesión: el equipo de ESIBuy está revisando tu cuenta.</p>
         <p>

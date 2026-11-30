@@ -12,7 +12,7 @@ import {
   hayFiltros,
   validarFiltros,
 } from '../../cliente/catalogo.service';
-import { IMAGEN_POR_DEFECTO, ProductoService, urlImagen } from '../../vendedor/producto.service';
+import { IMAGEN_POR_DEFECTO, ProductoService, textoAlternativo, urlImagen } from '../../vendedor/producto.service';
 import { Categoria } from '../categoria.service';
 import { Pagina, ProductoAdmin, ProductoAdminService } from '../producto-admin.service';
 
@@ -36,6 +36,7 @@ export class VerProductosAdmin {
   private readonly productoService = inject(ProductoService);
 
   protected readonly urlImagen = urlImagen;
+  protected readonly textoAlternativo = textoAlternativo;
   protected readonly imagenPorDefecto = IMAGEN_POR_DEFECTO;
   protected readonly formatearValoracion = formatearValoracion;
   protected readonly formatoPrecio = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });

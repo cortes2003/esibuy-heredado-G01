@@ -7,7 +7,7 @@ import { DireccionEnvio, ETIQUETA_ESTADO_PEDIDO, EstadoPedido } from '../cliente
 import { formatearDia } from '../cliente/seguimiento.service';
 
 // Pedido en el listado de pedidos recibidos (PedidoRecibidoDTO en el backend). cliente es su nombre y apellidos
-// (o su email si no los tiene); importe, lo que pagó por todo el pedido; unidades, la suma de todas las líneas.
+// (o su email si no los tiene); importe, lo que pagó por el pedido completo; unidades, la suma de todas las líneas.
 export interface PedidoRecibido {
   id: string;
   fecha: string;

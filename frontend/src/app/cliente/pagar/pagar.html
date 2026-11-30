@@ -98,7 +98,7 @@
             <div class="fila fila-calle">
               <label>
                 Calle
-                <input formControlName="calle" autocomplete="address-line1" maxlength="100" />
+                <input type="text" formControlName="calle" autocomplete="address-line1" maxlength="100" />
                 @if (mensaje('calle'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
               <label>
@@ -108,19 +108,19 @@
               </label>
               <label>
                 Piso y puerta <span class="opcional">(opcional)</span>
-                <input formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30" />
+                <input type="text" formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30" />
                 @if (mensaje('pisoPuerta'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
             </div>
             <div class="fila">
               <label>
                 Ciudad
-                <input formControlName="ciudad" autocomplete="address-level2" maxlength="80" />
+                <input type="text" formControlName="ciudad" autocomplete="address-level2" maxlength="80" />
                 @if (mensaje('ciudad'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
               <label>
                 Código postal
-                <input formControlName="codigoPostal" autocomplete="postal-code" inputmode="numeric" maxlength="5" />
+                <input type="text" formControlName="codigoPostal" autocomplete="postal-code" inputmode="numeric" maxlength="5" />
                 @if (invalido('codigoPostal')) {
                   <span class="campo-error">{{ guardarDireccion() ? 'Código postal español (01000-52999).' : '5 números.' }}</span>
                 }
@@ -138,12 +138,12 @@
                 <div class="fila">
                   <label>
                     Destinatario
-                    <input formControlName="destinatario" autocomplete="name" maxlength="100" />
+                    <input type="text" formControlName="destinatario" autocomplete="name" maxlength="100" />
                     @if (mensaje('destinatario'); as texto) { <span class="campo-error">{{ texto }}</span> }
                   </label>
                   <label>
                     Provincia
-                    <input formControlName="provincia" autocomplete="address-level1" maxlength="80" />
+                    <input type="text" formControlName="provincia" autocomplete="address-level1" maxlength="80" />
                     @if (mensaje('provincia'); as texto) { <span class="campo-error">{{ texto }}</span> }
                   </label>
                 </div>

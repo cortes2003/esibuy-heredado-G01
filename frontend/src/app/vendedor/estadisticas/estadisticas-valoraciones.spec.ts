@@ -30,7 +30,7 @@ describe('CP-EST-12 / CP-EST-13 · Pantalla de valoraciones', () => {
     );
     pantalla.querySelector<HTMLButtonElement>('.estado-pantalla button')!.click();
     fixture.detectChanges();
-    expect(pantalla.querySelector('[role="status"]')?.textContent).toContain('Cargando');
+    expect(pantalla.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain('Cargando');
 
     const mejor = { idProducto: 'p1', nombre: 'Primero', media: 4.75, numeroValoraciones: 4 };
     const peor = { idProducto: 'p2', nombre: 'Segundo', media: 1.5, numeroValoraciones: 2 };
@@ -131,6 +131,6 @@ describe('CP-EST-12 / CP-EST-13 · Pantalla de valoraciones', () => {
     }
     fixture.detectChanges();
     expect(pantalla.querySelector('[role="alert"]')?.textContent?.trim()).toBe(mensaje);
-    expect(pantalla.querySelector('[role="status"], table, .grafico')).toBeNull();
+    expect(pantalla.querySelector('[aria-live="polite"][aria-atomic="true"], table, .grafico')).toBeNull();
   });
 });

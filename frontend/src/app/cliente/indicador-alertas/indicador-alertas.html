@@ -61,7 +61,7 @@
     @if (errorEliminacion()) {
       <p role="alert">{{ errorEliminacion() }}</p>
     }
-    <div role="status" aria-live="polite">
+    <div aria-live="polite" aria-atomic="true">
       @if (servicio.cargando()) {
         <p>Cargando notificaciones…</p>
       } @else if (servicio.error()) {

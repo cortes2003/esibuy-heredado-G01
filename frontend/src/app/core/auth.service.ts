@@ -73,9 +73,9 @@ interface RespuestaTercerFactorRequerido {
 }
 
 // Paso que sigue en el login cuando la contraseña (o el código de la aplicación) era correcta pero aún no hay sesión.
-export const TERCER_FACTOR = 'TERCER_FACTOR' as const;
+export const TERCER_FACTOR = 'TERCER_FACTOR';
 // La cuenta (ADMIN o VENDEDOR) no tiene todos los factores que su rol exige: hay que configurarlos antes de obtener sesión (HU-14).
-export const CONFIGURAR = 'CONFIGURAR' as const;
+export const CONFIGURAR = 'CONFIGURAR';
 
 // Qué le falta configurar a quien está en la configuración forzada de factores.
 export interface EstadoConfiguracion {

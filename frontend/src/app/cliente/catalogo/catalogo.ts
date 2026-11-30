@@ -82,7 +82,9 @@ export class Catalogo implements OnInit {
   readonly textoResumen = computed(() => {
     const total = this.totalElementos();
     const busqueda = this.filtros().busqueda;
-    return `${total} ${total === 1 ? 'producto' : 'productos'}${busqueda ? ` para «${busqueda}»` : ''}`;
+    const nombre = total === 1 ? 'producto' : 'productos';
+    const filtro = busqueda ? ` para «${busqueda}»` : '';
+    return `${total} ${nombre}${filtro}`;
   });
 
   // Mensaje cuando ningún producto cumple la búsqueda y los filtros
@@ -188,7 +190,7 @@ export class Catalogo implements OnInit {
     this.aplicar({ ...FILTROS_VACIOS, busqueda: this.filtros().busqueda });
   }
 
-  // Quita la búsqueda y los filtros: todo el catálogo
+  // Quita la búsqueda y los filtros: el catálogo completo
   verTodo(): void {
     this.busqueda.set('');
     this.aplicar(FILTROS_VACIOS);

@@ -84,7 +84,7 @@
           }
 
           @if (estadoCategorias() === 'cargando') {
-            <p class="cargando" role="status">Cargando tus categorías…</p>
+            <p class="cargando" aria-live="polite" aria-atomic="true">Cargando tus categorías…</p>
           } @else if (estadoCategorias() === 'listo') {
             @if (categorias().length > 0) {
               <fieldset [disabled]="guardandoCategorias()"
@@ -110,9 +110,9 @@
                 {{ guardandoCategorias() ? 'Guardando categorías…' : 'Guardar categorías' }}
               </button>
               @if (mensajeCategorias()) {
-                <p class="exito-categorias" role="status">{{ mensajeCategorias() }}</p>
+                <p class="exito-categorias" aria-live="polite" aria-atomic="true">{{ mensajeCategorias() }}</p>
               } @else if (cambiosCategorias()) {
-                <p class="ayuda-categorias" role="status">Cambios sin guardar</p>
+                <p class="ayuda-categorias" aria-live="polite" aria-atomic="true">Cambios sin guardar</p>
               }
             </div>
           }

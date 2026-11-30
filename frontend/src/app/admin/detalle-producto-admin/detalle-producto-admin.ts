@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { formatearValoracion } from '../../cliente/catalogo.service';
 import { mensajeDeError } from '../../core/mensaje-error';
-import { IMAGEN_POR_DEFECTO, urlImagen } from '../../vendedor/producto.service';
+import { IMAGEN_POR_DEFECTO, textoAlternativo, urlImagen } from '../../vendedor/producto.service';
 import { ProductoAdminDetalle, ProductoAdminService } from '../producto-admin.service';
 
 /** Ficha de un producto para el administrador, en modo lectura: sin acciones para editar, desactivar ni borrar. */
@@ -20,6 +20,7 @@ export class DetalleProductoAdmin {
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly urlImagen = urlImagen;
+  protected readonly textoAlternativo = textoAlternativo;
   protected readonly imagenPorDefecto = IMAGEN_POR_DEFECTO;
   protected readonly formatearValoracion = formatearValoracion;
   private readonly formatoPrecio = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });

@@ -325,7 +325,7 @@ export class Login {
     }
   }
 
-  // Con todo configurado se completa: da la sesión, o pide el código del correo del login si la cuenta ya lo tenía.
+  // Con los factores configurados se completa: da la sesión, o pide el código del correo del login si la cuenta ya lo tenía.
   private async terminarConfiguracion(): Promise<void> {
     const resultado = await this.auth.completarConfiguracion();
     this.configurando.set(null);
@@ -345,10 +345,8 @@ export class Login {
       this.erroresCampo.set(error.detalle.errores ?? {});
       return;
     }
-    if (error.tipo === 'desafio') {
-      this.volverALaContrasena();
-    } else if (this.configurando() === 'cargando') {
-      // No se pudo ni empezar: se vuelve al inicio con el motivo
+    // Desafío no vigente, o no se pudo ni empezar: se vuelve al inicio con el motivo
+    if (error.tipo === 'desafio' || this.configurando() === 'cargando') {
       this.volverALaContrasena();
     }
     this.mostrar(error);

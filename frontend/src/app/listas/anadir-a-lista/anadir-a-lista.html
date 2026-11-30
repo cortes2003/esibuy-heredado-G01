@@ -28,7 +28,7 @@
       <ul>
         @for (lista of listas(); track lista.id) {
           <li>
-            <button type="button" class="opcion" role="menuitemcheckbox" [attr.aria-checked]="contiene(lista)"
+            <button type="button" class="opcion" role="menuitemcheckbox" aria-checked="false" [attr.aria-checked]="contiene(lista)"
                     [class.guardado]="contiene(lista)" (click)="cambiar(lista)">
               <span class="miniatura" aria-hidden="true">
                 @if (lista.portadas[0]; as portada) {

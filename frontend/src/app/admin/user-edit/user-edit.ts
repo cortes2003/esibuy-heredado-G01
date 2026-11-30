@@ -111,11 +111,11 @@ export class UserEdit {
     }
 
     // DNI: ocho numeros y una letra
-    const formatoDni = /^[0-9]{8}[A-Za-z]$/;
+    const formatoDni = /^\d{8}[A-Za-z]$/;
 
     // Los vendedores tambien pueden tener CIF
     const formatoCif =
-      /^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$/i;
+      /^[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]$/i;
 
     const valido =
       formatoDni.test(dni) ||
@@ -158,7 +158,7 @@ export class UserEdit {
     // Telefono: exactamente 9 numeros
     if (
       this.form.telefono &&
-      !/^[0-9]{9}$/.test(this.form.telefono)
+      !/^\d{9}$/.test(this.form.telefono)
     ) {
       this.error =
         'El teléfono debe tener exactamente 9 números.';
@@ -185,13 +185,20 @@ export class UserEdit {
         dni: dni || null,
 
         fechaNacimiento:
-          this.form.fechaNacimiento || null,
+          this.form.fechaNacimiento ? this.form.fechaNacimiento : null,
       },
     });
   }
 
   onCancelar(): void {
     this.cancelar.emit();
+  }
+
+  // Solo cierra el clic en el fondo, no el que llega desde dentro del formulario
+  onClicFondo(evento: Event): void {
+    if (evento.target === evento.currentTarget) {
+      this.onCancelar();
+    }
   }
 
   // Escape cierra el modal

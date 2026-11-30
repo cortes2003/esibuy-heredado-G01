@@ -46,7 +46,7 @@ describe('Estadísticas de administración · CP-EST-18', () => {
     const fixture = TestBed.createComponent(EstadisticasAdmin);
     const pagina: HTMLElement = fixture.nativeElement;
     fixture.detectChanges();
-    expect(pagina.querySelector('[role="status"]')?.textContent).toContain('Cargando');
+    expect(pagina.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain('Cargando');
 
     const http = TestBed.inject(HttpTestingController);
     const peticion = http.expectOne({ method: 'GET', url });
@@ -89,7 +89,7 @@ describe('Estadísticas de administración · CP-EST-18', () => {
     const botones = pagina.querySelectorAll<HTMLButtonElement>('.selector button');
     botones[2].click();
     fixture.detectChanges();
-    expect(pagina.querySelector('.grafico [role="status"]')?.textContent).toContain('No hay vendedores');
+    expect(pagina.querySelector('.grafico [aria-live="polite"][aria-atomic="true"]')?.textContent).toContain('No hay vendedores');
   });
 
   it('muestra errores comprensibles y permite reintentar', () => {
@@ -103,7 +103,7 @@ describe('Estadísticas de administración · CP-EST-18', () => {
     expect(pagina.textContent).not.toContain('Detalle interno');
     pagina.querySelector<HTMLButtonElement>('.estado-pantalla button')?.click();
     fixture.detectChanges();
-    expect(pagina.querySelector('[role="status"]')?.textContent).toContain('Cargando');
+    expect(pagina.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain('Cargando');
     http.expectOne(url).flush(null, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
     expect(pagina.querySelector('[role="alert"]')?.textContent).toContain('No tienes permiso');

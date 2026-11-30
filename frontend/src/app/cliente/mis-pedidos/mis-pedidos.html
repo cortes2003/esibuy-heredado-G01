@@ -5,7 +5,7 @@
   </header>
 
   @if (exito()) {
-    <p class="aviso aviso-ok" role="status">{{ exito() }}</p>
+    <p class="aviso aviso-ok" aria-live="polite" aria-atomic="true">{{ exito() }}</p>
   }
   @if (errorAccion()) {
     <p class="aviso aviso-error" role="alert">{{ errorAccion() }}</p>
@@ -68,12 +68,12 @@
                 }
               </span>
             } @else {
-              <span class="estrellas" role="group" [attr.aria-label]="'Valorar ' + l.nombre">
+              <fieldset class="estrellas sin-marco" [attr.aria-label]="'Valorar ' + l.nombre">
                 @for (e of estrellas; track e) {
                   <button type="button" (click)="valorar(p, l, e)" [disabled]="ocupado() === p.id"
                           [attr.aria-label]="e + (e === 1 ? ' estrella' : ' estrellas')">★</button>
                 }
-              </span>
+              </fieldset>
             }
           }
         </li>
@@ -83,7 +83,7 @@
     <div class="pedido-pago">
       <div class="pago-informacion">
         <span class="pago-etiqueta">Método de pago</span>
-        <div class="pago-descripcion" [id]="'metodo-pedido-' + p.id" role="status">
+        <div class="pago-descripcion" [id]="'metodo-pedido-' + p.id" aria-live="polite" aria-atomic="true">
           @if (justificantes()[p.id]; as descripcion) { {{ descripcion }} }
           @else { <span class="pago-pendiente">Consulta el método utilizado en este pedido.</span> }
         </div>

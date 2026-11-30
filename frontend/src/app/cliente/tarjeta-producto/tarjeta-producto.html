@@ -2,7 +2,7 @@
 <!-- HU-21: toda la tarjeta lleva a la ficha del producto -->
 <a class="enlace-ficha" [routerLink]="visitante() ? ['/login'] : ['/cliente/productos', p.id]">
   <div class="foto">
-    <img [src]="urlImagen(p.imagen) || imagenPorDefecto" [alt]="p.imagen ? p.nombre : 'Producto sin imagen'"
+    <img [src]="urlImagen(p.imagen) || imagenPorDefecto" [alt]="textoAlternativo(p)"
          [class.sin-imagen]="!p.imagen" loading="lazy">
   </div>
   <div class="info">

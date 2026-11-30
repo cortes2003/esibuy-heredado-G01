@@ -2,7 +2,7 @@
 <section class="acceso">
   <div class="tarjeta">
     @if (confirmacion(); as cuenta) {
-      <div class="confirmacion" role="status">
+      <div class="confirmacion" aria-live="polite" aria-atomic="true">
         <span class="confirmacion-icono" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7" />
@@ -69,7 +69,7 @@
         </div>
 
         @if (codigoCorreoReenviado()) {
-          <p class="exito" role="status">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
+          <p class="exito" aria-live="polite" aria-atomic="true">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
         }
         @if (errorGeneral(); as error) {
           <div class="error-general" role="alert">
@@ -173,7 +173,7 @@
       <h2>¿Cómo usarás ESIBuy?</h2>
       <p class="intro">Selecciona un rol. El acceso y las herramientas disponibles dependerán de esta elección.</p>
 
-      <!-- Errores de un campo, todos a la vez. Se enlazan con el campo mediante aria-describedby. -->
+      <!-- Errores de un campo, mostrados a la vez. Se enlazan con el campo mediante aria-describedby. -->
       <ng-template #errorDe let-campo>
         @let mensajes = mensajesError(campo);
         @if (mensajes.length > 0) {

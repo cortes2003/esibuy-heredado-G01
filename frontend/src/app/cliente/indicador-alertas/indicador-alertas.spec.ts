@@ -117,7 +117,7 @@ describe('CP-NOT-03: indicador de alertas en la cabecera', () => {
     expect(boton()?.getAttribute('aria-label')).toContain('no se han podido cargar');
     boton()?.click();
     actualizar();
-    fixture.nativeElement.querySelector('#resumen-alertas [role="status"] button').click();
+    fixture.nativeElement.querySelector('#resumen-alertas [aria-live="polite"][aria-atomic="true"] button').click();
     actualizar();
     http.expectOne(URL).flush({ alertas: [AVISO], noLeidas: 3 });
     actualizar();

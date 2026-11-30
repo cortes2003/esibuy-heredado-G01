@@ -22,7 +22,7 @@ import {
   stockActualDelConflicto,
   textoDescuentoTotal,
   textoStock,
-  urlImagen,
+  textoAlternativo, urlImagen,
   validarStock,
 } from '../producto.service';
 
@@ -43,6 +43,7 @@ export class DetalleProducto implements OnInit {
   readonly formatearPrecioPremium = formatearPrecioPremium;
   readonly textoDescuentoTotal = textoDescuentoTotal;
   readonly urlImagen = urlImagen;
+  readonly textoAlternativo = textoAlternativo;
   // Al volver a Mi catálogo se recuperan los filtros que tenía
   readonly filtrosCatalogo = inject(FiltrosCatalogo).ultimos;
   readonly stockMaximo = STOCK_MAXIMO;

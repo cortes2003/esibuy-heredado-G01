@@ -47,7 +47,7 @@ export class VerCarrito implements OnInit {
     this.actualizar(linea, this.carritoService.eliminar(linea.idProducto));
   }
 
-  /** Error al cambiar la cantidad o eliminar: sale dentro de la línea de ese producto, no arriba del todo. */
+  /** Error al cambiar la cantidad o eliminar: sale dentro de la línea de ese producto, no en la parte superior. */
   readonly errorLinea = signal<{ idProducto: string; mensaje: string } | null>(null);
 
   errorDe(linea: LineaCarrito): string | null {

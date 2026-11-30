@@ -76,10 +76,7 @@
   border-radius: var(--radius);
   background: var(--paper);
   box-shadow: var(--shadow);
-}
-
-/* Toda la tarjeta lleva a la ficha del producto */
-.tarjeta-producto {
+  /* La tarjeta entera lleva a la ficha del producto */
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 

@@ -5,7 +5,7 @@
     <p class="introduccion">{{ cliente() ? 'Una selección para seguir descubriendo lo que te interesa.' : 'Explora nuestra selección. Inicia sesión para ver los detalles.' }}</p>
   </div>
   @if (cargando()) {
-    <p class="estado" role="status">Cargando recomendaciones…</p>
+    <p class="estado" aria-live="polite" aria-atomic="true">Cargando recomendaciones…</p>
   } @else if (error()) {
     <div class="estado" role="alert"><p>No se han podido cargar las recomendaciones.</p>
       <button class="btn btn-white" type="button" (click)="reintentar()">Reintentar</button>

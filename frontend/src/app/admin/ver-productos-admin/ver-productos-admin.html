@@ -35,7 +35,7 @@
             <a class="enlace-ficha" [routerLink]="['/admin/productos', producto.id]">
             <div class="foto">
               <img [src]="urlImagen(producto.imagen) || imagenPorDefecto"
-                   [alt]="producto.imagen ? producto.nombre : 'Producto sin imagen'"
+                   [alt]="textoAlternativo(producto)"
                    [class.sin-imagen]="!producto.imagen" loading="lazy">
             </div>
             <div class="info">
