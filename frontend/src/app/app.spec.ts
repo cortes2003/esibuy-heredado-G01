@@ -4,6 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { Capacitor } from '@capacitor/core';
+import { AuthService } from './core/auth.service';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -64,5 +66,46 @@ describe('App', () => {
       http.match(() => true).filter(r => !r.cancelled).forEach(r => r.flush(r.request.url.endsWith('/ids') || r.request.url.endsWith('/recomendaciones') ? [] : {}));
     });
   }
+
+  describe('HU-11 - aviso de roles en Android', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    for (const rol of ['VENDEDOR', 'ADMIN'] as const) {
+      it(`muestra el aviso de usar la web para ${rol}`, async () => {
+        vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+        vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+
+        const fixture = TestBed.createComponent(App);
+        const auth = TestBed.inject(AuthService);
+        const http = TestBed.inject(HttpTestingController);
+
+        const restauracion = auth.restaurarSesion();
+
+        http.expectOne(
+          peticion => peticion.url.endsWith('/api/auth/me')
+        ).flush({
+          id: 'usuario-prueba',
+          email: 'prueba@example.test',
+          nombre: 'Usuario de prueba',
+          rol,
+        });
+
+        await restauracion;
+        fixture.detectChanges();
+
+        const elemento = fixture.nativeElement as HTMLElement;
+        const aviso = elemento.querySelector('.aviso-android-rol');
+
+        expect(aviso).not.toBeNull();
+        expect(aviso?.textContent).toContain(
+          'Utiliza la versión web de ESIBuy'
+        );
+        expect(elemento.querySelector('.nav-android')).toBeNull();
+      });
+    }
+  });
+
 
 });

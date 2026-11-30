@@ -19,6 +19,7 @@ Roles: `CLIENTE`, `PREMIUM` (hereda de CLIENTE), `VENDEDOR`, `ADMIN`. Cada usuar
 
 - `backend/`: API REST en Spring Boot 4.1.1, Java 21, Maven (`mvnw`). Código en `com.esibuy.esibuy_backend`.
 - `frontend/`: SPA Angular 21.2 (standalone, señales, zoneless), TypeScript 5.9, RxJS 7.8, tests con Vitest + jsdom.
+- `frontend/android/` y `frontend/capacitor.config.ts`: app Android con Capacitor 8 (HU-11). Guía de la APK release: `frontend/docs/GENERAR_APK_ANDROID.md`.
 - `docs/`: guía de traspaso, plan de 2FA, plan de recuperación de contraseña, guía de pipeline CI y, para el Sprint 3 de mantenimiento, historias de usuario y tareas por HU (en .docx). Ver la sección «Mantenimiento (Sprint 3)».
 - `docker-compose.yml`: MongoDB 8.0 (puerto 27018) y Mailpit (SMTP 1025, web 8025).
 - `.vscode/tasks.json`: tareas "1. Infra", "2. Backend", "3. Frontend" y "Arrancar todo".
@@ -41,7 +42,7 @@ Cargarlo en PowerShell antes de arrancar el backend (Spring Boot no lee `.env` p
 Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+?)\s*=\s*(.*)$') { Set-Item -Path "env:$($matches[1])" -Value $matches[2] } }
 ```
 
-Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker, espera a que MongoDB responda a un `ping` dentro del contenedor y aplica a la base local (dentro del contenedor, nunca a Atlas) las migraciones idempotentes de `EN_REVISION` y de los factores de la HU-14 (`migracion-factores-hu14.js`); si una falla, avisa y sigue. Abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados. Con `-Https` arranca en modo HTTPS (backend en 8443, frontend en https://localhost:43127); requiere la preparación de la sección «HU-16».
+Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker, espera a que MongoDB responda a un `ping` dentro del contenedor y aplica a la base local (dentro del contenedor, nunca a Atlas) las migraciones idempotentes de `EN_REVISION` y de los factores de la HU-14 (`migracion-factores-hu14.js`); si una falla, avisa y sigue. Abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados. Con `-Https` arranca en modo HTTPS (backend en 8443, frontend en https://localhost:43127); requiere la preparación de la sección «HU-16». Con `-Android` compila e instala la app en el móvil (sección «HU-11»).
 
 Manual (PowerShell, raíz del repo):
 ```powershell
@@ -95,8 +96,8 @@ Sonar: `export SONAR_TOKEN=<token>` y ejecutar `sonar-scanner` dentro de `backen
   - Errores de validación por campo con códigos (`OBLIGATORIO`, `FORMATO_INVALIDO`, ...).
 - **Seguridad:** no registrar datos sensibles en logs (usar `AuditoriaSeguridad` y `EnmascaradorDatosLog`). Los endpoints están denegados por defecto; cada ruta tiene su rol en `ConfiguracionSeguridad`.
 - **Frontend:** componentes standalone (`.ts`, `.html`, `.css`), servicios HTTP junto a las pantallas que los usan, estado con señales. Carga perezosa de pantallas de acceso. Las validaciones del navegador replican las del backend, pero el servidor siempre vuelve a validar. Los guards (`rolGuard`, `portadaGuard`) son solo UX: la autorización real es del backend.
-- **API del frontend:** `api.config.ts` toma la URL de `src/environments/` (`environment.ts`: `http://localhost:8080`; `environment.https.ts`: `https://localhost:8443`). Peticiones con `withCredentials`; las que modifican datos llevan token CSRF (lo añade `apiInterceptor`). Un 401 fuera de auth cierra la sesión local.
-- **Backend y CORS:** solo admite el origen `http://localhost:43127`.
+- **API del frontend:** `api.config.ts` toma la URL de `src/environments/` (`environment.ts`: `http://localhost:8080`; `environment.https.ts`: `https://localhost:8443`; `environment.android.ts`: URL de relleno, ver «HU-11»). Peticiones con `withCredentials`; las que modifican datos llevan token CSRF (lo añade `apiInterceptor`). Un 401 fuera de auth cierra la sesión local.
+- **Backend y CORS:** `app.cors.allowed-origin` admite varios orígenes separados por comas. Por defecto `http://localhost:43127` y `https://localhost:43127`; con el perfil `https`, `https://localhost:43127` y `https://localhost` (el origen de la app Android).
 
 ## Seguridad: decisiones que no se deben romper
 
@@ -172,7 +173,7 @@ Azure DevOps, `azure-pipelines.yml` en cada repositorio. Se dispara con PR hacia
   - Si el puerto 8080 está ocupado, ya hay un backend en marcha: identificarlo con `netstat -ano | findstr :8080` antes de arrancar otro.
 - Los documentos `.docx` de `docs/` no están convertidos a Markdown; consultarlos directamente si hace falta el detalle de diseño.
 - Brechas detectadas en el código frente a las HU de mantenimiento (pendientes de implementar):
-  - La URL de la API se fija al compilar (`src/environments/`, solo localhost) y `app.cors.allowed-origin` admite un solo origen: sigue pendiente para la app móvil (HU-11).
+  - La URL de la API se fija al compilar (`src/environments/`): la app Android solo funciona por USB contra el backend local. Para distribuirla falta un backend HTTPS público y poner su URL en `environment.android.ts` (HU-11).
   - Nada pone una cuenta en `EN_REVISION` (ni el alta ni la administración): el estado y su aviso en el login existen, pero falta el flujo que lo asigna.
   - Cuando se implemente una de estas brechas, retirarla de esta lista.
 
@@ -293,6 +294,31 @@ Problemas conocidos:
 - Con `core.autocrlf=true`, `scripts/generar-certificados-locales.sh` se descarga con CRLF y puede fallar con errores de `\r`: guardarlo con LF o lanzar `tr -d '\r' < scripts/generar-certificados-locales.sh | bash`.
 - `docs/HU-16-https-local.md` (enlazado desde `README.md`) no está en el repositorio: pedirlo a quien hizo la HU-16.
 - El commit de la HU-16 borró `docs/HU-18-tarjetas.md`, que `README.md` sigue enlazando: confirmar si fue intencionado.
+
+## HU-11: app Android (APK)
+
+La web Angular empaquetada con Capacitor 8 (`appId` `com.esibuy.app`, Android 7 o superior, SDK 36). No se reparte una APK hecha: **cada equipo compila la suya** (debug), porque la app solo confía en la CA local de quien la compila y llama a `https://localhost:8443`, es decir, al backend del propio PC a través del cable USB (`adb reverse`).
+
+Requisitos, además de los de arranque: SDK de Android (`ANDROID_HOME`; por defecto `%LOCALAPPDATA%\Android\Sdk`) con la licencia aceptada, JDK 21 y la preparación HTTPS de la sección «HU-16» (`.certs/` y `ESIBUY_SSL_*`). No hace falta Android Studio.
+
+En el móvil, una vez: pulsar 7 veces «Número de compilación», activar «Depuración por USB», conectar con un cable de datos y aceptar el aviso de depuración.
+
+Arranque (raíz del repo, con Docker Desktop abierto):
+```powershell
+.\ScriptLanzamiento.ps1 -Android      # implica -Https
+```
+Arranca Docker y el backend HTTPS, compila la APK, la instala, hace `adb reverse` y la abre. No arranca el frontend web. Sin móvil autorizado genera la APK, avisa y termina con código 1. APK: `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. La primera compilación tarda varios minutos (descarga Gradle y componentes del SDK). Tras desconectar el cable o reiniciar el móvil hay que volver a ejecutarlo (o solo `adb reverse tcp:8443 tcp:8443`).
+
+- **Certificado:** `frontend/android/app/src/debug/res/raw/esibuy_ca.pem` es la CA de quien hizo la HU-11. El script copia `.certs/ca.crt` solo mientras compila y después restaura el fichero. Si se compila a mano (`npm run build:https`, `npx cap sync android`, `.\gradlew.bat assembleDebug` en `frontend/android`), hay que copiarlo antes y **no subir ese cambio**.
+- **APK release:** necesita un keystore propio (fuera del repo) y no confía en la CA local, así que no sirve para probar contra el backend local. Ver `frontend/docs/GENERAR_APK_ANDROID.md`.
+- **Probado** el 30-11-2026 en un Google Pixel 7a (APK debug): portada con productos, login de cliente con 2FA y 3FA y el uso general de la app.
+
+Problemas conocidos:
+- El correo del 3FA con SMTP real puede tardar en llegar; el código caduca a los 10 min.
+- El log de la app muestra al arrancar `Error injecting safe area CSS: TypeError`; no se ha visto efecto en pantalla.
+- Si Gradle falla por rutas largas o ficheros bloqueados (repo en OneDrive), pausar OneDrive o compilar desde una unidad virtual (`subst`). No ha ocurrido en las pruebas.
+- Para depurar la app: `chrome://inspect` en el PC.
+- Pruebas del frontend el 30-11-2026: 508 de 513 pasan. Fallan 5 de `indicador-alertas.spec.ts` (marcado de alertas); fallan igual en `develop` sin la HU-11.
 
 ## Novedades traídas de `develop` el 27-11-2026: HU-02, 03, 06 a 10, 14 y 16
 

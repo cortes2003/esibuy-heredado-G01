@@ -137,7 +137,73 @@
 </ng-template>
 
 <!-- Home, login y registro se pintan aquí según la ruta. -->
+
+<!-- aviso visible al entrar como VENDEDOR o ADMIN desde Android. -->
+@if (esAndroid && (esVendedor() || esAdmin())) {
+  <div class="aviso-android-rol" role="alert">
+    <strong>Utiliza la versión web de ESIBuy</strong>
+    <p>
+      Para gestionar las funciones de vendedor o administrador,
+      accede a ESIBuy desde la versión web.
+    </p>
+  </div>
+}
+
 <router-outlet />
+
+<!-- navegación inferior exclusiva de la aplicación Android. -->
+
+<!-- navegación inferior solo para CLIENTE. -->
+@if (esAndroid && esCliente()) {
+  <nav class="nav-android" aria-label="Navegación inferior Android">
+    <a routerLink="/pedidos" routerLinkActive="is-active"
+      ariaCurrentWhenActive="page">
+    <svg aria-hidden="true" width="20" height="20"
+        viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5" y="3" width="14" height="18" rx="2"/>
+      <path d="M9 9h6M9 13h6M9 17h4"/>
+    </svg>
+    <span>Pedidos</span>
+
+    </a>
+
+    <a routerLink="/cliente" routerLinkActive="is-active"
+       ariaCurrentWhenActive="page">
+      <span aria-hidden="true">▦</span>
+      <span>Catálogo</span>
+    </a>
+
+    <a routerLink="/favoritos" routerLinkActive="is-active"
+       ariaCurrentWhenActive="page">
+      <span aria-hidden="true">♥</span>
+      <span>Favoritos</span>
+    </a>
+
+    <a routerLink="/carrito" routerLinkActive="is-active"
+       ariaCurrentWhenActive="page">
+    <svg aria-hidden="true" width="20" height="20"
+      viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.8"
+      stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="9" cy="20" r="1"/>
+      <circle cx="19" cy="20" r="1"/>
+      <path d="M2 3h2l3 13h12l3-9H5"/>
+    </svg>
+    <span>Carrito</span>
+
+    </a>
+
+    <a routerLink="/perfil" routerLinkActive="is-active"
+       ariaCurrentWhenActive="page">
+      <span aria-hidden="true">♙</span>
+      <span>Perfil</span>
+    </a>
+  </nav>
+}
+
+
 
 <!-- Ventanas informativas de la cabecera (Cómo funciona, Seguridad y Ayuda). -->
 @switch (ventanaAbierta()) {

@@ -8,6 +8,7 @@ import { IndicadorAlertas } from './cliente/indicador-alertas/indicador-alertas'
 import { VentanaInfo } from './compartido/ventana-info/ventana-info';
 import { Ventana, VentanaInfoService } from './compartido/ventana-info/ventana-info.service';
 import { imagenDeAvatar } from './perfil/perfil.service';
+import { Capacitor } from '@capacitor/core';
 
 // Cáscara de la app: cabecera compartida (con el usuario y el cierre de sesión) y salida de rutas.
 @Component({
@@ -20,7 +21,8 @@ export class App {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly carrito = inject(CarritoService);
-
+  // Solo se muestra la navegación específica de la APK Android.
+  readonly esAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   menuAbierto = signal(false);
   // Compartida con las páginas: el pie de la Home también abre la ventana de Ayuda.
   ventanaAbierta = inject(VentanaInfoService).abierta;

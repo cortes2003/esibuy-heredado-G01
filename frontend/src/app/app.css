@@ -246,3 +246,90 @@
   background: #ff6b4a; color: #fff; font-size: .8rem; font-weight: 700;
   line-height: 1.4rem; text-align: center;
 }
+
+
+/* HU-11: navegación inferior Android para CLIENTE y PREMIUM */
+.nav-android {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 3px;
+
+  padding: 6px 6px;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+
+  background: #fffdfb;
+  border-top: 1px solid #eee5df;
+}
+
+.nav-android a {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+
+  padding: 5px 2px;
+  border-radius: 10px;
+
+  color: #68645f;
+  text-decoration: none;
+  font-size: 10px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.nav-android a span:first-child {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.nav-android a.is-active {
+  background: #fff0e8;
+  color: var(--coral, #e7552c);
+  font-weight: 700;
+}
+
+/* Espacio para que la barra no tape el final de las pantallas */
+:host:has(.nav-android) {
+  display: block;
+  padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+}
+
+/* HU-11: aviso para vendedor y administrador en Android */
+.aviso-android-rol {
+  margin: 16px;
+  padding: 16px;
+  border: 1px solid #f5c6a5;
+  border-radius: 12px;
+  background: #fff5ed;
+  color: #713f12;
+  text-align: center;
+}
+
+.aviso-android-rol strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+.aviso-android-rol p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.nav-android a svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
