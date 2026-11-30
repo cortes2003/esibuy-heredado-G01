@@ -1,5 +1,11 @@
 # Incidencias de SonarQube: backend
 
+## Estado: resuelto (30-11-2026)
+
+Análisis posterior a los arreglos: **0 incidencias, 0 security hotspots, Quality Gate en verde**, cobertura 94,4 %, duplicidad 0,2 %, 3543 pruebas sin fallos. Lo que sigue es el inventario de partida, que sirve de guía para no repetirlas.
+
+Commits: `072a0f7` (expresiones regulares), `4e6411d` (críticas), `73bdb28` y `b261afe` (resto).
+
 Proyecto `2026-g04-backend`, análisis del 30-11-2026 sobre `feature/calidad-sonar`. Abiertas: 102 incidencias y 1 security hotspots. Las líneas son las de ese análisis.
 
 El Quality Gate falla por la fiabilidad (cualquier bug) y por las incidencias críticas: van primero.

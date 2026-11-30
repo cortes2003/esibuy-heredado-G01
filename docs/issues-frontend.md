@@ -1,5 +1,17 @@
 # Incidencias de SonarQube: frontend
 
+## Estado: resuelto (30-11-2026)
+
+Análisis posterior a los arreglos: **0 incidencias, 0 security hotspots, Quality Gate en verde**, duplicidad 1,2 %, 513 pruebas sin fallos. Lo que sigue es el inventario de partida, que sirve de guía para no repetirlas.
+
+Cómo se resolvió en los casos donde no se siguió la receta general:
+
+- Regiones `role="status"`: en todos los casos pasan a `aria-live="polite" aria-atomic="true"` (mismo anuncio, sin cambiar la etiqueta ni el aspecto).
+- `group` y `dialog`: `<fieldset class="sin-marco">` y `<dialog open class="plano">`, con su reinicio de estilos en `styles.css`.
+- Insignias `role="img"`: texto oculto `.solo-lectores`.
+- CVV: pasa a `autocomplete="off"` (Sonar no admite `cc-csc` en un campo de contraseña).
+- Textos alternativos de productos: función `textoAlternativo` en `vendedor/producto.service.ts`.
+
 Proyecto `2026-g04-frontend`, análisis del 30-11-2026 sobre `feature/calidad-sonar`. Abiertas: 115 incidencias y 0 security hotspots. Las líneas son las de ese análisis.
 
 El Quality Gate falla por la fiabilidad (cualquier bug) y por las incidencias críticas: van primero.
