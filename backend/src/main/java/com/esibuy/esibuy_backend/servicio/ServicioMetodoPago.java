@@ -3,6 +3,7 @@ package com.esibuy.esibuy_backend.servicio;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -35,6 +36,9 @@ public class ServicioMetodoPago {
     private static final String PATRON_NUMERO = "\\d{12,19}";
     private static final String PATRON_CADUCIDAD = "(0[1-9]|1[0-2])/\\d{2}";
     private static final String PATRON_CVV = "\\d{3,4}";
+    private static final int LONGITUD_MAXIMA_CORREO = 254;
+    private static final String PATRON_USUARIO_CORREO = "[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+";
+    private static final String PATRON_ETIQUETA_DOMINIO = "[A-Za-z0-9-]+";
 
     private final RepositorioMetodoPago repositorio;
     private final Clock reloj;
@@ -124,9 +128,7 @@ public class ServicioMetodoPago {
         String descripcion;
         if (datos.tipo() == com.esibuy.esibuy_backend.modelo.TipoMetodoPago.PAYPAL) {
             contacto = datos.correo() == null ? "" : datos.correo().trim();
-            if (datos.telefono() != null || contacto.length() > 254
-                    || !contacto.matches("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+")
-                    || contacto.startsWith(".") || contacto.contains("..") || contacto.contains(".@")) {
+            if (datos.telefono() != null || !esCorreoValido(contacto)) {
                 throw new MetodoPagoInvalidoException("Indica un correo PayPal valido");
             }
             descripcion = "PayPal " + contacto.charAt(0) + "***@" + contacto.charAt(contacto.indexOf('@') + 1) + "***";
@@ -149,6 +151,23 @@ public class ServicioMetodoPago {
         } catch (DataAccessException e) {
             throw new ServicioNoDisponibleException(null);
         }
+    }
+
+    // Se comprueba por partes: una sola expresion regular para el dominio podria desbordar la pila
+    private static boolean esCorreoValido(String correo) {
+        int arroba = correo.indexOf('@');
+        if (arroba < 0 || correo.length() > LONGITUD_MAXIMA_CORREO
+                || correo.startsWith(".") || correo.contains("..") || correo.contains(".@")) {
+            return false;
+        }
+        String[] etiquetas = correo.substring(arroba + 1).split("\\.", -1);
+        return correo.substring(0, arroba).matches(PATRON_USUARIO_CORREO)
+                && etiquetas.length > 1
+                && Arrays.stream(etiquetas).allMatch(ServicioMetodoPago::esEtiquetaDeDominio);
+    }
+
+    private static boolean esEtiquetaDeDominio(String etiqueta) {
+        return etiqueta.matches(PATRON_ETIQUETA_DOMINIO) && !etiqueta.startsWith("-") && !etiqueta.endsWith("-");
     }
 
     // HU-24.3 Eliminar metodo de pago (solo uno propio)

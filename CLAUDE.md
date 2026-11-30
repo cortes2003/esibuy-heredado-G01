@@ -342,3 +342,7 @@ Problemas conocidos:
 - **Alertas (HU-06 a HU-10):** la aplicación ya crea alertas desde la gestión de productos: bajada de precio (`ServicioAlertasBajadaPrecio`, `ServicioDestinatariosBajadaPrecio`), producto nuevo de una categoría favorita (`ServicioAlertasNuevosProductos`) y disponibilidad (`ServicioAlertasDisponibilidad`). En `/api/cliente/alertas` se añaden `PATCH /{idAlerta}/leida`, `PATCH /leidas`, `DELETE /{idAlerta}` y `DELETE /leidas`. Esto sustituye a lo dicho en «HU-05» de que las alertas eran de solo lectura.
 - **Migraciones de alertas** (en bases existentes, a mano; `ScriptLanzamiento.ps1` no las aplica): `migracion-alertas.js` y, para una colección ya creada sin los campos de precio, `migracion-alertas-bajada-precio.js` (índice único `alertas_cliente_producto_cambio`).
 - **HU-14** y **HU-16:** descritas en sus secciones.
+
+## Limpieza de incidencias de Sonar (30-11-2026)
+
+- **Expresiones regulares.** `NormalizadorBusqueda` y la validación del correo PayPal (`ServicioMetodoPago`) ya no usan repeticiones anidadas: se comprueban por partes. Al añadir validaciones, evitar patrones como `(?:x[...]*)+` (Sonar los marca como bug por desbordamiento de pila). CP-RCM-11 a 13 y CP-PAG-11.

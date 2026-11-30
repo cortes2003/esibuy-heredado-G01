@@ -48,10 +48,20 @@ class MetodosPagoHu17Test {
                 .doesNotContain("612345678");
     }
 
-    @ParameterizedTest @ValueSource(strings={"", "sin-arroba", "a@", "a@dominio", "a..b@example.test", ".a@example.test"})
+    @ParameterizedTest @ValueSource(strings={"", "sin-arroba", "a@", "a@dominio", "a..b@example.test", ".a@example.test", "@example.test",
+            "a.@example.test", "a@-dominio.test", "a@dominio-.test", "a@dominio.test.", "a@.test", "a@b@example.test", "a b@example.test",
+            "a@dom_inio.test"})
     void cpPag02_rechazaCorreoSinPersistir(String dato) {
         assertThatThrownBy(() -> servicio.anadir(cliente, alta(TipoMetodoPago.PAYPAL, dato))).isInstanceOf(MetodoPagoInvalidoException.class);
         verifyNoInteractions(repo);
+    }
+    @Test void cpPag11_aceptaCorreosConSubdominiosYRechazaLosDemasiadoLargos() {
+        when(repo.save(any())).thenAnswer(i -> i.getArgument(0));
+        assertThat(servicio.anadir(cliente, alta(TipoMetodoPago.PAYPAL, "a+b.c@mi-tienda.sub.example.test")).descripcion())
+                .isEqualTo("PayPal a***@m***");
+        String largo = "a@" + "b.".repeat(126) + "test";
+        assertThatThrownBy(() -> servicio.anadir(cliente, alta(TipoMetodoPago.PAYPAL, largo)))
+                .isInstanceOf(MetodoPagoInvalidoException.class);
     }
     @ParameterizedTest @ValueSource(strings={"", "912345678", "+33612345678", "61234567", "6123456789", "612-345-678"})
     void cpPag03_rechazaTelefonoSinPersistir(String dato) {

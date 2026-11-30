@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
  */
 public final class NormalizadorBusqueda {
 
+    private static final int MINIMO_CIFRAS_PRIVADAS = 7;
+
     private NormalizadorBusqueda() {
     }
 
@@ -22,12 +24,30 @@ public final class NormalizadorBusqueda {
         String valor = Normalizer.normalize(texto, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).strip().replaceAll("\\s+", " ");
         if (valor.length() < 2 || valor.contains("@") || valor.contains(":") || valor.contains("=")
-                || valor.matches(".*(?:[0-9][ -]*){7,}.*")
+                || tieneNumeroLargo(valor)
                 || valor.matches(".*\\b(?:password|contrasena|token|secret|cvv|iban|dni)\\b.*")
                 || valor.matches(".*\\b[a-z0-9_-]{32,}\\b.*")
                 || !valor.matches("[a-z0-9][a-z0-9 +.'-]*"))
             return "";
         return valor;
+    }
+
+    // Siete o mas cifras seguidas, aunque lleven espacios o guiones entre ellas (telefonos, tarjetas).
+    // Se recorre una sola vez: una expresion regular con repeticiones anidadas podria desbordar la pila.
+    private static boolean tieneNumeroLargo(String valor) {
+        int cifras = 0;
+        for (int i = 0; i < valor.length(); i++) {
+            char letra = valor.charAt(i);
+            if (letra >= '0' && letra <= '9') {
+                cifras++;
+                if (cifras >= MINIMO_CIFRAS_PRIVADAS) {
+                    return true;
+                }
+            } else if (letra != ' ' && letra != '-') {
+                cifras = 0;
+            }
+        }
+        return false;
     }
 
     /**
