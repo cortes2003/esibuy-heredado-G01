@@ -101,7 +101,9 @@ export class FormularioDireccion {
     this.error.set(null);
     this.erroresServidor.set({});
     peticion.subscribe({
-      next: () => this.router.navigateByUrl(this.urlVuelta),
+      next: () => {
+        void this.router.navigateByUrl(this.urlVuelta);
+      },
       error: (e) => {
         this.guardando.set(false);
         this.erroresServidor.set(erroresDeCampo(e));

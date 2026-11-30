@@ -96,10 +96,10 @@ export class PagoPremium {
     this.estado.set('procesando');
     this.error.set(null);
     this.perfilService.pasarAPremium(idMetodoPago).subscribe({
-      next: async (respuesta) => {
+      next: (respuesta) => {
         this.justificante.set(respuesta);
         this.estado.set('hecho');
-        await this.auth.restaurarSesion(); // la cabecera y los guards ven el rol PREMIUM
+        void this.auth.restaurarSesion(); // la cabecera y los guards ven el rol PREMIUM
       },
       error: (e) => {
         this.estado.set('formulario');

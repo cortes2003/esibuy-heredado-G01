@@ -25,12 +25,12 @@ const LONGITUD: Record<CampoDireccion, number> = {
 };
 
 /** Calle: letras, cifras, espacios y . , ' ’ - / º ª. Con al menos una letra (º y ª no cuentan). */
-const CARACTERES_CALLE = /^[\p{L}0-9 .,'’ºª/-]+$/u;
+const CARACTERES_CALLE = /^[\p{L}\d .,'’ºª/-]+$/u;
 /** Ciudad, provincia y destinatario: letras, espacios y . , ' ’ - (sin cifras). */
 const CARACTERES_NOMBRE = /^[\p{L} .,'’-]+$/u;
-const CARACTERES_PISO_PUERTA = /^[\p{L}0-9 .,/ºª-]+$/u;
-const SOLO_CIFRAS = /^[0-9]+$/;
-const CODIGO_POSTAL = /^(0[1-9]|[1-4][0-9]|5[0-2])[0-9]{3}$/;
+const CARACTERES_PISO_PUERTA = /^[\p{L}\d .,/ºª-]+$/u;
+const SOLO_CIFRAS = /^\d+$/;
+const CODIGO_POSTAL = /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/;
 
 function tieneLetra(texto: string): boolean {
   return /\p{L}/u.test(texto.replace(/[ºª]/g, ''));
@@ -46,18 +46,29 @@ function validarTexto(campo: CampoDireccion, texto: string, permitidos: RegExp):
   return permitidos.test(texto) ? null : 'FORMATO_INVALIDO';
 }
 
+/** Opcional: vacío vale. */
+function validarPisoPuerta(texto: string): string | null {
+  if (texto === '') {
+    return null;
+  }
+  if (texto.length > LONGITUD.pisoPuerta) {
+    return 'LONGITUD_EXCESIVA';
+  }
+  return CARACTERES_PISO_PUERTA.test(texto) ? null : 'FORMATO_INVALIDO';
+}
+
+function validarNumero(texto: string): string | null {
+  if (!SOLO_CIFRAS.test(texto)) {
+    return 'SOLO_NUMEROS';
+  }
+  return texto.length > LONGITUD.numero ? 'LONGITUD_EXCESIVA' : null;
+}
+
 /** Código de error del campo (el mismo que devolvería el servidor), o null si el valor es válido. */
 export function codigoError(campo: CampoDireccion, valor: string | null | undefined): string | null {
   const texto = (valor ?? '').trim();
   if (campo === 'pisoPuerta') {
-    if (texto === '') {
-      return null;
-    }
-    return texto.length > LONGITUD[campo]
-      ? 'LONGITUD_EXCESIVA'
-      : CARACTERES_PISO_PUERTA.test(texto)
-        ? null
-        : 'FORMATO_INVALIDO';
+    return validarPisoPuerta(texto);
   }
   if (texto === '') {
     return 'OBLIGATORIO';
@@ -70,7 +81,7 @@ export function codigoError(campo: CampoDireccion, valor: string | null | undefi
     case 'provincia':
       return validarTexto(campo, texto, CARACTERES_NOMBRE);
     case 'numero':
-      return !SOLO_CIFRAS.test(texto) ? 'SOLO_NUMEROS' : texto.length > LONGITUD[campo] ? 'LONGITUD_EXCESIVA' : null;
+      return validarNumero(texto);
     case 'codigoPostal':
       return CODIGO_POSTAL.test(texto) ? null : 'FORMATO_INVALIDO';
   }

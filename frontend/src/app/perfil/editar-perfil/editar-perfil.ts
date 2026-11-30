@@ -107,9 +107,8 @@ export class EditarPerfil {
         nombreComercial: v.nombreComercial.trim() || null,
       })
       .subscribe({
-        next: async () => {
-          await this.auth.restaurarSesion(); // la cabecera se actualiza con el nombre y el avatar nuevos
-          await this.router.navigateByUrl('/perfil');
+        next: () => {
+          void this.volverAlPerfil();
         },
         error: (e) => {
           this.guardando.set(false);
@@ -117,5 +116,11 @@ export class EditarPerfil {
           this.erroresServidor.set(erroresDeCampo(e));
         },
       });
+  }
+
+  /** La cabecera se actualiza con el nombre y el avatar nuevos antes de volver. */
+  private async volverAlPerfil(): Promise<void> {
+    await this.auth.restaurarSesion();
+    await this.router.navigateByUrl('/perfil');
   }
 }

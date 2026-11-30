@@ -135,7 +135,9 @@ export class MisListas {
   protected eliminar(lista: ListaDetalle): void {
     this.error.set(null);
     this.servicio.eliminar(lista.id).subscribe({
-      next: () => this.router.navigate(['/listas']),
+      next: () => {
+        void this.router.navigate(['/listas']);
+      },
       error: (e) => this.error.set(mensajeDeError(e)),
     });
   }
