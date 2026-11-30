@@ -19,6 +19,7 @@ Roles: `CLIENTE`, `PREMIUM` (hereda de CLIENTE), `VENDEDOR`, `ADMIN`. Cada usuar
 
 - `backend/`: API REST en Spring Boot 4.1.1, Java 21, Maven (`mvnw`). Código en `com.esibuy.esibuy_backend`.
 - `frontend/`: SPA Angular 21.2 (standalone, señales, zoneless), TypeScript 5.9, RxJS 7.8, tests con Vitest + jsdom.
+- `frontend/android/` y `frontend/capacitor.config.ts`: app Android con Capacitor 8 (HU-11). Guía de la APK release: `frontend/docs/GENERAR_APK_ANDROID.md`.
 - `docs/`: guía de traspaso, plan de recuperación de contraseña, historias de usuario y tareas por HU del Sprint 3 (.docx), `Auditorias/` (auditoría general, backend, frontend y seguridad) e `Información del Proyecto/` (enunciado, requisitos y catálogo de patrones). Ver «Mantenimiento (Sprint 3)».
 - `scripts/`: `generar-certificados-locales.sh` (HU-16). `backend/scripts_auxiliares/`: migraciones y utilidades de base de datos.
 - `ScriptLanzamiento.ps1`: arranque de todo el entorno. `README.md`: guía de arranque.
@@ -44,7 +45,7 @@ Cargarlo en PowerShell antes de arrancar el backend (Spring Boot no lee `.env` p
 Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+?)\s*=\s*(.*)$') { Set-Item -Path "env:$($matches[1])" -Value $matches[2] } }
 ```
 
-Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker, espera a que MongoDB responda a un `ping` dentro del contenedor y aplica a la base local (dentro del contenedor, nunca a Atlas) las migraciones idempotentes de `EN_REVISION` y de los factores de la HU-14 (`migracion-factores-hu14.js`); si una falla, avisa y sigue. Abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados. Con `-Https` arranca en modo HTTPS (backend en 8443, frontend en https://localhost:43127); requiere la preparación de la sección «HU-16».
+Todo de una vez (PowerShell, raíz del repo): `.\ScriptLanzamiento.ps1` carga el `.env`, arranca Docker, espera a que MongoDB responda a un `ping` dentro del contenedor y aplica a la base local (dentro del contenedor, nunca a Atlas) las migraciones idempotentes de `EN_REVISION` y de los factores de la HU-14 (`migracion-factores-hu14.js`); si una falla, avisa y sigue. Abre el backend y el frontend en ventanas aparte. Si PowerShell bloquea scripts: `powershell -ExecutionPolicy Bypass -File .\ScriptLanzamiento.ps1`. Avisa y no relanza si los puertos 8080 o 43127 ya están ocupados. Con `-Https` arranca en modo HTTPS (backend en 8443, frontend en https://localhost:43127); requiere la preparación de la sección «HU-16». Con `-Android` compila e instala la app en el móvil (sección «HU-11»).
 
 Manual (PowerShell, raíz del repo):
 ```powershell
@@ -83,11 +84,13 @@ cd backend && ./mvnw -B clean verify    # 3526 pruebas (29-11-2026), JaCoCo en t
 ```
 Frontend:
 ```bash
-cd frontend && npm test -- --watch=false && npm run build    # 508 pruebas (29-11-2026). El build avisa de que el bundle inicial (~808 kB) supera el presupuesto de 500 kB
+cd frontend && npm test -- --watch=false && npm run build    # 513 pruebas (30-11-2026). El build avisa de que el bundle inicial (~813 kB) supera el presupuesto de 500 kB
 ```
 Sonar: definir `SONAR_TOKEN` y ejecutar `sonar-scanner` dentro de `backend/` (antes `mvnw clean verify`, para las clases y la cobertura) y de `frontend/`. Requiere VPN UCLM. Servidor `http://seralu4.esi.uclm.es:1521`, proyectos `2026-g04-backend` y `2026-g04-frontend` (somos el grupo 04: no cambiar a otro).
 
-Estado del análisis del 29-11-2026: Quality Gate en rojo en los dos proyectos (backend: 2 bugs y 25 incidencias críticas; frontend: 6 bugs y 1 crítica). Cobertura backend 94,3 % (objetivo del equipo: 93 % o más; el código nuevo debe traer tests para no bajar); el frontend marca 0 % porque no se le pasa informe de cobertura. Duplicidad tras la reducción: backend 0,2 % (objetivo ≤ 0,25 %) y frontend 1,1 % (objetivo ≤ 1,3 %); no volver a superarlos. Detalle por clase en `docs/informe-duplicidad.md` y `docs/informe-cobertura-backend.md` (fotos de esa fecha: regenerarlas tras cambios).
+Estado del análisis del 30-11-2026 (`feature/calidad-sonar` con `develop` integrada, HU-11 incluida): Quality Gate en rojo en los dos proyectos (backend: 2 bugs y 25 incidencias críticas; frontend: 6 bugs y 1 crítica). Cobertura backend 94,3 % (objetivo del equipo: 93 % o más; el código nuevo debe traer tests para no bajar); el frontend marca 0 % porque no se le pasa informe de cobertura. Duplicidad tras la reducción: backend 0,2 % (objetivo ≤ 0,25 %) y frontend 1,1 % (objetivo ≤ 1,3 %); no volver a superarlos. Detalle por clase en `docs/informe-duplicidad.md` y `docs/informe-cobertura-backend.md` (fotos del 29-11-2026: regenerarlas tras cambios).
+
+Estas cifras solo valen para `feature/calidad-sonar` mientras no se fusione en `develop`: Sonar muestra la última rama analizada, sea cual sea. Analizar `develop` sin esos cambios da cobertura backend 91,3 %, duplicidad backend 0,5 % y frontend 1,4 % (medido el 30-11-2026).
 
 ## Convenciones de código
 
@@ -103,8 +106,8 @@ Estado del análisis del 29-11-2026: Quality Gate en rojo en los dos proyectos (
 - **Seguridad:** no registrar datos sensibles en logs (usar `AuditoriaSeguridad` y `EnmascaradorDatosLog`). Los endpoints están denegados por defecto; cada ruta tiene su rol en `ConfiguracionSeguridad`.
 - **No duplicar:** antes de copiar un bloque, reutilizar o extraer. Ya compartidos: `compartido/panel-filtros` (categorías y filtros de los catálogos de cliente y admin), `servicio/ValidacionAlta` (contraseña y dominio del email en las altas) y `seguridad/ParametrosCodigo` (gestores de códigos del 3FA).
 - **Frontend:** componentes standalone (`.ts`, `.html`, `.css`), servicios HTTP junto a las pantallas que los usan, estado con señales. Carga perezosa de pantallas de acceso. Las validaciones del navegador replican las del backend, pero el servidor siempre vuelve a validar. Los guards (`rolGuard`, `portadaGuard`) son solo UX: la autorización real es del backend.
-- **API del frontend:** `api.config.ts` toma la URL de `src/environments/` (`environment.ts`: `http://localhost:8080`; `environment.https.ts`: `https://localhost:8443`). Peticiones con `withCredentials`; las que modifican datos llevan token CSRF (lo añade `apiInterceptor`). Un 401 fuera de auth cierra la sesión local.
-- **Backend y CORS:** admite un solo origen: `http://localhost:43127` (`https://localhost:43127` con el perfil `https`).
+- **API del frontend:** `api.config.ts` toma la URL de `src/environments/` (`environment.ts`: `http://localhost:8080`; `environment.https.ts`: `https://localhost:8443`; `environment.android.ts`: URL de relleno, ver «HU-11»). Peticiones con `withCredentials`; las que modifican datos llevan token CSRF (lo añade `apiInterceptor`). Un 401 fuera de auth cierra la sesión local.
+- **Backend y CORS:** `app.cors.allowed-origin` admite varios orígenes separados por comas. Por defecto `http://localhost:43127` y `https://localhost:43127`; con el perfil `https`, `https://localhost:43127` y `https://localhost` (el origen de la app Android).
 
 ## Seguridad: decisiones que no se deben romper
 
@@ -185,7 +188,7 @@ Azure DevOps. Según la guía de traspaso se dispara con PR hacia `main` y con p
   - Si el puerto 8080 está ocupado, ya hay un backend en marcha: identificarlo con `netstat -ano | findstr :8080` antes de arrancar otro.
 - Los documentos `.docx` de `docs/` no están convertidos a Markdown; consultarlos directamente si hace falta el detalle de diseño.
 - Brechas detectadas en el código frente a las HU de mantenimiento (pendientes de implementar):
-  - La URL de la API se fija al compilar (`src/environments/`, solo localhost) y `app.cors.allowed-origin` admite un solo origen: sigue pendiente para la app móvil (HU-11).
+  - La URL de la API se fija al compilar (`src/environments/`): la app Android solo funciona por USB contra el backend local. Para distribuirla falta un backend HTTPS público y poner su URL en `environment.android.ts` (HU-11).
   - Nada pone una cuenta en `EN_REVISION` (ni el alta ni la administración): el estado y su aviso en el login existen, pero falta el flujo que lo asigna.
   - Cuando se implemente una de estas brechas, retirarla de esta lista.
 
@@ -276,7 +279,7 @@ Decisiones: 2FA (TOTP) y 3FA (código por correo) **obligatorios solo para ADMIN
 - **T14.6 (hecha): pruebas de autenticación por rol.** `LoginPorRolIntegracionMongoTest` (MongoDB real, CP-LOG-91 a 113): matriz rol (CLIENTE, PREMIUM, VENDEDOR, ADMIN) × 2FA × 3FA con lo que responde el primer paso del login (sesión, `requiereSegundoFactor`, `requiereTercerFactor` o `configuracionRequerida`) y comprobación de que, salvo el login completo, la sesión no da acceso a nada (401). Además: ADMIN sin factores en cuenta DESACTIVADA o BLOQUEADA recibe el rechazo genérico (ni se abre configuración), EN_REVISION recibe su aviso, contraseña incorrecta no delata que el rol exige factores, ADMIN con solo 3FA configura el 2FA y después se le pide su código del correo, y un cliente nunca entra en la configuración forzada.
 - **T14.7 (hecha): impedir accesos sin completar los factores.** `AccesoSinFactoresIntegracionMongoTest` (MongoDB real y correos grabados, CP-SEG-23 a 34) ataca el flujo de un ADMIN con los dos factores: solo contraseña, contraseña + TOTP sin código del correo, saltarse el paso de la aplicación llamando directamente a `/api/auth/3fa/**`, saltarse la contraseña, reutilizar el código del correo (vale una vez), usar el código de un inicio de sesión anterior o de otra persona, probar el código correcto tras el quinto fallo, repetir un TOTP ya usado y bloquear la cuenta entre el último factor y el primer acceso (`ValidadorSesionUsuario` invalida la sesión). En todos, `/api/auth/me`, `/api/factores` y `/api/admin/usuarios` responden 401, y al completar el último factor la sesión cambia de identificador. No hizo falta cambiar código de producción. La caducidad de 10 min del código se prueba con reloj controlado (`ServicioTercerFactorTest`, CP-3FA-25 y 26).
 - **T14.8 (hecha): protección de secretos y códigos.** `ProteccionDeSecretosTercerFactorTest` (CP-SEG-35 a 41) y `SecretosTercerFactorIntegracionMongoTest` (CP-SEG-42 a 45, MongoDB real con los loggers `com.esibuy` al máximo): el código del correo solo existe en claro en el cuerpo del correo; en la sesión solo hay su HMAC con el pepper (serializado no lo contiene); ningún `toString` de solicitudes, desafíos o pendientes muestra códigos, hashes ni correos; ningún método de auditoría del 3FA tiene parámetro para un código; ni contraseñas, ni el secreto del 2FA, ni los códigos de recuperación, ni los TOTP, ni los códigos del correo aparecen en los logs; ninguna respuesta HTTP lleva el código del correo; y la cuenta guardada solo tiene `tercerFactor.activo` y `activadoEn`. No hizo falta cambiar código de producción. Se compara el código con `MessageDigest.isEqual` (tiempo constante).
-- **Cómo ejecutar la suite de pruebas:** hace falta `ESIBUY_DNI_CLAVE` (HU-12). En PowerShell, sin tocar el `.env`: `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $env:ESIBUY_DNI_CLAVE = [Convert]::ToBase64String($b)` y luego `.\mvnw.cmd -B clean verify`. A 29-11-2026 pasan las 3526 pruebas.
+- **Cómo ejecutar la suite de pruebas:** hace falta `ESIBUY_DNI_CLAVE` (HU-12). En PowerShell, sin tocar el `.env`: `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $env:ESIBUY_DNI_CLAVE = [Convert]::ToBase64String($b)` y luego `.\mvnw.cmd -B clean verify`. A 30-11-2026 pasan las 3526 pruebas.
 - **Migración y arranque:** `ScriptLanzamiento.ps1` aplica `migracion-factores-hu14.js` a la base local. Tras traer la HU-14 a una base existente, los ADMIN y VENDEDOR que no tengan los dos factores verán la configuración forzada en su próximo login (no se les bloquea ni se cambia su estado). No hay variables de entorno nuevas de la HU-14 (usa `ESIBUY_PEPPER` y el SMTP ya existentes; las propiedades `esibuy.tercerfactor.*` tienen valores por defecto).
 - **Problema conocido (HU-12).** `ESIBUY_DNI_CLAVE` no tiene valor por defecto ni clave en `src/test/resources`: sin ella fallan cientos de pruebas de integración al arrancar el contexto. Basta una clave Base64 de 32 bytes aleatoria en el entorno del proceso. (Los fallos antiguos de `CategoriasFavoritasIntegracionMongoTest` ya están corregidos.)
 
@@ -305,6 +308,32 @@ Problemas conocidos:
 - Con `core.autocrlf=true`, `scripts/generar-certificados-locales.sh` se descarga con CRLF y puede fallar con errores de `\r`: guardarlo con LF o lanzar `tr -d '\r' < scripts/generar-certificados-locales.sh | bash`.
 - `docs/HU-16-https-local.md` (enlazado desde `README.md`) no está en el repositorio: pedirlo a quien hizo la HU-16.
 - El commit de la HU-16 borró `docs/HU-18-tarjetas.md`, que `README.md` sigue enlazando: confirmar si fue intencionado.
+
+## HU-11: app Android (APK)
+
+La web Angular empaquetada con Capacitor 8 (`appId` `com.esibuy.app`, Android 7 o superior, SDK 36). No se reparte una APK hecha: **cada equipo compila la suya** (debug), porque la app solo confía en la CA local de quien la compila y llama a `https://localhost:8443`, es decir, al backend del propio PC a través del cable USB (`adb reverse`).
+
+Requisitos, además de los de arranque: SDK de Android (`ANDROID_HOME`; por defecto `%LOCALAPPDATA%\Android\Sdk`) con la licencia aceptada, JDK 21 y la preparación HTTPS de la sección «HU-16» (`.certs/` y `ESIBUY_SSL_*`). No hace falta Android Studio.
+
+En el móvil, una vez: pulsar 7 veces «Número de compilación», activar «Depuración por USB», conectar con un cable de datos y aceptar el aviso de depuración.
+
+Arranque (raíz del repo, con Docker Desktop abierto):
+```powershell
+.\ScriptLanzamiento.ps1 -Android      # implica -Https
+```
+Arranca Docker y el backend HTTPS, compila la APK, la instala, hace `adb reverse` y la abre. No arranca el frontend web. Sin móvil autorizado genera la APK, avisa y termina con código 1. APK: `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. La primera compilación tarda varios minutos (descarga Gradle y componentes del SDK). Tras desconectar el cable o reiniciar el móvil hay que volver a ejecutarlo (o solo `adb reverse tcp:8443 tcp:8443`).
+
+- **Certificado:** `frontend/android/app/src/debug/res/raw/esibuy_ca.pem` es la CA de quien hizo la HU-11. El script copia `.certs/ca.crt` solo mientras compila y después restaura el fichero. Si se compila a mano (`npm run build:https`, `npx cap sync android`, `.\gradlew.bat assembleDebug` en `frontend/android`), hay que copiarlo antes y **no subir ese cambio**.
+- **APK release:** necesita un keystore propio (fuera del repo) y no confía en la CA local, así que no sirve para probar contra el backend local. Ver `frontend/docs/GENERAR_APK_ANDROID.md`.
+- **Probado** el 30-11-2026 en un Google Pixel 7a (APK debug): portada con productos, login de cliente con 2FA y 3FA y el uso general de la app.
+
+Problemas conocidos:
+- El correo del 3FA con SMTP real puede tardar en llegar; el código caduca a los 10 min.
+- El log de la app muestra al arrancar `Error injecting safe area CSS: TypeError`; no se ha visto efecto en pantalla.
+- Si Gradle falla por rutas largas o ficheros bloqueados (repo en OneDrive), pausar OneDrive o compilar desde una unidad virtual (`subst`). No ha ocurrido en las pruebas.
+- Para depurar la app: `chrome://inspect` en el PC.
+- Pruebas del frontend el 30-11-2026: pasan las 513 en `feature/calidad-sonar`, que corrige los 5 fallos de `indicador-alertas.spec.ts` que siguen en `develop`.
+- Al cambiar desde una rama con la app Android a otra anterior a la HU-11, `frontend/android/` puede quedar como carpeta sin seguimiento (restos de compilación, sin su `.gitignore`). No incluirla en commits.
 
 ## Novedades traídas de `develop` el 27-11-2026: HU-02, 03, 06 a 10, 14 y 16
 
