@@ -349,3 +349,4 @@ Problemas conocidos:
 - **Literales y complejidad (back).** Los textos que se repiten 3 veces o más van en una constante (`private static final String`), también los nombres de campo y etapas de las agregaciones de MongoDB. Complejidad cognitiva máxima por método: 15.
 - **Resto de reglas (back).** Comentarios: no usar la palabra suelta «todo» (Sonar la toma por una marca TODO) ni terminar líneas de comentario en «;» (las toma por código). Tests: esperar con Awaitility, nunca `Thread.sleep`. `actualizarDatosPersonales` recibe ahora un `PerfilUsuario` con los cambios y `ServicioEstadisticasVendedor` ya no recibe `Clock`.
 - **Callbacks de suscripciones (front).** `next` no devuelve promesas: cuerpo de bloque y `void` (o un método `async` privado).
+- **Estado del back tras la limpieza:** 0 incidencias, 0 hotspots y Quality Gate en verde.

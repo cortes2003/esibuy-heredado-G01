@@ -175,7 +175,7 @@ class FiltroCatalogoTest {
 
     @Test
     void precio_elDescuentoPremiumNoCuenta() {
-        // Given: el descuento premium solo lo tienen los clientes premium; el filtro usa el de todos
+        // Given: el descuento premium solo lo tienen los clientes premium; el filtro usa el precio general
         Producto bolso = Producto.builder().precio(new PrecioProducto(100.0, null, 30.0)).build();
 
         // When / Then

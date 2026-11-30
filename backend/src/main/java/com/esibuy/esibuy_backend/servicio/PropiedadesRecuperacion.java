@@ -9,8 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * configuracion absurda impide arrancar en lugar de dejar la recuperacion inutilizable o sin proteccion.
  * Tests: PropiedadesRecuperacionTest (CP-LIM-01 a CP-LIM-05) y LimitesRecuperacionConfiguracionTest (CP-LIM-06 a 09).
  *
- * maxPorCuenta: solicitudes por cuenta en la ventana diaria; ventanaCuenta: duracion de esa ventana,
- * cooldown: espera minima entre dos solicitudes de la misma cuenta (menor que la ventana);
+ * maxPorCuenta: solicitudes por cuenta en la ventana diaria. ventanaCuenta: duracion de esa ventana,
+ * cooldown: espera minima entre dos solicitudes de la misma cuenta (menor que la ventana).
  * maxPorIp y ventanaIp: solicitudes por IP en su ventana.
  */
 @ConfigurationProperties(prefix = "esibuy.recuperacion")
