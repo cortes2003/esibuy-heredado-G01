@@ -30,7 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * Factores de autenticacion de la cuenta de la sesion, desde el perfil (HU-14): consultar el estado y activar o desactivar el
  * tercer factor (codigo por correo). La cuenta es siempre la de la sesion (el controlador pasa su id).
  *
- * El 3FA se activa o se desactiva en dos pasos: (1) con la contrasena se pide un codigo, que llega al correo de la cuenta;
+ * El 3FA se activa o se desactiva en dos pasos: (1) con la contrasena se pide un codigo, que llega al correo de la cuenta,
  * (2) con ese codigo se confirma la operacion. Asi quien tenga una sesion robada pero no la contrasena ni el correo no puede
  * quitar el 3FA. El codigo vive en el desafio de cuenta (ServicioActivacionTercerFactor), distinto del del login.
  *
@@ -108,7 +108,7 @@ public class ServicioFactoresCuenta {
             throw new OperacionNoPermitidaException();
         }
         verificarCodigo(peticion, usuario, codigo, contexto);
-        Boolean activado = protegido(() -> repositorioTercerFactor.activar(idUsuario, reloj.instant()));
+        boolean activado = protegido(() -> repositorioTercerFactor.activar(idUsuario, reloj.instant()));
         if (!activado) {
             throw new OperacionNoPermitidaException();
         }
@@ -124,7 +124,7 @@ public class ServicioFactoresCuenta {
         }
         exigirQuePuedeDesactivar(usuario, contexto);
         verificarCodigo(peticion, usuario, codigo, contexto);
-        Boolean desactivado = protegido(() -> repositorioTercerFactor.desactivar(idUsuario));
+        boolean desactivado = protegido(() -> repositorioTercerFactor.desactivar(idUsuario));
         if (!desactivado) {
             throw new OperacionNoPermitidaException();
         }

@@ -16,7 +16,7 @@ import jakarta.servlet.http.HttpSession;
  * Ciclo de vida del desafio pendiente del login con segundo factor. Vive en la sesion HTTP, en memoria como el resto de la
  * sesion: sin tablas ni campos nuevos en la base de datos. Lo esencial es que NO concede nada: la sesion con un desafio
  * pendiente no tiene contexto de seguridad ni los atributos de una sesion autenticada, asi que para el resto de la
- * aplicacion sigue siendo anonima (401 en /api/auth/me y en todo lo protegido).
+ * aplicacion sigue siendo anonima (401 en /api/auth/me y en cualquier ruta protegida).
  *
  * Caduca a los 5 minutos exactos desde que empezo (los codigos fallidos no lo alargan) y se descarta al llegar al maximo de
  * codigos fallidos (5). Si el primer paso se repite, el desafio se sustituye y los intentos vuelven a cero: lo acota el limite

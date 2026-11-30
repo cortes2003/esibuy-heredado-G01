@@ -25,7 +25,7 @@ import com.esibuy.esibuy_backend.configuracion.FiltroCorrelacionId;
 import com.esibuy.esibuy_backend.modelo.Rol;
 
 /*
- * Seguridad web, CORS y RBAC. Solo son publicas las rutas que se enumeran; todo lo demas exige autenticacion (denegado por defecto).
+ * Seguridad web, CORS y RBAC. Solo son publicas las rutas que se enumeran; el resto exige autenticacion (denegado por defecto).
  */
 @Configuration
 @EnableWebSecurity

@@ -11,7 +11,7 @@ import com.esibuy.esibuy_backend.modelo.Producto;
 
 /**
  * Criterios con los que el vendedor busca y filtra su catalogo propio. Se pueden combinar y un producto tiene que
- * cumplirlos todos; un criterio vacio no filtra, asi que sin criterios se ve todo el catalogo.
+ * cumplirlos todos; un criterio vacio no filtra, asi que sin criterios se ve el catalogo completo.
  * <ul>
  *   <li>busqueda: nombre completo o parcial, sin distinguir mayusculas ni tildes.</li>
  *   <li>idCategoria: el producto pertenece a esa categoria (puede tener varias).</li>
@@ -25,7 +25,7 @@ public record FiltroCatalogo(String busqueda, String idCategoria, Boolean activo
 
     private static final Pattern MARCAS_DIACRITICAS = Pattern.compile("\\p{M}");
 
-    /** Sin criterios: todo el catalogo del vendedor. */
+    /** Sin criterios: el catalogo completo del vendedor. */
     public static FiltroCatalogo sinFiltros() {
         return new FiltroCatalogo(null, null, null, null, null);
     }

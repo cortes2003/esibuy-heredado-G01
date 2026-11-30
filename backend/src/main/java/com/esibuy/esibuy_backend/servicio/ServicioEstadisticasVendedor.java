@@ -1,6 +1,5 @@
 package com.esibuy.esibuy_backend.servicio;
 
-import java.time.Clock;
 import java.util.List;
 
 import org.bson.types.ObjectId;
@@ -17,12 +16,10 @@ public class ServicioEstadisticasVendedor {
     private static final int LIMITE = 10;
 
     private final RepositorioVentasVendedor repositorioVentas;
-    // HU-01 requiere inyectar el reloj. El calculo abarca todo el historial.
-    private final Clock reloj;
 
-    public ServicioEstadisticasVendedor(RepositorioVentasVendedor repositorioVentas, Clock reloj) {
+    // El calculo abarca el historial completo, sin filtro de fechas
+    public ServicioEstadisticasVendedor(RepositorioVentasVendedor repositorioVentas) {
         this.repositorioVentas = repositorioVentas;
-        this.reloj = reloj;
     }
 
     public EstadisticasProductosVendidosDTO consultar(String idVendedor) {

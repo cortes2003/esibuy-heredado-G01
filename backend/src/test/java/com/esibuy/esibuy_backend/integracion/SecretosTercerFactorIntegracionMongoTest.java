@@ -1,5 +1,7 @@
 package com.esibuy.esibuy_backend.integracion;
 
+import static org.awaitility.Awaitility.await;
+import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -151,10 +153,7 @@ class SecretosTercerFactorIntegracionMongoTest extends IntegracionLoginBase {
     }
 
     private String codigoDelCorreo(int n) throws Exception {
-        long limite = System.currentTimeMillis() + 5000;
-        while (codigosDelCorreo().size() < n && System.currentTimeMillis() < limite) {
-            Thread.sleep(25);
-        }
+        await().atMost(Duration.ofSeconds(5)).pollInterval(Duration.ofMillis(25)).until(() -> codigosDelCorreo().size() >= n);
         assertThat(codigosDelCorreo()).hasSizeGreaterThanOrEqualTo(n);
         return codigosDelCorreo().get(n - 1);
     }
@@ -276,7 +275,7 @@ class SecretosTercerFactorIntegracionMongoTest extends IntegracionLoginBase {
         enviar("/api/auth/configuracion-factores/3fa/reenviar", configuracion, null);
         enviar("/api/auth/configuracion-factores/3fa/confirmar", configuracion, codigo("000000"));
 
-        // Ninguna respuesta de todo el flujo lleva el codigo del correo
+        // Ninguna respuesta del flujo completo lleva el codigo del correo
         assertThat(respuestas).isNotEmpty().allSatisfy(cuerpo -> assertThat(cuerpo).doesNotContain(codigoDelCorreo));
         // Y la cuenta guardada no contiene ningun codigo del correo ni el secreto del 2FA en claro
         String cuenta = usuarios.find(Filters.eq("_id", id)).first().toJson();

@@ -120,7 +120,7 @@ public class ServicioBajaCuenta {
         pasarAlClienteFicticio(id);
     }
 
-    // Lo que se conserva sin datos del cliente. Todos sus pedidos han terminado, asi que ya no hace falta la direccion;
+    // Lo que se conserva sin datos del cliente. Todos sus pedidos han terminado, asi que ya no hace falta la direccion,
     // el esquema de la BBDD exige el campo direccionEnvio, por eso se deja vacio
     private void pasarAlClienteFicticio(ObjectId id) {
         Update cambiarCliente = new Update().set(CAMPO_ID_CLIENTE, new ObjectId(Pedido.ID_CLIENTE_FICTICIO));

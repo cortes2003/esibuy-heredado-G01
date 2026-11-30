@@ -237,16 +237,17 @@ public class ServicioGestionUsuarios {
         erroresExternos.lanzarSiHay();
 
         // 6) Actualizar y guardar
-        usuario.actualizarDatosPersonales(
-                nombre,
-                apellidos,
-                dni,
-                telefono,
-                sede,
-                fechaNacimiento,
-                nombreComercial,
-                categoriaPrincipalId,
-                avatar);
+        usuario.actualizarDatosPersonales(PerfilUsuario.builder()
+                .nombre(nombre)
+                .apellidos(apellidos)
+                .dni(dni)
+                .telefono(telefono)
+                .sede(sede)
+                .fechaNacimiento(fechaNacimiento)
+                .nombreComercial(nombreComercial)
+                .categoriaPrincipalId(categoriaPrincipalId)
+                .avatarUrl(avatar)
+                .build());
 
         Usuario guardado = repositorioUsuario.save(usuario);
 

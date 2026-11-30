@@ -28,10 +28,10 @@ final class ReglasCampos{
     private static final Pattern FORMATO_TELEFONO = Pattern.compile("^\\d{9}$");
 
     private static final Pattern FORMATO_DNI =
-            Pattern.compile("^[0-9]{8}[A-Za-z]$");
+            Pattern.compile("^\\d{8}[A-Za-z]$");
 
     private static final Pattern FORMATO_CIF =
-            Pattern.compile("^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$",
+            Pattern.compile("^[ABCDEFGHJNPQRSUVW]\\d{7}[0-9A-J]$",
                     Pattern.CASE_INSENSITIVE);
 
     private ReglasCampos() {

@@ -157,7 +157,7 @@ class ServicioRegistroDosFactoresTest {
         try (CapturadorLogs logs = CapturadorLogs.iniciar()) {
             PreparacionRegistroDosFactores preparacion = conAuditoriaReal.preparar(EMAIL, CONTEXTO);
 
-            // Solo los logs de la aplicacion: el capturador recoge todo el proceso, incluidos hilos de fondo de otras pruebas
+            // Solo los logs de la aplicacion: el capturador recoge el proceso completo, incluidos hilos de fondo de otras pruebas
             assertThat(logs.eventos().stream().filter(e -> e.getLoggerName().startsWith("com.esibuy"))
                     .map(e -> e.getFormattedMessage()).toList())
                     .isNotEmpty()

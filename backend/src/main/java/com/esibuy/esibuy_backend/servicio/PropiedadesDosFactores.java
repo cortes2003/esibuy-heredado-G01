@@ -15,7 +15,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * emisor: nombre que muestra la aplicacion autenticadora (sin ':'); claves: clave AES-256 de cifrado de los secretos por
  * version, en Base64 y de 32 bytes; versionActiva: la que cifra; caducidadActivacion: cuanto se guarda un secreto sin
- * confirmar; caducidadDesafio: cuanto dura el paso intermedio del login; maxIntentosDesafio: intentos por desafio;
+ * confirmar; caducidadDesafio: cuanto dura el paso intermedio del login; maxIntentosDesafio: intentos por desafio,
  * maxFallosCuenta y ventanaCuenta: fallos por cuenta en su ventana deslizante; maxPorIp y ventanaIp: intentos por IP;
  * codigosRecuperacion: cuantos codigos se generan.
  */

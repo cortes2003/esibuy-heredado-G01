@@ -154,7 +154,7 @@ public class ServicioAutenticacion {
         }
     }
 
-    // Todo rechazo de credenciales suma un fallo, queda auditado con su motivo y responde igual para todos.
+    // Cualquier rechazo de credenciales suma un fallo, queda auditado con su motivo y responde igual para todos.
     private CredencialesInvalidasException rechazar(String email, ContextoPeticion contexto, MotivoFalloLogin motivo) {
         limitador.registrarFallo(email, contexto.ip());
         auditoria.registrarLoginFallido(contexto, email, motivo);

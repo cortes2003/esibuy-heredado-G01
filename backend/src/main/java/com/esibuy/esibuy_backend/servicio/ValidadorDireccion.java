@@ -28,9 +28,9 @@ final class ValidadorDireccion {
 
     private static final Pattern TIENE_LETRA = Pattern.compile("[\\p{L}&&[^ºª]]"); // º y ª son letras para Unicode, pero no cuentan
     private static final Pattern SOLO_CARACTERES_DE_CALLE = Pattern.compile("^[\\p{L}0-9 .,'’ºª/-]+$");
-    private static final Pattern SOLO_CIFRAS = Pattern.compile("^[0-9]+$");
+    private static final Pattern SOLO_CIFRAS = Pattern.compile("^\\d+$");
     private static final Pattern SOLO_CARACTERES_DE_PISO_PUERTA = Pattern.compile("^[\\p{L}0-9 .,/ºª-]+$");
-    private static final Pattern CODIGO_POSTAL = Pattern.compile("^(0[1-9]|[1-4][0-9]|5[0-2])[0-9]{3}$");
+    private static final Pattern CODIGO_POSTAL = Pattern.compile("^(0[1-9]|[1-4]\\d|5[0-2])\\d{3}$");
     private static final Pattern SOLO_CARACTERES_DE_NOMBRE = Pattern.compile("^[\\p{L} .,'’-]+$");
 
     private ValidadorDireccion() {
@@ -48,7 +48,7 @@ final class ValidadorDireccion {
         errores.lanzarSiHay(DatosDireccionInvalidosException::new);
     }
 
-    /** Solo cifras (1 a 5): "mm", "12B" o "s/n" no valen. Si no son todo cifras, el error es SOLO_NUMEROS. */
+    /** Solo cifras (1 a 5): "mm", "12B" o "s/n" no valen. Si no son solo cifras, el error es SOLO_NUMEROS. */
     /** Calle ya recortada (la usa tambien el pedido con la direccion escrita a mano): con letras y solo caracteres de calle. */
     static boolean esCalleValida(String calle) {
         return TIENE_LETRA.matcher(calle).find() && SOLO_CARACTERES_DE_CALLE.matcher(calle).matches();

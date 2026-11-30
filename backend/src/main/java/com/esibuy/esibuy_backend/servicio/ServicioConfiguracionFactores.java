@@ -29,13 +29,13 @@ import jakarta.servlet.http.HttpServletRequest;
  * Hasta completarla, el resto de la API le responde como a un anonimo (401).
  *
  * La cuenta es siempre la de la configuracion de la sesion, nunca un parametro. Cada operacion vuelve a cargar la cuenta (debe
- * seguir ACTIVA; si no, se descarta todo y es un 401) y solo deja configurar lo que de verdad falta (409 si no). Pasos:
+ * seguir ACTIVA; si no, se descarta lo pendiente y es un 401) y solo deja configurar lo que de verdad falta (409 si no). Pasos:
  *  - 2FA: pide el QR y confirma con el primer codigo (ServicioDosFactores, con sus limites y auditoria). Devuelve los codigos de
  *    recuperacion una sola vez.
  *  - 3FA: manda un codigo al correo de la cuenta y lo confirma (ServicioActivacionTercerFactor): eso prueba que el correo es
  *    suyo y activa el factor.
  *  - completar: comprueba en la base de datos que ya tiene TODOS los factores obligatorios. Si la cuenta tiene el 3FA activo y
- *    no lo ha superado en esta configuracion (porque ya lo tenia), manda el codigo del login y la sesion se dara con el;
+ *    no lo ha superado en esta configuracion (porque ya lo tenia), manda el codigo del login y la sesion se dara con el,
  *    si no, se da la sesion. Asi nadie entra con menos factores de los que su cuenta tiene: ni el TOTP ni el correo se saltan.
  * Tests: ServicioConfiguracionFactoresTest (CP-3FA-129 a CP-3FA-150).
  */
@@ -129,7 +129,7 @@ public class ServicioConfiguracionFactores {
         if (!usuario.getId().equals(confirmado.id())) {
             throw new SegundoFactorNoVigenteException();
         }
-        if (!protegido(() -> repositorioTercerFactor.activar(usuario.getId(), reloj.instant()))) {
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioTercerFactor.activar(usuario.getId(), reloj.instant())))) {
             throw new OperacionNoPermitidaException();
         }
         gestor.marcarTercerFactorSuperado(peticion);
@@ -166,7 +166,7 @@ public class ServicioConfiguracionFactores {
         return gestor.vigente(peticion).orElseThrow(SegundoFactorNoVigenteException::new);
     }
 
-    // La cuenta debe existir, estar ACTIVA y ser de un rol que exige factores; si no, se descarta todo (401)
+    // La cuenta debe existir, estar ACTIVA y ser de un rol que exige factores; si no, se descarta lo pendiente (401)
     private Usuario cuentaDe(HttpServletRequest peticion, DesafioConfiguracionFactores configuracion) {
         Usuario usuario = protegido(() -> repositorioUsuario.findById(configuracion.usuario().id())).orElse(null);
         if (usuario == null || usuario.getEstado() != EstadoUsuario.ACTIVO || rolDe(usuario) == null) {

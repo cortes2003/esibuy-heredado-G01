@@ -197,7 +197,7 @@ public class ServicioMetodoPago {
         log.info("Metodo de pago eliminado: cliente={} id={}", idCliente, idMetodoPago);
     }
 
-    /** La tarjeta vale hasta el ultimo dia del mes indicado: "10/26" sigue valiendo durante todo octubre de 2026. */
+    /** La tarjeta vale hasta el ultimo dia del mes indicado: "10/26" sigue valiendo durante octubre entero de 2026. */
     private boolean estaCaducada(String caducidad) {
         int mes = Integer.parseInt(caducidad.substring(0, 2));
         int anio = 2000 + Integer.parseInt(caducidad.substring(3));

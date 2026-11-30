@@ -73,7 +73,7 @@ import com.jayway.jsonpath.JsonPath;
  *
  * Paso 1, POST /api/auth/login (sin cambios para las cuentas sin 2FA): si la cuenta tiene el 2FA activo responde 200 con
  * {"requiereSegundoFactor": true, "mensaje": ...} y NADA mas (ni id, ni correo, ni rol), y no concede sesion: guarda un desafio
- * pendiente en la sesion, que sigue siendo anonima (401 en /api/auth/me y en todo lo protegido).
+ * pendiente en la sesion, que sigue siendo anonima (401 en /api/auth/me y en cualquier ruta protegida).
  *
  * Paso 2, POST /api/auth/2fa/verificar con {"codigo": "..."}: publico pero con token CSRF, como el login. Con un desafio vigente
  * y un codigo correcto responde 200 con la misma respuesta que un login normal y crea la sesion definitiva (la anterior se

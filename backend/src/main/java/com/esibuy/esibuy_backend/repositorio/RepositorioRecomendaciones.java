@@ -120,8 +120,17 @@ public class RepositorioRecomendaciones {
 
     private List<ObjectId> productosLista(ObjectId cliente, boolean favorita) {
         return agrupar("listas", List.of(new Document(ETAPA_FILTRAR, new Document("idUsuario", cliente)
-                .append("porDefecto", favorita ? true : new Document("$ne", true))),
+                .append("porDefecto", marcaPorDefecto(favorita))),
                 new Document(ETAPA_DESPLEGAR, "$idProductos")), "$idProductos");
+    }
+
+
+    // La lista de favoritos es la marcada por defecto; el resto son las demas
+    private static Object marcaPorDefecto(boolean favorita) {
+        if (favorita) {
+            return true;
+        }
+        return new Document("$ne", true);
     }
 
 

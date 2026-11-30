@@ -16,7 +16,7 @@ import com.esibuy.esibuy_backend.modelo.Producto;
 /**
  * HU Buscar en catalogo propio: por nombre completo o parcial, sin distinguir mayusculas ni tildes.
  * HU Filtrar catalogo propio: por categoria, estado y rango de precio, combinables entre si y con la busqueda.
- * Sin criterios (o con los criterios limpios) se ve todo el catalogo.
+ * Sin criterios (o con los criterios limpios) se ve el catalogo completo.
  */
 class FiltroCatalogoTest {
 

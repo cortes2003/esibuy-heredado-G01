@@ -27,7 +27,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * Configuracion forzada de factores (HU-14), POST /api/auth/configuracion-factores/**. Publica (cuelga de /api/auth) pero con
  * token CSRF y SOLO util con una configuracion pendiente en la sesion, que abre el login cuando un ADMIN o un VENDEDOR acierta la
  * contrasena sin tener todos los factores que su rol exige. Sin ella, 401 siempre con el mismo mensaje. La cuenta es la de esa
- * configuracion, nunca un parametro. Todo es POST (y no GET) porque cuelga de /api/auth, donde solo el POST es publico.
+ * configuracion, nunca un parametro. Siempre es POST (y no GET) porque cuelga de /api/auth, donde solo el POST es publico.
  *
  * <p>Flujo: estado (que falta) → 2fa/activacion + 2fa/confirmar (QR y primer codigo; devuelve los codigos de recuperacion una sola
  * vez) → 3fa/enviar + 3fa/confirmar (codigo al correo; 3fa/reenviar para otro) → completar, que concede la sesion (misma respuesta

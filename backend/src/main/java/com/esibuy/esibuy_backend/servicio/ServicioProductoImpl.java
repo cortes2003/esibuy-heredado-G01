@@ -265,7 +265,7 @@ public class ServicioProductoImpl implements ServicioProducto {
 
     // Cantidad que se guarda. stockAnterior es la que vio el vendedor al abrir la pantalla. Si mientras tanto ha
     // cambiado (p. ej. un cliente ha reservado unidades en su carrito), no se pisa la actual con una antigua:
-    //  - si el vendedor no ha tocado el stock, se conserva el actual;
+    //  - si el vendedor no ha tocado el stock, se conserva el actual,
     //  - si lo ha cambiado, 409 con la cantidad actual para que la revise.
     // Sin stockAnterior se guarda la cantidad indicada.
     private static int stockAGuardar(Producto producto, int stockNuevo, Integer stockAnterior) {

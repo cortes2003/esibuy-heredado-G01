@@ -43,7 +43,7 @@ public class ControladorProducto {
 
     // Buscar y filtrar el catalogo propio. Todos los parametros son opcionales y se pueden combinar: busqueda (nombre
     // completo o parcial), idCategoria, activo (true/false) y rango de precio (el que pagan los clientes, con el
-    // descuento aplicado). Sin parametros, todo el catalogo.
+    // descuento aplicado). Sin parametros, el catalogo completo.
     @GetMapping
     @PreAuthorize("hasRole('VENDEDOR')")
     public ResponseEntity<List<ProductoCatalogoDTO>> listarMisProductos(
@@ -94,7 +94,7 @@ public class ControladorProducto {
     }
 
     // Modificar producto: sustituye los datos del producto por los enviados (los mismos que en el alta, con las
-    // mismas validaciones) y devuelve el producto actualizado. Solo productos del vendedor de la sesion (si no, 404);
+    // mismas validaciones) y devuelve el producto actualizado. Solo productos del vendedor de la sesion (si no, 404),
     // exige token CSRF. ?stockAnterior funciona igual que en la gestion de stock.
     @PutMapping(RUTA_ID)
     @PreAuthorize("hasRole('VENDEDOR')")

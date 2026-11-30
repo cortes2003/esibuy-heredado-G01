@@ -159,7 +159,7 @@ public class ServicioCatalogo {
                 .collect(Collectors.toMap(Producto::getId, Producto::getImagen));
     }
 
-    // Nombre comercial de cada vendedor, con una sola consulta para todos
+    // Nombre comercial de cada vendedor, con una sola consulta conjunta
     private Map<String, String> nombresDeTiendas(List<Producto> productos) {
         Set<String> ids = productos.stream().map(Producto::getIdVendedor).filter(Objects::nonNull)
                 .collect(Collectors.toSet());
