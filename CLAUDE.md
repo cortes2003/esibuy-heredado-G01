@@ -7,7 +7,8 @@ Instrucciones para Claude Code en este repositorio. Este fichero se versiona y l
 - **CLAUDE.md siempre al día:** cada vez que se traigan cambios (pull, fetch o merge) o se suban cambios (push), actualizar este fichero con lo que haya cambiado: estructura, comandos, variables de entorno, pasos de arranque y problemas nuevos. Hacerlo antes de terminar la tarea y subirlo junto al resto de cambios. Nunca incluir secretos (contraseñas, peppers, claves, URIs con credenciales).
 - **Ramas de feature:** al crear una rama `feature/xx`, súbela a GitHub inmediatamente (`git push -u origin feature/xx`) para que la vean los compañeros. No dejes ramas de feature solo en local.
 - **Sin firma de Claude:** ni los mensajes de commit ni las descripciones de Pull Request terminan con una línea que indique que los ha hecho Claude (nada de "Generated with Claude Code" ni `Co-Authored-By: Claude ...`). Terminan con su contenido normal.
-- **Convenciones de ramas:** `main` (entrega), `develop` (integración, en minúscula) y `release`; en GitHub existe además `hotfix`. El trabajo se hace en `feature/*` y se integra mediante Pull Request (las últimas, hasta la #18, a `develop`). A 29-11-2026 `main`, `release` y `hotfix` van por detrás de `develop` (más de 100 commits en el caso de `main`). Confirmar con el equipo hacia qué rama va cada PR (la guía de traspaso menciona `main` para los pipelines).
+- **Convenciones de ramas:** `main` (entrega), `develop` (integración, en minúscula) y `release`; en GitHub existe además `hotfix`. El trabajo se hace en `feature/*` y se integra mediante Pull Request (las features, a `develop`). Las versiones siguen gitflow: Pull Request de `develop` a `release`, cambio del número de versión en `release`, Pull Request de `release` a `main`, tag anotado `Vx.y.z` sobre el merge en `main` y Pull Request de `main` a `develop`. Se usa la rama fija `release` (mientras exista, Git no permite ramas `release/...`) y las PR se fusionan con *merge commit*, sin squash ni rebase.
+- **Versión actual:** 3.0.0 (tag `V3.0.0`, 01-12-2026), en `backend/pom.xml`, `frontend/package.json` y `package-lock.json`, y `frontend/android/app/build.gradle` (`versionName`; `versionCode` 2, que sube en cada versión). `hotfix` no se actualizó con esta versión y va por detrás de `main`.
 
 ## Qué es el proyecto
 
@@ -170,7 +171,7 @@ Prefijos de CP (`CP-DIR` ya usado por la HU-15: CP-DIR-01 a CP-DIR-45; los sigui
 
 ## Integración continua
 
-Azure DevOps. Según la guía de traspaso se dispara con PR hacia `main` y con push a `release` (compilar, pruebas con JaCoCo y análisis Sonar en el agente local `agente-equipo4`, que necesita Docker, VPN UCLM y estar encendido). **En este repositorio no hay ningún `azure-pipelines.yml`** ni la guía de pipeline en `docs/`.
+**El pipeline ya no se lanza** (confirmado el 01-12-2026). La guía de traspaso describe uno en Azure DevOps (PR hacia `main` y push a `release`), pero en este repositorio no hay ningún `azure-pipelines.yml`. Las pruebas, el build y Sonar se ejecutan a mano (ver «Pruebas y calidad») antes de publicar una versión.
 
 ## Cosas pendientes o a tener en cuenta
 

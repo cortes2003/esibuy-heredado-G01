@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.esibuy</groupId>
     <artifactId>esibuy-backend</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>3.0.0</version>
     <name>esibuy-backend</name>
     <description/>
     <url/>
