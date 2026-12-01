@@ -16,7 +16,7 @@ import com.esibuy.esibuy_backend.modelo.Producto;
 /**
  * HU Buscar en catalogo propio: por nombre completo o parcial, sin distinguir mayusculas ni tildes.
  * HU Filtrar catalogo propio: por categoria, estado y rango de precio, combinables entre si y con la busqueda.
- * Sin criterios (o con los criterios limpios) se ve todo el catalogo.
+ * Sin criterios (o con los criterios limpios) se ve el catalogo completo.
  */
 class FiltroCatalogoTest {
 
@@ -175,7 +175,7 @@ class FiltroCatalogoTest {
 
     @Test
     void precio_elDescuentoPremiumNoCuenta() {
-        // Given: el descuento premium solo lo tienen los clientes premium; el filtro usa el de todos
+        // Given: el descuento premium solo lo tienen los clientes premium; el filtro usa el precio general
         Producto bolso = Producto.builder().precio(new PrecioProducto(100.0, null, 30.0)).build();
 
         // When / Then

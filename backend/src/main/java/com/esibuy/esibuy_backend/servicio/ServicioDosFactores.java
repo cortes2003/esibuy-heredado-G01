@@ -31,8 +31,9 @@ import com.esibuy.esibuy_backend.repositorio.RepositorioDosFactores;
 import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
 
 /*
- * Activar, consultar y regenerar los codigos de recuperacion del segundo factor (TOTP). Una vez activado el 2FA queda fijo:
- * no se puede desactivar ni restablecer (decision del PO para el prototipo). La cuenta es siempre
+ * Activar, consultar, desactivar y regenerar los codigos de recuperacion del segundo factor (TOTP). Desde la HU-14 un CLIENTE o
+ * PREMIUM puede desactivarlo (con contrasena y un codigo vigente); en ADMIN y VENDEDOR es obligatorio y no se puede desactivar
+ * (409). Antes quedaba fijo una vez activado. La cuenta es siempre
  * la de la sesion (el controlador pasa su id). Tests: ServicioDosFactoresTest (CP-2FA-179 a CP-2FA-225).
  *
  * Operar con el 2FA exige repetir la contrasena. Regenerar los codigos exige ademas un codigo valido: el TOTP
@@ -106,11 +107,26 @@ public class ServicioDosFactores {
         Usuario usuario = cargar(idUsuario);
         exigirInactivo(usuario);
         comprobarContrasena(usuario, clave, contexto);
+        return generarActivacion(usuario, contexto);
+    }
 
+    /**
+     * Como {@link #iniciarActivacion}, pero sin pedir la contrasena: solo para la configuracion forzada de factores (HU-14), donde
+     * la contrasena ya se comprobo en el primer paso del login y la cuenta es la del desafio de la sesion, no un parametro.
+     */
+    public RespuestaActivacionDosFactoresDTO iniciarActivacionVerificada(String idUsuario, ContextoPeticion contexto) {
+        comprobarLimite(idUsuario, contexto);
+        Usuario usuario = cargar(idUsuario);
+        exigirInactivo(usuario);
+        return generarActivacion(usuario, contexto);
+    }
+
+    private RespuestaActivacionDosFactoresDTO generarActivacion(Usuario usuario, ContextoPeticion contexto) {
+        String idUsuario = usuario.getId();
         Instant ahora = reloj.instant();
         byte[] secreto = totp.nuevoSecreto();
         String cifrado = protegido(() -> cifrador.cifrar(secreto, idUsuario));
-        if (!protegido(() -> repositorioDosFactores.guardarActivacionPendiente(idUsuario, cifrado, ahora))) {
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.guardarActivacionPendiente(idUsuario, cifrado, ahora)))) {
             throw new OperacionNoPermitidaException();
         }
         auditoria.registrarDosFactoresActivacionIniciada(contexto, usuario.getEmail(), idUsuario);
@@ -153,6 +169,33 @@ public class ServicioDosFactores {
         return respuestaCon(codigos);
     }
 
+    /**
+     * Desactiva el 2FA (HU-14). Solo si el rol lo permite (CLIENTE y PREMIUM; ADMIN y VENDEDOR lo tienen obligatorio: 409),
+     * y exige la contrasena y un codigo valido, como regenerar los codigos. Borra el secreto y los codigos de recuperacion, hace
+     * que las demas sesiones dejen de valer y avisa por correo. Quien lo desactiva ya puede volver a activarlo con otro secreto.
+     */
+    public void desactivar(String idUsuario, String contrasena, String codigo, ContextoPeticion contexto) {
+        String clave = Normalizador.contrasena(contrasena);
+        exigirContrasenaYCodigo(clave, codigo);
+        comprobarLimite(idUsuario, contexto);
+        Usuario usuario = cargar(idUsuario);
+        exigirActivo(usuario);
+        if (!PoliticaFactores.puedeDesactivarFactores(usuario.getRoles().get(0))) {
+            auditoria.registrarTercerFactorOperacionRechazada(contexto, idUsuario, "DOS_FACTORES_ROL_OBLIGATORIO");
+            throw new OperacionNoPermitidaException();
+        }
+        comprobarContrasena(usuario, clave, contexto);
+        Instant ahora = reloj.instant();
+        comprobarCodigo(usuario, codigo, ahora, contexto);
+
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.desactivar(idUsuario)))) {
+            throw new OperacionNoPermitidaException();
+        }
+        cambioDeSeguridad(usuario, ahora);
+        auditoria.registrarDosFactoresDesactivado(contexto, usuario.getEmail(), idUsuario);
+        avisar(() -> plantillas.dosFactoresDesactivado(usuario.getEmail()));
+    }
+
     /** Sustituye los codigos de recuperacion por otros nuevos. Exige la contrasena y un codigo valido. */
     public RespuestaCodigosRecuperacionDTO regenerarCodigos(String idUsuario, String contrasena, String codigo,
             ContextoPeticion contexto) {
@@ -167,7 +210,7 @@ public class ServicioDosFactores {
 
         List<String> codigos = generadorCodigos.nuevosCodigos(propiedades.codigosRecuperacion());
         List<String> hashes = codigos.stream().map(generadorCodigos::hash).toList();
-        if (!protegido(() -> repositorioDosFactores.reemplazarCodigosRecuperacion(idUsuario, hashes))) {
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.reemplazarCodigosRecuperacion(idUsuario, hashes)))) {
             throw new OperacionNoPermitidaException();
         }
         cambioDeSeguridad(usuario, ahora);
@@ -252,7 +295,7 @@ public class ServicioDosFactores {
     }
 
     private void comprobarContrasena(Usuario usuario, String contrasena, ContextoPeticion contexto) {
-        if (!protegido(() -> codificador.matches(contrasena, usuario.getPasswordHash()))) {
+        if (!Boolean.TRUE.equals(protegido(() -> codificador.matches(contrasena, usuario.getPasswordHash())))) {
             limitador.registrarFallo(usuario.getId(), contexto.ip());
             auditoria.registrarDosFactoresFallido(contexto, usuario.getEmail(), usuario.getId(),
                     MotivoFalloDosFactores.CONTRASENA_INCORRECTA);
@@ -270,7 +313,7 @@ public class ServicioDosFactores {
         String recuperacion = GeneradorCodigosRecuperacion.normalizar(codigo);
         if (recuperacion != null) {
             String hash = generadorCodigos.hash(recuperacion);
-            if (!protegido(() -> repositorioDosFactores.consumirCodigoRecuperacion(id, hash, ahora))) {
+            if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.consumirCodigoRecuperacion(id, hash, ahora)))) {
                 throw rechazoDelCodigo(usuario, contexto, MotivoFalloDosFactores.CODIGO_INCORRECTO);
             }
             auditoria.registrarDosFactoresCodigoRecuperacionUsado(contexto, usuario.getEmail(), id,
@@ -282,7 +325,7 @@ public class ServicioDosFactores {
         if (paso.isEmpty()) {
             throw rechazoDelCodigo(usuario, contexto, MotivoFalloDosFactores.CODIGO_INCORRECTO);
         }
-        if (!protegido(() -> repositorioDosFactores.registrarPasoAceptado(id, paso.getAsLong()))) {
+        if (!Boolean.TRUE.equals(protegido(() -> repositorioDosFactores.registrarPasoAceptado(id, paso.getAsLong())))) {
             // El codigo es correcto pero otra peticion ya lo gasto: al cliente le llega como incorrecto
             throw rechazoDelCodigo(usuario, contexto, MotivoFalloDosFactores.CODIGO_REUTILIZADO);
         }

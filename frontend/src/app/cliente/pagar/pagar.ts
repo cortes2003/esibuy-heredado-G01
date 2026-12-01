@@ -10,8 +10,8 @@ import { PagoService, ResultadoPago } from '../pago.service';
 
 import { AuthService } from '../../core/auth.service';
 import { Direccion, DireccionService, lineaCalle } from '../../direcciones/direccion.service';
+import { CampoDireccion, mensajeCampo, validadoresDe } from '../../direcciones/reglas-direccion';
 
-const TEXTO_SEGURO = /^[^<>{}$]*$/;
 /** El que pide la libreta (01000-52999); para un envío sin guardar basta con 5 cifras */
 const CODIGO_POSTAL_ES = /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/;
 
@@ -96,10 +96,10 @@ export class Pagar implements OnInit {
 
   // Mismos límites que la libreta de direcciones; destinatario y provincia solo hacen falta si se guarda
   readonly direccion = this.fb.nonNullable.group({
-    calle: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(TEXTO_SEGURO)]],
-    numero: ['', [Validators.required, Validators.maxLength(10), Validators.pattern(TEXTO_SEGURO)]],
-    pisoPuerta: ['', [Validators.maxLength(30), Validators.pattern(TEXTO_SEGURO)]],
-    ciudad: ['', [Validators.required, Validators.maxLength(80), Validators.pattern(TEXTO_SEGURO)]],
+    calle: ['', validadoresDe('calle')],
+    numero: ['', validadoresDe('numero')],
+    pisoPuerta: ['', validadoresDe('pisoPuerta')],
+    ciudad: ['', validadoresDe('ciudad')],
     codigoPostal: ['', [Validators.required, Validators.pattern(/^\d{5}$/)]],
     destinatario: [''],
     provincia: [''],
@@ -112,7 +112,8 @@ export class Pagar implements OnInit {
         this.carrito.set(carrito);
         this.tarjetas.set(tarjetas);
         // Si solo tiene una tarjeta, ya viene elegida
-        this.tarjetaElegida.set(tarjetas.length === 1 ? tarjetas[0].id : null);
+        const disponibles = tarjetas.filter(t => !t.pendienteRegistro);
+        this.tarjetaElegida.set(disponibles.length === 1 ? disponibles[0].id : null);
         this.elegirVendedorInicial();
         this.cargando.set(false);
       
@@ -154,8 +155,8 @@ export class Pagar implements OnInit {
   cambiarGuardarDireccion(guardar: boolean): void {
     this.guardarDireccion.set(guardar);
     const { destinatario, provincia, codigoPostal } = this.direccion.controls;
-    destinatario.setValidators(guardar ? [Validators.required, Validators.maxLength(100), Validators.pattern(TEXTO_SEGURO)] : []);
-    provincia.setValidators(guardar ? [Validators.required, Validators.maxLength(80), Validators.pattern(TEXTO_SEGURO)] : []);
+    destinatario.setValidators(guardar ? validadoresDe('destinatario') : []);
+    provincia.setValidators(guardar ? validadoresDe('provincia') : []);
     codigoPostal.setValidators([Validators.required, Validators.pattern(guardar ? CODIGO_POSTAL_ES : /^\d{5}$/)]);
     if (guardar && !destinatario.value) {
       destinatario.setValue(this.auth.usuario()?.nombre ?? '');
@@ -171,6 +172,7 @@ export class Pagar implements OnInit {
   }
 
   elegirTarjeta(id: string): void {
+    if (!this.tarjetas().some(t => t.id === id && !t.pendienteRegistro)) return;
     this.tarjetaElegida.set(id);
     this.error.set(null);
   }
@@ -178,6 +180,12 @@ export class Pagar implements OnInit {
   invalido(campo: keyof typeof this.direccion.controls): boolean {
     const control = this.direccion.controls[campo];
     return control.invalid && control.touched;
+  }
+
+  /** Mensaje junto al campo (HU-15): el mismo que en la libreta de direcciones. */
+  mensaje(campo: CampoDireccion): string | null {
+    const control = this.direccion.controls[campo];
+    return control.touched && control.invalid ? mensajeCampo(campo, control.errors) : null;
   }
 
   pagar(): void {
@@ -192,7 +200,7 @@ export class Pagar implements OnInit {
       return;
     }
     const idMetodoPago = this.tarjetaElegida();
-    if (!idMetodoPago) {
+    if (!idMetodoPago || !this.tarjetas().some(t => t.id === idMetodoPago && !t.pendienteRegistro)) {
       this.error.set('Elige con qué tarjeta quieres pagar.');
       return;
     }

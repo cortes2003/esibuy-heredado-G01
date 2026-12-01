@@ -13,10 +13,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * impide arrancar en lugar de dejar el 2FA inutilizable o sin proteccion.
  * Tests: PropiedadesDosFactoresTest (CP-2FA-66 a CP-2FA-78) y ConfiguracionDosFactoresTest (CP-2FA-79 a CP-2FA-88).
  *
- * emisor: nombre que muestra la aplicacion autenticadora (sin ':'); claves: clave AES-256 de cifrado de los secretos por
- * version, en Base64 y de 32 bytes; versionActiva: la que cifra; caducidadActivacion: cuanto se guarda un secreto sin
- * confirmar; caducidadDesafio: cuanto dura el paso intermedio del login; maxIntentosDesafio: intentos por desafio;
- * maxFallosCuenta y ventanaCuenta: fallos por cuenta en su ventana deslizante; maxPorIp y ventanaIp: intentos por IP;
+ * emisor: nombre que muestra la aplicacion autenticadora (sin ':'). claves: clave AES-256 de cifrado de los secretos por
+ * version, en Base64 y de 32 bytes. versionActiva: la que cifra. caducidadActivacion: cuanto se guarda un secreto sin
+ * confirmar. caducidadDesafio: cuanto dura el paso intermedio del login. maxIntentosDesafio: intentos por desafio,
+ * maxFallosCuenta y ventanaCuenta: fallos por cuenta en su ventana deslizante. maxPorIp y ventanaIp: intentos por IP.
  * codigosRecuperacion: cuantos codigos se generan.
  */
 @ConfigurationProperties(prefix = "esibuy.dosfactores")

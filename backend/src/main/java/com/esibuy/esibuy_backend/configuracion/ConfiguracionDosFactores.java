@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.esibuy.esibuy_backend.servicio.CifradorSecretos;
+import com.esibuy.esibuy_backend.servicio.GeneradorCodigoTercerFactor;
 import com.esibuy.esibuy_backend.servicio.GeneradorCodigosRecuperacion;
 import com.esibuy.esibuy_backend.servicio.GeneradorTotp;
 import com.esibuy.esibuy_backend.servicio.LimitadorDosFactores;
@@ -41,5 +42,11 @@ public class ConfiguracionDosFactores {
     @Bean
     public GeneradorCodigosRecuperacion generadorCodigosRecuperacion(@Value("${esibuy.seguridad.pepper:}") String pepper) {
         return new GeneradorCodigosRecuperacion(pepper);
+    }
+
+    // Codigo de un solo uso del tercer factor (HU-14): se guarda solo su HMAC con el pepper, como los de recuperacion.
+    @Bean
+    public GeneradorCodigoTercerFactor generadorCodigoTercerFactor(@Value("${esibuy.seguridad.pepper:}") String pepper) {
+        return new GeneradorCodigoTercerFactor(pepper);
     }
 }

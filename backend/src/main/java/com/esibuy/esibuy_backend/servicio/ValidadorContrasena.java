@@ -16,7 +16,7 @@ import com.esibuy.esibuy_backend.util.Constantes;
  * Politica de contrasenas. Tests: ValidadorContrasenaTest (CP-PWD-01 a CP-PWD-19).
  *
  * <p>Exige longitud, composicion (al menos una mayuscula, una minuscula, un numero y un caracter especial),
- * que no este en los diccionarios de contrasenas prohibidas y que no contenga datos personales. Devuelve todos
+ * que no este en los diccionarios de contrasenas prohibidas y que no contenga datos personales. Devuelve la lista completa de
  * los incumplimientos a la vez y nunca registra ni devuelve la contrasena.
  *
  * <p>Composicion: el numero es un digito 0-9; mayuscula y minuscula son letras Unicode (acentuadas y la "n con

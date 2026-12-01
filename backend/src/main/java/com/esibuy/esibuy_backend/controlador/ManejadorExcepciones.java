@@ -26,6 +26,7 @@ import com.esibuy.esibuy_backend.excepcion.CategoriaNoEncontradaException;
 import com.esibuy.esibuy_backend.excepcion.CodigoError;
 import com.esibuy.esibuy_backend.excepcion.ConflictoNegocioException;
 import com.esibuy.esibuy_backend.excepcion.CredencialesInvalidasException;
+import com.esibuy.esibuy_backend.excepcion.CuentaEnRevisionException;
 import com.esibuy.esibuy_backend.excepcion.CuerpoDemasiadoGrandeException;
 import com.esibuy.esibuy_backend.excepcion.DemasiadosIntentosDosFactoresException;
 import com.esibuy.esibuy_backend.excepcion.DemasiadosIntentosRestablecimientoException;
@@ -95,6 +96,7 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
 
     private static final String CLAVE_ERRORES = "errores";
     private static final String CLAVE_MENSAJE = "mensaje";
+    private static final String CLAVE_CODIGO = "codigo";
     static final String CLAVE_STOCK_ACTUAL = "stockActual";
 
     private static final Logger log = LoggerFactory.getLogger(ManejadorExcepciones.class);
@@ -109,6 +111,13 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CredencialesInvalidasException.class)
     public ResponseEntity<Map<String, Object>> credencialesInvalidas(CredencialesInvalidasException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(CLAVE_MENSAJE, ex.getMessage()));
+    }
+
+    /** Contrasena correcta de una cuenta en revision (HU-13): 403 con codigo y aviso descriptivo, sin datos del usuario. */
+    @ExceptionHandler(CuentaEnRevisionException.class)
+    public ResponseEntity<Map<String, Object>> cuentaEnRevision(CuentaEnRevisionException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of(CLAVE_CODIGO, CuentaEnRevisionException.CODIGO, CLAVE_MENSAJE, ex.getMessage()));
     }
 
     // Siempre el mismo 401 y el mismo mensaje, sea cual sea el motivo: no hay desafio, caduco o la cuenta cambio.
@@ -213,7 +222,7 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ServicioNoDisponibleException.class)
     public ResponseEntity<Map<String, Object>> servicioNoDisponible(ServicioNoDisponibleException ex) {
         log.warn("Servicio externo no disponible", ex);
-        return conCorrelationId(HttpStatus.SERVICE_UNAVAILABLE, MENSAJE_SERVICIO_NO_DISPONIBLE);
+        return conCorrelationId(HttpStatus.SERVICE_UNAVAILABLE, MENSAJE_SERVICIO_NO_DISPONIBLE, obtenerCorrelationId());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -275,8 +284,9 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> errorInesperado(Exception ex) {
-        log.error("Error inesperado al procesar la peticion", ex);
-        return conCorrelationId(HttpStatus.INTERNAL_SERVER_ERROR, MENSAJE_ERROR_INESPERADO);
+        String correlationId = obtenerCorrelationId();
+        log.error("Error inesperado al procesar la peticion correlationId={}", correlationId, ex);
+        return conCorrelationId(HttpStatus.INTERNAL_SERVER_ERROR, MENSAJE_ERROR_INESPERADO, correlationId);
     }
     @ExceptionHandler(ProductoNoEnCarritoException.class)
     public ResponseEntity<Map<String, Object>> productoNoEnCarrito(ProductoNoEnCarritoException ex) {
@@ -290,7 +300,7 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflictoNegocioException.class)
     public ResponseEntity<Map<String, Object>> conflictoNegocio(ConflictoNegocioException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of(CLAVE_MENSAJE, ex.getMessage(), "codigo", ex.getCodigo()));
+                .body(Map.of(CLAVE_MENSAJE, ex.getMessage(), CLAVE_CODIGO, ex.getCodigo()));
     }
     /**
      * JSON ilegible. Si el fallo esta en el valor de un campo conocido (fecha con formato incorrecto, objeto
@@ -352,12 +362,13 @@ public class ManejadorExcepciones extends ResponseEntityExceptionHandler {
                 : MENSAJE_PETICION_INVALIDA;
     }
 
-    private static ResponseEntity<Map<String, Object>> conCorrelationId(HttpStatus estado, String mensaje) {
+    private static String obtenerCorrelationId() {
         String correlationId = MDC.get(FiltroCorrelacionId.CLAVE_MDC);
-        if (correlationId == null) {
-            // Sin el filtro (p. ej. en algunos tests) se genera uno igualmente para no devolver null
-            correlationId = UUID.randomUUID().toString();
-        }
+        return correlationId == null ? UUID.randomUUID().toString() : correlationId;
+    }
+
+    private static ResponseEntity<Map<String, Object>> conCorrelationId(HttpStatus estado, String mensaje,
+                                                                         String correlationId) {
         return ResponseEntity.status(estado).body(Map.of(CLAVE_MENSAJE, mensaje, "correlationId", correlationId));
     }
 }

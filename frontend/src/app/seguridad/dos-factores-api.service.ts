@@ -21,6 +21,16 @@ export class ErrorDosFactores extends Error {
   }
 }
 
+// Estado de los dos factores de la cuenta (HU-14): si están activos, si el rol los exige (ADMIN y VENDEDOR) y si puede desactivarlos.
+// La pantalla solo lo usa para decidir qué botones muestra: el servidor vuelve a comprobar el rol en cada operación.
+export interface EstadoFactores {
+  dosFactoresActivo: boolean;
+  tercerFactorActivo: boolean;
+  dosFactoresObligatorio: boolean;
+  tercerFactorObligatorio: boolean;
+  puedeDesactivar: boolean;
+}
+
 export interface EstadoDosFactores {
   activo: boolean;
   codigosRecuperacionDisponibles: number;
@@ -74,6 +84,38 @@ export class DosFactoresApiService {
     return respuesta.codigosRecuperacion;
   }
 
+  // HU-14: estado de los dos factores de la cuenta de la sesión.
+  async factores(): Promise<EstadoFactores> {
+    return this.llamar(() => this.http.get<EstadoFactores>(`${this.api}/api/factores`));
+  }
+
+  // HU-14: solo CLIENTE y PREMIUM (el servidor responde 409 a ADMIN y VENDEDOR). Contraseña y un código vigente. El backend
+  // renueva la sesión, así que se descarta el token CSRF guardado.
+  async desactivarDosFactores(contrasena: string, codigo: string): Promise<void> {
+    await this.llamar(() => this.http.post<void>(`${this.api}/api/2fa/desactivar`, { contrasena, codigo }));
+    this.auth.olvidarCsrf();
+  }
+
+  // HU-14, tercer factor (código por correo). Paso 1 para activarlo o desactivarlo: con la contraseña, manda un código al correo.
+  async pedirCodigoTercerFactor(contrasena: string): Promise<void> {
+    await this.llamar(() => this.http.post<void>(`${this.api}/api/3fa/codigo`, { contrasena }));
+  }
+
+  // Paso 2: el código del correo confirma la operación.
+  async activarTercerFactor(codigo: string): Promise<void> {
+    await this.llamar(() => this.http.post<void>(`${this.api}/api/3fa/activar`, { codigo }));
+  }
+
+  async desactivarTercerFactor(codigo: string): Promise<void> {
+    await this.llamar(() => this.http.post<void>(`${this.api}/api/3fa/desactivar`, { codigo }));
+    this.auth.olvidarCsrf();
+  }
+
+  // Otro código al correo (como mucho 3 veces y no antes de un minuto desde el último).
+  async reenviarCodigoTercerFactor(): Promise<void> {
+    await this.llamar(() => this.http.post<void>(`${this.api}/api/3fa/reenviar`, null));
+  }
+
   private async llamar<T>(peticion: () => Observable<T>): Promise<T> {
     try {
       return await firstValueFrom(peticion());
@@ -93,6 +135,9 @@ export class DosFactoresApiService {
         return new ErrorDosFactores('red', 'No se puede conectar con el servidor. Comprueba tu conexión.');
       case 400:
         return new ErrorDosFactores('validacion', 'Revisa los datos introducidos.', error.error?.errores ?? {});
+      case 401:
+        // Sin código pendiente o caducado: hay que pedir uno nuevo con la contraseña
+        return new ErrorDosFactores('conflicto', 'El código ha caducado o se han agotado los intentos. Pide uno nuevo.');
       case 409:
         return new ErrorDosFactores('conflicto', 'Esa operación no está disponible ahora mismo.');
       case 429:

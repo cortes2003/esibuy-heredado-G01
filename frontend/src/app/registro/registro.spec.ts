@@ -10,6 +10,8 @@ import { Registro } from './registro';
 
 const URL_REGISTRO = 'http://localhost:8080/api/auth/registro';
 const URL_QR = 'http://localhost:8080/api/auth/registro/2fa';
+const URL_CORREO = 'http://localhost:8080/api/auth/registro/3fa';
+const CODIGO_CORREO = '654321';
 const CODIGO = '123456';
 const ACTIVACION = {
   uri: 'otpauth://totp/ESIBuy:ana.garcia%40gmail.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=ESIBuy',
@@ -119,6 +121,14 @@ describe('Registro', () => {
     pedirQr();
     escribir('#codigoDosFactores', codigo);
     enviar();
+    // HU-14: el vendedor (y el cliente que lo pida) tiene ademas el codigo del correo antes de crear la cuenta
+    const correo = httpTesting.match({ method: 'POST', url: URL_CORREO });
+    if (correo.length > 0) {
+      correo[0].flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      escribir('#codigoTercerFactor', CODIGO_CORREO);
+      enviar();
+    }
     return httpTesting.expectOne({ method: 'POST', url: URL_REGISTRO });
   }
 
@@ -390,6 +400,15 @@ describe('Registro', () => {
       expect(buscar('.confirmacion a[href="/"]')).not.toBeNull();
     });
 
+    it('la confirmación avisa de que la cuenta queda pendiente de ser activada por un administrador', () => { // CP-REG-53
+      rellenarCliente();
+      enviarYCapturar().flush(RESPUESTA_CREADA, { status: 201, statusText: 'Created' });
+      fixture.detectChanges();
+      terminarConLosCodigos();
+
+      expect(texto('.confirmacion .ceja')).toBe('Cuenta creada pendiente de ser activada por un administrador');
+    });
+
     it('lleva el foco al título de la confirmación para que se vea aunque el formulario fuera largo', () => {
       rellenarCliente();
       enviarYCapturar().flush(RESPUESTA_CREADA, { status: 201, statusText: 'Created' });
@@ -442,6 +461,7 @@ describe('Registro', () => {
         contrasena: CONTRASENA,
         repetirContrasena: CONTRASENA,
         codigoDosFactores: CODIGO,
+        codigoTercerFactor: CODIGO_CORREO,
         nombreComercial: 'Tienda Norte',
         categoriaPrincipalId: CATEGORIAS[0].id,
       });
@@ -601,6 +621,158 @@ describe('Registro', () => {
 
       expect(texto('.error-general')).toContain('No se puede conectar con el servidor');
       expect(campo<HTMLButtonElement>('button[type="submit"]').disabled).toBe(false);
+    });
+  });
+  // ---------------------------------------------------------------- HU-14: 2FA y 3FA segun el rol (CP-REG-68 a CP-REG-76)
+
+  describe('factores de autenticación según el rol', () => {
+    const quitarDosFactores = (): void => {
+      campo('#activarDosFactores').click();
+      fixture.detectChanges();
+    };
+    const pedirTercerFactor = (): void => {
+      campo('#activarTercerFactor').click();
+      fixture.detectChanges();
+    };
+
+    it('un cliente ve el 2FA marcado y el 3FA sin marcar, ambos opcionales', () => { // CP-REG-68
+      expect(campo<HTMLInputElement>('#activarDosFactores').checked).toBe(true);
+      expect(campo<HTMLInputElement>('#activarTercerFactor').checked).toBe(false);
+    });
+
+    it('un vendedor no ve las casillas: ambos factores son obligatorios y se le avisa', () => { // CP-REG-69
+      elegirVendedor();
+
+      expect(buscar('#activarDosFactores')).toBeNull();
+      expect(buscar('#activarTercerFactor')).toBeNull();
+      expect(texto('#aviso-factores-vendedor')).toContain('obligatorias');
+    });
+
+    it('un cliente sin ningún factor se registra directamente: ni QR ni código, y va a la confirmación', () => { // CP-REG-70
+      rellenarCliente();
+      quitarDosFactores();
+
+      enviar();
+      const peticion = httpTesting.expectOne({ method: 'POST', url: URL_REGISTRO });
+
+      expect(peticion.request.body.codigoDosFactores).toBeUndefined();
+      expect(peticion.request.body.codigoTercerFactor).toBeUndefined();
+      expect(peticion.request.body.activarDosFactores).toBeUndefined();
+      peticion.flush({ ...RESPUESTA_CREADA, codigosRecuperacion: [] }, { status: 201, statusText: 'Created' });
+      fixture.detectChanges();
+
+      // Sin 2FA no hay códigos de recuperación que mostrar
+      expect(buscar('.codigos-registro')).toBeNull();
+      expect(buscar('.confirmacion')).not.toBeNull();
+    });
+
+    it('un cliente con solo el 3FA recibe el código en el correo y lo envía al registrarse', () => { // CP-REG-71
+      rellenarCliente();
+      quitarDosFactores();
+      pedirTercerFactor();
+
+      enviar();
+      const envio = httpTesting.expectOne({ method: 'POST', url: URL_CORREO });
+      expect(envio.request.body).toEqual({ email: 'ana.garcia@gmail.com' });
+      envio.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(buscar('#codigoTercerFactor')).not.toBeNull();
+
+      escribir('#codigoTercerFactor', CODIGO_CORREO);
+      enviar();
+      const peticion = httpTesting.expectOne({ method: 'POST', url: URL_REGISTRO });
+
+      expect(peticion.request.body.codigoTercerFactor).toBe(CODIGO_CORREO);
+      expect(peticion.request.body.codigoDosFactores).toBeUndefined();
+      peticion.flush({ ...RESPUESTA_CREADA, codigosRecuperacion: [] }, { status: 201, statusText: 'Created' });
+    });
+
+    it('un cliente con los dos factores pasa por el QR, después por el correo, y envía los dos códigos', () => { // CP-REG-72
+      rellenarCliente();
+      pedirTercerFactor();
+
+      pedirQr();
+      escribir('#codigoDosFactores', CODIGO);
+      enviar();
+      httpTesting.expectOne({ method: 'POST', url: URL_CORREO }).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      escribir('#codigoTercerFactor', CODIGO_CORREO);
+      enviar();
+      const peticion = httpTesting.expectOne({ method: 'POST', url: URL_REGISTRO });
+
+      expect(peticion.request.body.codigoDosFactores).toBe(CODIGO);
+      expect(peticion.request.body.codigoTercerFactor).toBe(CODIGO_CORREO);
+      peticion.flush(RESPUESTA_CREADA, { status: 201, statusText: 'Created' });
+    });
+
+    it('un vendedor envía siempre los dos códigos', () => { // CP-REG-73
+      elegirVendedor();
+      rellenarComunes();
+      escribir('#nombreComercial', 'Tienda Ana');
+      escribir('#categoriaPrincipalId', CATEGORIAS[0].id);
+      fixture.detectChanges();
+
+      const peticion = enviarYCapturar();
+
+      expect(peticion.request.body.tipoCuenta).toBe('VENDEDOR');
+      expect(peticion.request.body.codigoDosFactores).toBe(CODIGO);
+      expect(peticion.request.body.codigoTercerFactor).toBe(CODIGO_CORREO);
+      peticion.flush(RESPUESTA_CREADA, { status: 201, statusText: 'Created' });
+    });
+
+    it('un código del correo incorrecto mantiene el paso y se muestra junto al campo', () => { // CP-REG-74
+      rellenarCliente();
+      quitarDosFactores();
+      pedirTercerFactor();
+      enviar();
+      httpTesting.expectOne({ method: 'POST', url: URL_CORREO }).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      escribir('#codigoTercerFactor', '000000');
+      enviar();
+
+      responderError(httpTesting.expectOne({ method: 'POST', url: URL_REGISTRO }), 400, {
+        errores: { codigoTercerFactor: ['CODIGO_INCORRECTO'] },
+      });
+
+      expect(buscar('#codigoTercerFactor')).not.toBeNull();
+      expect(texto('#error-codigoTercerFactor')).toContain('El código no es correcto');
+    });
+
+    it('si el código del correo caduca o se agotan los intentos, vuelve a los datos', () => { // CP-REG-75
+      rellenarCliente();
+      quitarDosFactores();
+      pedirTercerFactor();
+      enviar();
+      httpTesting.expectOne({ method: 'POST', url: URL_CORREO }).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      escribir('#codigoTercerFactor', '000000');
+      enviar();
+
+      responderError(httpTesting.expectOne({ method: 'POST', url: URL_REGISTRO }), 400, {
+        errores: { codigoTercerFactor: ['ACTIVACION_NO_VIGENTE'] },
+      });
+
+      expect(buscar('#codigoTercerFactor')).toBeNull();
+      expect(buscar('#nombre')).not.toBeNull();
+      expect(texto('.error-general')).toContain('código del correo ha caducado');
+    });
+
+    it('«enviar otro código» pide uno nuevo y avisa; si es pronto (429) lo explica', () => { // CP-REG-76
+      rellenarCliente();
+      quitarDosFactores();
+      pedirTercerFactor();
+      enviar();
+      httpTesting.expectOne({ method: 'POST', url: URL_CORREO }).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      campo<HTMLButtonElement>('button.btn-ghost').click();
+      httpTesting.expectOne({ method: 'POST', url: URL_CORREO }).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(texto('.exito')).toContain('código nuevo');
+
+      campo<HTMLButtonElement>('button.btn-ghost').click();
+      responderError(httpTesting.expectOne({ method: 'POST', url: URL_CORREO }), 429, null, { 'Retry-After': '40' });
+      expect(texto('.error-general')).toContain('Espera un minuto');
     });
   });
 });

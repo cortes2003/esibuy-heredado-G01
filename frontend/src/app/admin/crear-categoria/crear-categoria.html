@@ -27,7 +27,7 @@
         <div class="aviso aviso-error" role="alert">{{ error() }}</div>
       }
       @if (exito()) {
-        <div class="aviso aviso-ok" role="status">
+        <div class="aviso aviso-ok" aria-live="polite" aria-atomic="true">
           {{ exito() }} <a routerLink="/admin/categorias">Ver listado</a>
         </div>
       }

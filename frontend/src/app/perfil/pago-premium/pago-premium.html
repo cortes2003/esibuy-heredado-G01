@@ -36,16 +36,21 @@
       @if (estado() === 'cargando') {
         <p class="cargando">Cargando…</p>
       } @else {
-        <h2>Método de pago</h2>
+        <h2>Método de pago simulado</h2>
+        <a routerLink="/metodos-pago">Registrar PayPal, Bizum o tarjeta</a>
 
         @if (tarjetas().length > 0) {
           <ul class="tarjetas">
             @for (t of tarjetas(); track t.id) {
               <li>
                 <label class="opcion-tarjeta" [class.elegida]="tarjetaElegida() === t.id">
-                  <input type="radio" name="tarjeta" [checked]="tarjetaElegida() === t.id" (change)="tarjetaElegida.set(t.id)" />
-                  <span class="tarjeta-numero">•••• {{ t.ultimosDigitos }}</span>
-                  <span class="tarjeta-detalle">{{ t.titular }} · Caduca {{ t.caducidad }}</span>
+                  <input type="radio" name="tarjeta" [disabled]="!!t.pendienteRegistro" [checked]="tarjetaElegida() === t.id" (change)="tarjetaElegida.set(t.id)" />
+                  <span class="tarjeta-numero">{{ t.descripcion ?? ('**** **** **** ' + t.ultimosDigitos) }}</span>
+                  <span class="tarjeta-detalle">@if (!t.tipo || t.tipo === 'TARJETA') { {{ t.titular }} · Caduca {{ t.caducidad }} }</span>
+              <span class="detalle">Referencia: {{ t.id }}</span>
+              @if (t.pendienteRegistro) {
+                <span class="campo-error">Pendiente de volver a registrar. Añade de nuevo esta tarjeta.</span>
+              }
                 </label>
               </li>
             }
@@ -57,7 +62,7 @@
             <div class="campo-grupo">
               <label class="campo" for="titular">Titular de la tarjeta</label>
               <span class="entrada">
-                <input id="titular" formControlName="titular" autocomplete="cc-name"
+                <input type="text" id="titular" formControlName="titular" autocomplete="cc-name"
                        [attr.aria-invalid]="invalido('titular')" aria-describedby="error-titular" />
               </span>
               @if (invalido('titular')) {
@@ -68,7 +73,7 @@
             <div class="campo-grupo">
               <label class="campo" for="numeroTarjeta">Número de tarjeta</label>
               <span class="entrada">
-                <input id="numeroTarjeta" formControlName="numeroTarjeta" inputmode="numeric" autocomplete="cc-number" maxlength="23"
+                <input id="numeroTarjeta" formControlName="numeroTarjeta" inputmode="numeric" autocomplete="off" maxlength="23"
                        [attr.aria-invalid]="invalido('numeroTarjeta')" aria-describedby="error-numero" />
               </span>
               @if (invalido('numeroTarjeta')) {
@@ -80,7 +85,7 @@
               <div class="campo-grupo">
                 <label class="campo" for="caducidad">Caducidad</label>
                 <span class="entrada">
-                  <input id="caducidad" formControlName="caducidad" placeholder="MM/AA" autocomplete="cc-exp" maxlength="5"
+                  <input type="text" id="caducidad" formControlName="caducidad" placeholder="MM/AA" autocomplete="cc-exp" maxlength="5"
                          [attr.aria-invalid]="invalido('caducidad')" aria-describedby="error-caducidad" />
                 </span>
                 @if (invalido('caducidad')) {
@@ -136,8 +141,8 @@
           <dd>{{ formatearEuros(j.importe) }}</dd>
         </div>
         <div class="dato">
-          <dt>Tarjeta</dt>
-          <dd>•••• {{ j.ultimosDigitos }}</dd>
+          <dt>Método</dt>
+          <dd>{{ j.descripcion ?? ('**** **** **** ' + j.ultimosDigitos) }}</dd>
         </div>
       </dl>
 

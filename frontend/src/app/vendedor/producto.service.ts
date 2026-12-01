@@ -86,6 +86,11 @@ export function urlImagen(imagen: string | null): string | null {
   return `data:${tipo};base64,${imagen}`;
 }
 
+/** Texto alternativo de la foto de un producto; sin foto se muestra la de relleno. */
+export function textoAlternativo(producto: { nombre: string; imagen?: string | null }): string {
+  return producto.imagen ? producto.nombre : 'Producto sin vista previa';
+}
+
 const FORMATO_EUROS = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 
 export function formatearPrecio(precio: number): string {

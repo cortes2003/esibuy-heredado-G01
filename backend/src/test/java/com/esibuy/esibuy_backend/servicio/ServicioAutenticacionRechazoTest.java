@@ -57,7 +57,7 @@ import ch.qos.logback.classic.Level;
  * mockeados; Clock fijo. En CP-BLQ-09, limitador real con reloj mutable.
  *
  * Reglas que fijan estas pruebas: solo una cuenta ACTIVA puede entrar (BLOQUEADO, DESACTIVADO o sin estado se
- * rechazan igual que una contraseña incorrecta); todo rechazo de credenciales es CredencialesInvalidasException y
+ * rechazan igual que una contraseña incorrecta); cualquier rechazo de credenciales es CredencialesInvalidasException y
  * suma un fallo en el limitador; un fallo interno es ServicioNoDisponibleException, sin causa y sin sumar fallo;
  * la contraseña se verifica siempre una sola vez, también con un hash ficticio si el correo no existe.
  *
@@ -275,7 +275,8 @@ class ServicioAutenticacionRechazoTest extends ServicioAutenticacionBaseTest {
         assertThat(new SolicitudLoginDTO(EMAIL, CONTRASENA).toString()).doesNotContain(CONTRASENA);
         assertThat(Arrays.stream(ResultadoAutenticacion.class.getRecordComponents())
                 .map(componente -> componente.getName()))
-                .containsExactlyInAnyOrder("id", "email", "nombre", "rol", "avatar", "requiereSegundoFactor");
+                .containsExactlyInAnyOrder("id", "email", "nombre", "rol", "avatar", "requiereSegundoFactor",
+                        "requiereConfiguracion", "requiereTercerFactor");
     }
 
     // ------------------------------------------------------------------ CP-BLQ-09

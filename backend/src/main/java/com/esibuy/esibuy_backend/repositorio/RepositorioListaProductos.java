@@ -31,6 +31,9 @@ public interface RepositorioListaProductos extends MongoRepository<ListaProducto
     @Query("{ 'idUsuario': ?0, 'porDefecto': true }")
     Optional<ListaProductos> buscarFavoritos(ObjectId idUsuario);
 
+    @Query("{ 'porDefecto': true, 'idProductos': ?0 }")
+    List<ListaProductos> buscarFavoritosPorProducto(ObjectId idProducto);
+
     @Query(value = "{ 'idUsuario': ?0 }", count = true)
     long contarPorUsuario(ObjectId idUsuario);
 }

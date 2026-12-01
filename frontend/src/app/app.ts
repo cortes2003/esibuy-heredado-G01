@@ -4,14 +4,16 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 
 import { AuthService } from './core/auth.service';
 import { CarritoService } from './cliente/carrito.service';
+import { IndicadorAlertas } from './cliente/indicador-alertas/indicador-alertas';
 import { VentanaInfo } from './compartido/ventana-info/ventana-info';
 import { Ventana, VentanaInfoService } from './compartido/ventana-info/ventana-info.service';
 import { imagenDeAvatar } from './perfil/perfil.service';
+import { Capacitor } from '@capacitor/core';
 
 // Cáscara de la app: cabecera compartida (con el usuario y el cierre de sesión) y salida de rutas.
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, VentanaInfo],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, VentanaInfo, IndicadorAlertas],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -19,7 +21,8 @@ export class App {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly carrito = inject(CarritoService);
-
+  // Solo se muestra la navegación específica de la APK Android.
+  readonly esAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   menuAbierto = signal(false);
   // Compartida con las páginas: el pie de la Home también abre la ventana de Ayuda.
   ventanaAbierta = inject(VentanaInfoService).abierta;
@@ -27,7 +30,7 @@ export class App {
   // El administrador solo trabaja en su panel: sin portada ni enlaces informativos en la cabecera.
   readonly esAdmin = computed(() => this.auth.usuario()?.rol === 'ADMIN');
   readonly esVendedor = computed(() => this.auth.usuario()?.rol === 'VENDEDOR');
-  // El cliente (Estándar o Premium) solo ve su página: sin portada ni enlaces informativos en la cabecera.
+  // El cliente (Estándar o Premium) dispone de Inicio y de las secciones de compra.
   readonly esCliente = computed(() => {
     const rol = this.auth.usuario()?.rol;
     return rol === 'CLIENTE' || rol === 'PREMIUM';

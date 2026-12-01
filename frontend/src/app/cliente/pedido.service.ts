@@ -97,6 +97,10 @@ export function mensajeErrorPedidos(e: HttpErrorResponse): string {
 // Pedidos del cliente de la sesión (HU-26 a HU-30). El token CSRF y la cookie de sesión los añade apiInterceptor.
 @Injectable({ providedIn: 'root' })
 export class PedidoService {
+  justificante(id: string): Observable<{ descripcion: string; tipo: string; idMetodoPago: string | null }> {
+    return this.http.get<{ descripcion: string; tipo: string; idMetodoPago: string | null }>(`${this.url}/${id}/pago`);
+  }
+
   private readonly http = inject(HttpClient);
   private readonly url = `${inject(API_URL)}/api/pedidos`;
 

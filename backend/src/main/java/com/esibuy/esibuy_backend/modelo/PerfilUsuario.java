@@ -65,6 +65,10 @@ public class PerfilUsuario {
         return dni;
     }
 
+    public void establecerDniDescifrado(String dni) {
+        this.dni = dni;
+    }
+
     public LocalDate getFechaNacimiento() {
         return fechaNacimiento;
     }
@@ -93,22 +97,21 @@ public class PerfilUsuario {
         return fechaIncorporacion;
     }
 
-    public void actualizarDatosPersonales(String nombre, String apellidos, String dni, String telefono,
-                                          String sede, LocalDate fechaNacimiento, String nombreComercial, String categoriaPrincipalId, String avatarUrl) {
-        this.nombre = nombre;
-        this.apellidos = apellidos;
+    /** Cambios hechos por un administrador: nombre y apellidos siempre; el resto, solo si viene informado. */
+    public void actualizarDatosPersonales(PerfilUsuario cambios) {
+        this.nombre = cambios.nombre;
+        this.apellidos = cambios.apellidos;
         // Un campo opcional que llega vacio (null) conserva su valor actual. No se usa Objects.requireNonNullElse:
         // lanza NullPointerException si el valor actual tambien es null (p. ej. la sede de un cliente).
-        this.dni = conservarSiNulo(dni, this.dni);
-        this.telefono = conservarSiNulo(telefono, this.telefono);
-        this.sede = conservarSiNulo(sede, this.sede);
-        this.fechaNacimiento = conservarSiNulo(fechaNacimiento, this.fechaNacimiento);
-        this.nombreComercial = conservarSiNulo(nombreComercial, this.nombreComercial);
-        this.categoriaPrincipalId = conservarSiNulo(categoriaPrincipalId, this.categoriaPrincipalId);
-        this.avatarUrl = conservarSiNulo(avatarUrl, this.avatarUrl);
+        this.dni = conservarSiNulo(cambios.dni, this.dni);
+        this.telefono = conservarSiNulo(cambios.telefono, this.telefono);
+        this.sede = conservarSiNulo(cambios.sede, this.sede);
+        this.fechaNacimiento = conservarSiNulo(cambios.fechaNacimiento, this.fechaNacimiento);
+        this.nombreComercial = conservarSiNulo(cambios.nombreComercial, this.nombreComercial);
+        this.categoriaPrincipalId = conservarSiNulo(cambios.categoriaPrincipalId, this.categoriaPrincipalId);
+        this.avatarUrl = conservarSiNulo(cambios.avatarUrl, this.avatarUrl);
     }
 
- 
     public void modificarDesdePerfil(String nombre, String apellidos, String telefono,
                                     LocalDate fechaNacimiento, String avatarUrl, String nombreComercial) {
         this.nombre = nombre;

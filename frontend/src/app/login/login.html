@@ -6,10 +6,153 @@
     <p class="intro">Identifícate para acceder al área que corresponde a tu cuenta.</p>
 
     @if (contrasenaRestablecida()) {
-      <p class="exito" role="status">Contraseña restablecida. Ya puedes iniciar sesión con la nueva.</p>
+      <p class="exito" aria-live="polite" aria-atomic="true">Contraseña restablecida. Ya puedes iniciar sesión con la nueva.</p>
     }
 
-    @if (pideCodigo()) {
+    @if (configurando(); as paso) {
+      <!-- HU-14: la cuenta debe configurar los factores que su rol exige antes de entrar. -->
+      <p class="ceja">Seguridad obligatoria de tu cuenta</p>
+      @switch (paso) {
+        @case ('cargando') {
+          <p class="intro" aria-live="polite">Preparando la configuración de tu cuenta…</p>
+        }
+        @case ('qr') {
+          <p class="intro">
+            Las cuentas de administrador y vendedor necesitan verificación en dos pasos. Antes de entrar, configúrala:
+          </p>
+          <ol class="pasos">
+            <li>Abre tu aplicación autenticadora (Google Authenticator, Microsoft Authenticator, Authy...).</li>
+            <li>Añade una cuenta nueva y escanea este código QR.</li>
+            <li>Escribe aquí el código de 6 dígitos que te muestre.</li>
+          </ol>
+          @if (activacion(); as a) {
+            <app-qr-dos-factores [uri]="a.uri" [secreto]="a.secreto" />
+          }
+          <form (submit)="confirmarConfiguracionDosFactores($event)">
+            <label class="campo">
+              Código de verificación
+              <span class="entrada">
+                <input
+                  type="text"
+                  name="codigoConfiguracion"
+                  required
+                  autocomplete="one-time-code"
+                  inputmode="numeric"
+                  spellcheck="false"
+                  maxlength="7"
+                  placeholder="123 456"
+                  [(ngModel)]="codigoConfiguracion"
+                />
+              </span>
+              @for (mensaje of mensajesCampo('codigo'); track mensaje) {
+                <span class="error-campo">{{ mensaje }}</span>
+              }
+            </label>
+            @if (error(); as mensajeError) {
+              <p class="error" role="alert">{{ mensajeError }}</p>
+            }
+            <button type="submit" class="btn btn-coral btn-ancho" [disabled]="enviando()">
+              {{ enviando() ? 'Comprobando...' : 'Activar y continuar' }}
+            </button>
+            <button type="button" class="olvido" (click)="volverALaContrasena()">Cancelar</button>
+          </form>
+        }
+        @case ('codigos') {
+          <p class="exito" aria-live="polite" aria-atomic="true">Verificación en dos pasos activada. Guarda tus códigos de recuperación.</p>
+          <p class="intro">
+            Si pierdes el acceso a tu aplicación, cada uno de estos códigos te deja entrar una vez. Es la única vez que los verás.
+          </p>
+          <app-codigos-recuperacion [codigos]="codigosRecuperacion()" (guardados)="codigosGuardados.set($event)" />
+          <button type="button" class="btn btn-coral btn-ancho" [disabled]="!codigosGuardados() || enviando()" (click)="continuarConfiguracion()">
+            Continuar
+          </button>
+        }
+        @case ('correo') {
+          <p class="intro">
+            También es obligatorio el código por correo. Te hemos enviado un código de 6 dígitos a tu correo: escríbelo para
+            confirmarlo. Caduca a los 10 minutos.
+          </p>
+          <form (submit)="confirmarCodigoConfiguracion($event)">
+            <label class="campo">
+              Código recibido por correo
+              <span class="entrada">
+                <input
+                  type="text"
+                  name="codigoConfiguracion"
+                  required
+                  autocomplete="one-time-code"
+                  inputmode="numeric"
+                  spellcheck="false"
+                  maxlength="7"
+                  placeholder="123 456"
+                  [(ngModel)]="codigoConfiguracion"
+                />
+              </span>
+              @for (mensaje of mensajesCampo('codigo'); track mensaje) {
+                <span class="error-campo">{{ mensaje }}</span>
+              }
+            </label>
+            @if (error(); as mensajeError) {
+              <p class="error" role="alert">{{ mensajeError }}</p>
+            }
+            @if (reenviado()) {
+              <p class="exito" aria-live="polite" aria-atomic="true">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
+            }
+            <button type="submit" class="btn btn-coral btn-ancho" [disabled]="enviando()">
+              {{ enviando() ? 'Comprobando...' : 'Confirmar y entrar' }}
+            </button>
+            <button type="button" class="olvido" [disabled]="enviando()" (click)="reenviarCodigoConfiguracion()">
+              No me ha llegado: enviar otro código
+            </button>
+            <button type="button" class="olvido" (click)="volverALaContrasena()">Cancelar</button>
+          </form>
+        }
+      }
+    } @else if (pideCorreo()) {
+      <!-- Tercer paso (HU-14): se ha enviado un código de un solo uso al correo de la cuenta. -->
+      <form (submit)="enviarCodigoCorreo($event)">
+        <p class="intro">Te hemos enviado un código de 6 dígitos a tu correo. Escríbelo aquí; caduca a los 10 minutos.</p>
+
+        <label class="campo">
+          Código recibido por correo
+          <span class="entrada">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3 6.5 10 11l7-4.5M4 15h12V5H4v10Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+            </svg>
+            <input
+              type="text"
+              name="codigoCorreo"
+              required
+              autocomplete="one-time-code"
+              inputmode="numeric"
+              spellcheck="false"
+              maxlength="7"
+              placeholder="123 456"
+              [(ngModel)]="codigoCorreo"
+            />
+          </span>
+          @for (mensaje of mensajesCampo('codigo'); track mensaje) {
+            <span class="error-campo">{{ mensaje }}</span>
+          }
+        </label>
+
+        @if (error(); as mensajeError) {
+          <p class="error" role="alert">{{ mensajeError }}</p>
+        }
+        @if (reenviado()) {
+          <p class="exito" aria-live="polite" aria-atomic="true">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
+        }
+
+        <button type="submit" class="btn btn-coral btn-ancho" [disabled]="enviando()">
+          {{ enviando() ? 'Comprobando...' : 'Verificar y entrar' }}
+        </button>
+
+        <button type="button" class="olvido" [disabled]="enviando()" (click)="reenviarCodigoCorreo()">
+          No me ha llegado: enviar otro código
+        </button>
+        <button type="button" class="olvido" (click)="volverALaContrasena()">Volver</button>
+      </form>
+    } @else if (pideCodigo()) {
       <!-- Segundo paso: la contraseña era correcta y la cuenta tiene la verificación en dos pasos. -->
       <form (submit)="enviarCodigo($event)">
         <p class="intro">
@@ -61,6 +204,17 @@
         <button type="button" class="olvido" (click)="volverALaContrasena()">Volver</button>
       </form>
     } @else {
+    @if (cuentaEnRevision()) {
+      <!-- La contraseña era correcta, pero la cuenta está en revisión (HU-13). Solo se muestra tras comprobarla. -->
+      <div class="aviso-revision" aria-live="polite" aria-atomic="true">
+        <strong>Tu cuenta está en proceso de revisión</strong>
+        <p>Todavía no puedes iniciar sesión: el equipo de ESIBuy está revisando tu cuenta.</p>
+        <p>
+          Cuando termine la revisión podrás acceder con normalidad. Mientras tanto no hace falta que hagas nada más;
+          si tienes dudas, ponte en contacto con el soporte de ESIBuy.
+        </p>
+      </div>
+    }
     <form (submit)="enviar($event)">
       <label class="campo">
         Correo electrónico

@@ -58,7 +58,7 @@ class ServicioCatalogoTiendaTest {
 
     @BeforeEach
     void hayProductosDeDosTiendas() {
-        List<Producto> productos = List.of(producto("p2", "Plato", OTRO_VENDEDOR), producto("p1", "Taza", VENDEDOR));
+        List<Producto> productos = List.of(producto("64b7f0c2a1b2c3d4e5f60102", "Plato", OTRO_VENDEDOR), producto("64b7f0c2a1b2c3d4e5f60101", "Taza", VENDEDOR));
         when(repositorioProducto.buscarActivos()).thenReturn(productos);
         lenient().when(repositorioProducto.findAllById(any())).thenReturn(productos);
         when(repositorioUsuario.findAllById(any()))

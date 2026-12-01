@@ -1,0 +1,152 @@
+<section class="admin-page">
+  <div class="bar">
+    <header class="page-head">
+      <div>
+        <h1>Estadísticas de valoraciones</h1>
+        <p class="sub">
+          Descubre cuáles son tus productos mejor y peor valorados por los clientes.
+        </p>
+      </div>
+      <a class="btn btn-ghost" routerLink="/vendedor/estadisticas">Volver a estadísticas</a>
+    </header>
+
+    @if (error()) {
+      <div class="card estado-pantalla">
+        <div class="aviso aviso-error" role="alert">{{ error() }}</div>
+        <button class="btn btn-ghost" type="button" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else if (datos(); as ranking) {
+      @if (ranking.productosValorados === 0) {
+        <div class="card estado-pantalla" aria-live="polite" aria-atomic="true">
+          <strong>Todavía no tienes productos valorados</strong>
+          <p class="sub">
+            Cuando tus productos reciban valoraciones, podrás consultar aquí cuáles son los mejor y
+            peor valorados.
+          </p>
+        </div>
+      } @else {
+        <dl class="resumen">
+          <div class="card dato">
+            <dt>Valoración media global</dt>
+            <dd>
+              {{ ranking.mediaGlobal | number: '1.1-2' : 'es' }} / {{ escala }}
+              <span class="estrellas" aria-hidden="true"
+                >★★★★★<span [style.width.%]="(100 * (ranking.mediaGlobal ?? 0)) / escala"
+                  >★★★★★</span
+                ></span
+              >
+            </dd>
+          </div>
+          <div class="card dato">
+            <dt>Productos valorados</dt>
+            <dd>{{ ranking.productosValorados | number: '1.0-0' : 'es' }}</dd>
+          </div>
+          <div class="card dato">
+            <dt>Total de valoraciones</dt>
+            <dd>{{ ranking.totalValoraciones | number: '1.0-0' : 'es' }}</dd>
+          </div>
+        </dl>
+
+        <section class="card grafico" aria-labelledby="titulo-grafico">
+          <header class="cabecera-grafico">
+            <div>
+              <h2 id="titulo-grafico">Comparativa de valoraciones</h2>
+              <p class="sub">Puntuación media de 1 a {{ escala }}</p>
+            </div>
+            <fieldset class="selector sin-marco" aria-label="Clasificación del gráfico">
+              <button
+                type="button"
+                [attr.aria-pressed]="seleccion() === 'mejorValorados'"
+                (click)="seleccion.set('mejorValorados')"
+              >
+                Mejor valorados
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="seleccion() === 'peorValorados'"
+                (click)="seleccion.set('peorValorados')"
+              >
+                Peor valorados
+              </button>
+            </fieldset>
+          </header>
+          <ul class="barras" [class.menos]="seleccion() === 'peorValorados'">
+            @for (producto of comparativa(); track producto.idProducto) {
+              <li>
+                <span class="nombre-barra">{{ producto.nombre }}</span>
+                <span class="pista" aria-hidden="true"
+                  ><span [style.width.%]="(100 * (producto.media - 1)) / (escala - 1)"></span
+                ></span>
+                <strong class="valor-barra">{{ producto.media | number: '1.1-2' : 'es' }}</strong>
+              </li>
+            }
+          </ul>
+          <div class="eje" aria-hidden="true">
+            <span></span>
+            <div>
+              <span>1</span><span>{{ escala }}</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="clasificaciones">
+          <ng-container
+            *ngTemplateOutlet="
+              tabla;
+              context: {
+                titulo: 'Top 10 mejor valorados',
+                productos: ranking.mejorValorados,
+                destacados: true,
+              }
+            "
+          />
+          <ng-container
+            *ngTemplateOutlet="
+              tabla;
+              context: {
+                titulo: 'Top 10 peor valorados',
+                productos: ranking.peorValorados,
+              }
+            "
+          />
+        </div>
+      }
+    } @else {
+      <p class="card estado-pantalla" aria-live="polite" aria-atomic="true">Cargando estadísticas…</p>
+    }
+  </div>
+</section>
+
+<ng-template #tabla let-titulo="titulo" let-productos="productos" let-destacados="destacados">
+  <div class="card clasificacion" [class.destacados]="destacados">
+    <div class="tabla-scroll">
+      <table>
+        <caption>
+          {{
+            titulo
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Posición</th>
+            <th scope="col">Producto</th>
+            <th scope="col" class="derecha">Media</th>
+            <th scope="col" class="derecha">Valoraciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (producto of productos; track producto.idProducto) {
+            <tr>
+              <td>{{ $index + 1 }}</td>
+              <th scope="row">{{ producto.nombre }}</th>
+              <td class="derecha">
+                <strong class="unidades">{{ producto.media | number: '1.1-2' : 'es' }}</strong>
+              </td>
+              <td class="derecha">{{ producto.numeroValoraciones | number: '1.0-0' : 'es' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ng-template>

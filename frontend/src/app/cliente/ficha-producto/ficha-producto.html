@@ -21,7 +21,7 @@
           </button>
         } @else {
           <div class="foto">
-            <img class="sin-imagen" [src]="imagen()" alt="Producto sin imagen">
+            <img class="sin-imagen" [src]="imagen()" alt="Producto sin vista previa">
           </div>
         }
       </div>
@@ -85,13 +85,13 @@
             <p class="no-disponible">{{ motivoNoComprar() }}</p>
           } @else {
             <div class="anadir">
-              <div class="selector-cantidad" role="group" aria-label="Unidades">
+              <fieldset class="selector-cantidad sin-marco" aria-label="Unidades">
                 <button type="button" (click)="cambiarCantidad(-1)" [disabled]="cantidad() <= cantidadMinima"
                         aria-label="Quitar una unidad">−</button>
                 <span aria-live="polite">{{ cantidad() }}</span>
                 <button type="button" (click)="cambiarCantidad(1)" [disabled]="cantidad() >= cantidadMaxima"
                         aria-label="Añadir una unidad">+</button>
-              </div>
+              </fieldset>
               <app-boton-anadir-carrito [idProducto]="p.id" [cantidad]="cantidad()" />
             </div>
           }
@@ -120,11 +120,11 @@
     </article>
 
     @if (imagenAmpliada()) {
-      <div class="visor" role="dialog" aria-modal="true" [attr.aria-label]="'Imagen de ' + p.nombre"
+      <dialog open class="visor plano" aria-modal="true" [attr.aria-label]="'Imagen de ' + p.nombre"
            (click)="cerrarImagen()" (keydown.escape)="cerrarImagen()">
         <img [src]="imagen()" [alt]="p.nombre">
         <button type="button" class="cerrar" (click)="cerrarImagen()" aria-label="Cerrar la imagen">✕</button>
-      </div>
+      </dialog>
     }
   }
 </main>

@@ -65,7 +65,59 @@
         </a>
       </div>
 
+      <!-- HU-14: verificación en dos pasos y código por correo. Botones solo para clientes: ADMIN y VENDEDOR los tienen obligatorios. -->
+      <app-factores-perfil />
+
       @if (esCliente()) {
+        <section class="categorias-favoritas" aria-labelledby="titulo-categorias"
+                 [attr.aria-busy]="estadoCategorias() === 'cargando' || guardandoCategorias()">
+          <div class="seccion-cabecera">
+            <h2 id="titulo-categorias">Categorías favoritas</h2>
+          </div>
+          <p id="descripcion-categorias" class="ayuda-categorias">Selecciona las categorías que te interesan.</p>
+
+          @if (errorCategorias()) {
+            <p id="error-categorias" class="error" role="alert">{{ errorCategorias() }}</p>
+            <button id="recargar-categorias" type="button" class="btn btn-ghost"
+                    [disabled]="guardandoCategorias() || estadoCategorias() === 'cargando'"
+                    (click)="cargarCategoriasFavoritas()">Volver a cargar categorías</button>
+          }
+
+          @if (estadoCategorias() === 'cargando') {
+            <p class="cargando" aria-live="polite" aria-atomic="true">Cargando tus categorías…</p>
+          } @else if (estadoCategorias() === 'listo') {
+            @if (categorias().length > 0) {
+              <fieldset [disabled]="guardandoCategorias()"
+                        [attr.aria-describedby]="errorCategorias() ? 'descripcion-categorias error-categorias' : 'descripcion-categorias'">
+                <legend class="campo">Elige tus categorías</legend>
+                <div class="lista-categorias">
+                  @for (categoria of categorias(); track categoria.id) {
+                    <label class="opcion-categoria" [class.elegida]="seleccionCategorias().has(categoria.id)">
+                      <input #opcionCategoria type="checkbox" [checked]="seleccionCategorias().has(categoria.id)"
+                             (change)="cambiarCategoria(categoria.id, opcionCategoria.checked)" />
+                      <span>{{ categoria.nombre }}</span>
+                    </label>
+                  }
+                </div>
+              </fieldset>
+            } @else {
+              <p class="cargando">No hay categorías disponibles.</p>
+            }
+            <div class="acciones-categorias">
+              <button id="guardar-categorias" type="button" class="btn btn-coral btn-lg"
+                      [disabled]="guardandoCategorias() || !cambiosCategorias()"
+                      (click)="guardarCategoriasFavoritas()">
+                {{ guardandoCategorias() ? 'Guardando categorías…' : 'Guardar categorías' }}
+              </button>
+              @if (mensajeCategorias()) {
+                <p class="exito-categorias" aria-live="polite" aria-atomic="true">{{ mensajeCategorias() }}</p>
+              } @else if (cambiosCategorias()) {
+                <p class="ayuda-categorias" aria-live="polite" aria-atomic="true">Cambios sin guardar</p>
+              }
+            </div>
+          }
+        </section>
+
         <section class="direcciones" aria-labelledby="titulo-direcciones">
           <div class="seccion-cabecera">
             <h2 id="titulo-direcciones">Mis direcciones</h2>

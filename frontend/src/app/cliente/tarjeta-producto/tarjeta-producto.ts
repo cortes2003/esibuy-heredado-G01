@@ -1,7 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { IMAGEN_POR_DEFECTO, formatearPrecio, urlImagen } from '../../vendedor/producto.service';
+import { IMAGEN_POR_DEFECTO, formatearPrecio, textoAlternativo, urlImagen } from '../../vendedor/producto.service';
 import { AnadirALista } from '../../listas/anadir-a-lista/anadir-a-lista';
 import { BotonFavorito } from '../boton-favorito/boton-favorito';
 import {
@@ -22,6 +22,7 @@ import {
   styleUrl: './tarjeta-producto.css',
 })
 export class TarjetaProducto {
+  readonly visitante = input(false);
   readonly producto = input.required<ProductoCliente>();
   // true al añadirlo a favoritos y false al quitarlo
   readonly cambioFavorito = output<boolean>();
@@ -29,6 +30,7 @@ export class TarjetaProducto {
   readonly formatearPrecio = formatearPrecio;
   readonly formatearValoracion = formatearValoracion;
   readonly urlImagen = urlImagen;
+  readonly textoAlternativo = textoAlternativo;
   readonly tieneDescuento = tieneDescuento;
   readonly imagenPorDefecto = IMAGEN_POR_DEFECTO;
   readonly textoDisponibilidad = TEXTO_DISPONIBILIDAD;

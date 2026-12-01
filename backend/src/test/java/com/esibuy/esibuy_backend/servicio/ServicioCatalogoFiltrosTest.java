@@ -65,6 +65,10 @@ class ServicioCatalogoFiltrosTest {
                 new Valoracion(ID_TAZA, ID_CLIENTE, ID_PEDIDO, 5),
                 new Valoracion(ID_TAZA, ID_CLIENTE, ID_PEDIDO, 4),
                 new Valoracion(ID_RELOJ, ID_CLIENTE, ID_PEDIDO, 2)));
+        lenient().when(repositorioValoracion.buscarPorProductos(any())).thenReturn(List.of(
+                new Valoracion(ID_TAZA, ID_CLIENTE, ID_PEDIDO, 5),
+                new Valoracion(ID_TAZA, ID_CLIENTE, ID_PEDIDO, 4),
+                new Valoracion(ID_RELOJ, ID_CLIENTE, ID_PEDIDO, 2)));
         lenient().when(repositorioProducto.findAllById(any())).thenReturn(List.of());
         lenient().when(repositorioCategoria.findAllById(any())).thenReturn(List.of());
     }

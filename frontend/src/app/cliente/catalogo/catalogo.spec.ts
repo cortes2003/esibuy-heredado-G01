@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { AuthService } from '../../core/auth.service';
+import { RecomendacionesService } from '../../home/recomendaciones.service';
 
 import { ProductoService } from '../../vendedor/producto.service';
 import { FavoritosService } from '../favoritos.service';
@@ -81,6 +83,36 @@ describe('Catalogo (HU-19 Buscar productos)', () => {
   it('al entrar carga la primera página de todo el catálogo', () => {
     crear();
     expect(buscar).toHaveBeenCalledWith(FILTROS_VACIOS, 0);
+  });
+
+  it('CP-RCM-15 conserva la búsqueda normal aunque falle guardar el historial', () => {
+    const registrarBusqueda = vi.fn().mockReturnValue(throwError(() => new Error('Sin conexión')));
+    TestBed.configureTestingModule({ providers: [
+      { provide: AuthService, useValue: { usuario: signal({ rol: 'CLIENTE' }) } },
+      { provide: RecomendacionesService, useValue: { registrarBusqueda } },
+    ] });
+    const fixture = crear();
+    expect(registrarBusqueda).not.toHaveBeenCalled();
+    fixture.componentInstance.busqueda.set('iPhone 16 Pro');
+    fixture.componentInstance.buscar();
+    expect(registrarBusqueda).toHaveBeenCalledExactlyOnceWith('iPhone 16 Pro');
+    expect(buscar).toHaveBeenLastCalledWith({ ...FILTROS_VACIOS, busqueda: 'iPhone 16 Pro' }, 0);
+    fixture.componentInstance.busqueda.set('   ');
+    fixture.componentInstance.buscar();
+    expect(registrarBusqueda).toHaveBeenCalledTimes(1);
+  });
+
+  it('CP-RCM-16 no registra historial sin sesión de cliente', () => {
+    const registrarBusqueda = vi.fn().mockReturnValue(of(null));
+    TestBed.configureTestingModule({ providers: [
+      { provide: AuthService, useValue: { usuario: signal(null) } },
+      { provide: RecomendacionesService, useValue: { registrarBusqueda } },
+    ] });
+    const fixture = crear();
+    fixture.componentInstance.busqueda.set('lámpara salón');
+    fixture.componentInstance.buscar();
+    expect(registrarBusqueda).not.toHaveBeenCalled();
+    expect(buscar).toHaveBeenLastCalledWith({ ...FILTROS_VACIOS, busqueda: 'lámpara salón' }, 0);
   });
 
   it('cada tarjeta muestra nombre, categorías, precio y disponibilidad, sin el stock', () => {

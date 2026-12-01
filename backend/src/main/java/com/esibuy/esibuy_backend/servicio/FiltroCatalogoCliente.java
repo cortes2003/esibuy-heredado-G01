@@ -12,7 +12,7 @@ public record FiltroCatalogoCliente(String busqueda, String idCategoria, Double 
     static final String MENSAJE_RANGO_PRECIO = "El precio mínimo no puede ser mayor que el máximo";
     static final String MENSAJE_VALORACION = "La valoración debe estar entre 1 y 5 estrellas";
 
-    /** Sin filtros: todo el catalogo. */
+    /** Sin filtros: el catalogo completo. */
     public static FiltroCatalogoCliente sinFiltros() {
         return new FiltroCatalogoCliente(null, null, null, null, null, false);
     }

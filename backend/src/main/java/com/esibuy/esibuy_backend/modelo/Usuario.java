@@ -1,13 +1,13 @@
 package com.esibuy.esibuy_backend.modelo;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 
 @Document(collection = "usuarios")
@@ -24,11 +24,16 @@ public class Usuario {
     private EstadoUsuario estado;
     @Field("perfil")
     private PerfilUsuario perfil;
+    @Field(name = "categoriasFavoritas", targetType = FieldType.OBJECT_ID)
+    private List<String> categoriasFavoritas;
     @Field("contrasenaCambiadaEn")
     private Instant contrasenaCambiadaEn;
     // Segundo factor (TOTP); null en las cuentas que no lo han activado, que son todas las anteriores a la HdU del 2FA
     @Field("dosFactores")
     private DosFactores dosFactores;
+    // Tercer factor (codigo por correo, HU-14); null en las cuentas que no lo han activado
+    @Field("tercerFactor")
+    private TercerFactor tercerFactor;
 
     // Usado por Spring Data al leer de MongoDB. 
     protected Usuario() {
@@ -41,6 +46,7 @@ public class Usuario {
         this.roles = List.of(Objects.requireNonNull(rol, "rol"));
         this.perfil = Objects.requireNonNull(perfil, "perfil");
         this.estado = EstadoUsuario.DESACTIVADO;
+        this.categoriasFavoritas = List.of();
     }
 
     // Crea un usuario nuevo con id ya asignado y el segundo factor activo desde el primer momento (registro con 2FA).
@@ -48,6 +54,18 @@ public class Usuario {
         this(email, passwordHash, rol, perfil);
         this.id = Objects.requireNonNull(id, "id");
         this.dosFactores = Objects.requireNonNull(dosFactores, "dosFactores");
+    }
+
+    /**
+     * Crea un usuario nuevo con id ya asignado y los factores que haya activado al registrarse (HU-14): cualquiera de los dos
+     * puede ser null (un cliente puede registrarse sin 2FA y sin 3FA).
+     */
+    public Usuario(String id, String email, String passwordHash, Rol rol, PerfilUsuario perfil, DosFactores dosFactores,
+                   TercerFactor tercerFactor) {
+        this(email, passwordHash, rol, perfil);
+        this.id = Objects.requireNonNull(id, "id");
+        this.dosFactores = dosFactores;
+        this.tercerFactor = tercerFactor;
     }
 
     public String getId() {
@@ -74,6 +92,14 @@ public class Usuario {
         return perfil;
     } 
 
+    public List<String> getCategoriasFavoritas() {
+        return categoriasFavoritas == null ? List.of() : List.copyOf(categoriasFavoritas);
+    }
+
+    public void actualizarCategoriasFavoritas(List<String> categoriasFavoritas) {
+        this.categoriasFavoritas = List.copyOf(categoriasFavoritas);
+    }
+
     // Instante del ultimo cambio de contrasena por recuperacion; null si nunca ha cambiado. Las sesiones iniciadas antes quedan invalidas.
     public Instant getContrasenaCambiadaEn() {
         return contrasenaCambiadaEn;
@@ -88,6 +114,15 @@ public class Usuario {
         return dosFactores != null && dosFactores.isActivo();
     }
 
+    // Estado del tercer factor; null si nunca lo ha activado.
+    public TercerFactor getTercerFactor() {
+        return tercerFactor;
+    }
+
+    public boolean tieneTercerFactorActivo() {
+        return tercerFactor != null && tercerFactor.isActivo();
+    }
+
     // Sustituye el hash de la contrasena y anota cuando, para invalidar las sesiones iniciadas antes.
     public void cambiarContrasena(String nuevoHash, Instant cuando) {
         this.passwordHash = Objects.requireNonNull(nuevoHash, "nuevoHash");
@@ -98,11 +133,8 @@ public class Usuario {
         this.estado = Objects.requireNonNull(nuevoEstado, "estado");
     }
 
-    public void actualizarDatosPersonales(String nombre, String apellidos, String dni, String telefono,
-                                          String sede, LocalDate fechaNacimiento, String nombreComercial,
-                                          String categoriaPrincipalId, String avatarUrl) {
-        perfil.actualizarDatosPersonales(nombre, apellidos, dni, telefono, sede,
-                fechaNacimiento, nombreComercial, categoriaPrincipalId, avatarUrl);
+    public void actualizarDatosPersonales(PerfilUsuario cambios) {
+        perfil.actualizarDatosPersonales(cambios);
     }
 
     /**

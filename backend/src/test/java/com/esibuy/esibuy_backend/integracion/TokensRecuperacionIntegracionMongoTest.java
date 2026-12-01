@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -62,7 +63,7 @@ import com.mongodb.client.MongoCollection;
 class TokensRecuperacionIntegracionMongoTest extends IntegracionLoginBase {
 
     private static final RelojMutable RELOJ =
-            new RelojMutable(Instant.parse("2026-10-16T10:00:00Z"), ZoneId.of("Europe/Madrid"));
+            new RelojMutable(Instant.now().truncatedTo(ChronoUnit.MILLIS), ZoneId.of("Europe/Madrid"));
 
     /** Sustituye el reloj de la aplicacion por uno que solo avanza cuando la prueba lo pide. */
     @TestConfiguration

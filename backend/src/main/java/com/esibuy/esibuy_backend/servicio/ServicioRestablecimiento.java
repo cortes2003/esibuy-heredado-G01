@@ -28,7 +28,7 @@ import com.esibuy.esibuy_backend.servicio.ResultadoToken.Motivo;
  * cuenta ACTIVA, politica de la contrasena, y solo entonces consumir el token (operacion atomica), codificar, guardar y
  * anular los demas tokens del usuario. Asi una contrasena rechazada no gasta el enlace.
  *
- * Todo enlace que no vale (desconocido, mal formado, caducado, anulado, ya usado, cuenta no activa o inexistente) da el
+ * Cualquier enlace que no vale (desconocido, mal formado, caducado, anulado, ya usado, cuenta no activa o inexistente) da el
  * mismo error (campo token, ENLACE_INVALIDO); el motivo solo queda en la auditoria, y reutilizar un enlace gastado es
  * ademas una alerta. La contrasena incumple la politica: error en el campo contrasena con todos los codigos a la vez.
  *

@@ -5,7 +5,7 @@
 
     @switch (vista()) {
       @case ('cargando') {
-        <p class="intro" role="status">Comprobando el estado de tu cuenta...</p>
+        <p class="intro" aria-live="polite" aria-atomic="true">Comprobando el estado de tu cuenta...</p>
       }
 
       @case ('error') {
@@ -24,7 +24,8 @@
         }
         <p class="aviso">
           <span class="punto" aria-hidden="true"></span>
-          Una vez activada, la verificación en dos pasos no se puede desactivar ni cambiar. Guarda bien tus códigos de recuperación.
+          Guarda bien tus códigos de recuperación. Podrás desactivarla después desde «Mi perfil» (los administradores y vendedores
+          la tienen obligatoria).
         </p>
         <button type="button" class="btn btn-coral btn-ancho separado" (click)="empezarActivacion()">
           Activar la verificación en dos pasos
@@ -124,7 +125,7 @@
       }
 
       @case ('codigos') {
-        <p class="exito" role="status">Listo. Guarda ahora tus códigos de recuperación.</p>
+        <p class="exito" aria-live="polite" aria-atomic="true">Listo. Guarda ahora tus códigos de recuperación.</p>
         <p class="intro">
           Si pierdes el acceso a tu aplicación autenticadora, cada uno de estos códigos te deja entrar una vez. Es la única
           vez que los verás: guárdalos en un sitio seguro.
@@ -136,7 +137,7 @@
       }
 
       @case ('activo') {
-        <p class="exito" role="status">La verificación en dos pasos está activada.</p>
+        <p class="exito" aria-live="polite" aria-atomic="true">La verificación en dos pasos está activada.</p>
         @if (estado(); as e) {
           <p class="intro">
             Te quedan <strong>{{ e.codigosRecuperacionDisponibles }}</strong>
@@ -149,7 +150,7 @@
             </p>
           }
         }
-        <p class="pista separado">Por seguridad, la verificación en dos pasos no se puede desactivar ni cambiar.</p>
+        <p class="pista separado">Puedes desactivarla desde «Mi perfil», salvo en las cuentas de administrador y vendedor.</p>
         <button type="button" class="btn btn-ghost btn-ancho separado" (click)="empezarRegeneracion()">
           Generar códigos de recuperación nuevos
         </button>
