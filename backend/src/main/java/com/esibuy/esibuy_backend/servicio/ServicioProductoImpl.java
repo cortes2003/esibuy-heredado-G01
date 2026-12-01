@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
 import org.bson.types.ObjectId;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 
@@ -71,10 +73,44 @@ public class ServicioProductoImpl implements ServicioProducto {
     
     private final RepositorioProducto repositorioProducto;
     private final RepositorioCategoria repositorioCategoria;
+    private final ServicioAlertasNuevosProductos alertasNuevosProductos;
+    private final ServicioAlertasDisponibilidad alertasDisponibilidad;
+    private final ApplicationEventPublisher eventos;
+    private final PersistenciaModificacionProducto persistenciaModificacion;
 
     public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria) {
+        this(repositorioProducto, repositorioCategoria, null, null);
+    }
+
+    public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria,
+                                ServicioAlertasNuevosProductos alertasNuevosProductos) {
+        this(repositorioProducto, repositorioCategoria, alertasNuevosProductos, null);
+    }
+
+    public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria,
+                                ServicioAlertasNuevosProductos alertasNuevosProductos,
+                                ServicioAlertasDisponibilidad alertasDisponibilidad) {
+        this(repositorioProducto, repositorioCategoria, alertasNuevosProductos, alertasDisponibilidad, null);
+    }
+
+    public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria,
+                                ServicioAlertasNuevosProductos alertasNuevosProductos,
+                                ServicioAlertasDisponibilidad alertasDisponibilidad,
+                                ApplicationEventPublisher eventos) {
+        this(repositorioProducto, repositorioCategoria, alertasNuevosProductos, alertasDisponibilidad, eventos, null);
+    }
+
+    @Autowired
+    public ServicioProductoImpl(RepositorioProducto repositorioProducto, RepositorioCategoria repositorioCategoria,
+                                ServicioAlertasNuevosProductos alertasNuevosProductos,
+                                ServicioAlertasDisponibilidad alertasDisponibilidad,
+                                ApplicationEventPublisher eventos, PersistenciaModificacionProducto persistenciaModificacion) {
         this.repositorioProducto = repositorioProducto;
         this.repositorioCategoria = repositorioCategoria;
+        this.alertasNuevosProductos = alertasNuevosProductos;
+        this.alertasDisponibilidad = alertasDisponibilidad;
+        this.eventos = eventos;
+        this.persistenciaModificacion = persistenciaModificacion;
     }
 
     // Solo los productos del vendedor que cumplen el filtro, ordenados por nombre con las reglas del espanol, igual
@@ -105,8 +141,14 @@ public class ServicioProductoImpl implements ServicioProducto {
             throw new ProductoInvalidoException(MENSAJE_ESTADO_OBLIGATORIO);
         }
         Producto producto = productoDelVendedor(idVendedor, idProducto);
+        boolean estabaInactivo = !Boolean.TRUE.equals(producto.getVisible());
         producto.cambiarVisibilidad(activo);
-        return guardar(producto);
+        Producto guardado = repositorioProducto.save(producto);
+        if (alertasDisponibilidad != null && estabaInactivo && Boolean.TRUE.equals(activo)
+                && guardado.getStock() != null && guardado.getStock() > 0) {
+            alertasDisponibilidad.generar(guardado);
+        }
+        return aDTO(guardado, nombresDeCategorias(List.of(guardado)));
     }
 
     // Gestion de stock: el vendedor fija las unidades disponibles (las aumenta o las disminuye). Con 0 el producto
@@ -124,8 +166,17 @@ public class ServicioProductoImpl implements ServicioProducto {
             throw new ProductoInvalidoException(MENSAJE_STOCK_MAXIMO);
         }
         Producto producto = productoDelVendedor(idVendedor, idProducto);
-        producto.cambiarStock(stockAGuardar(producto, stock, stockAnterior));
-        return guardar(producto);
+        Integer stockAnteriorReal = producto.getStock();
+        int stockNuevo = stockAGuardar(producto, stock, stockAnterior);
+        producto.cambiarStock(stockNuevo);
+        Producto guardado = repositorioProducto.save(producto);
+        if (alertasDisponibilidad != null
+                && (stockAnteriorReal == null || stockAnteriorReal == 0)
+                && stockNuevo > 0
+                && Boolean.TRUE.equals(guardado.getVisible())) {
+            alertasDisponibilidad.generar(guardado);
+        }
+        return aDTO(guardado, nombresDeCategorias(List.of(guardado)));
     }
 
     // Eliminar producto: lo borra definitivamente. Si estaba en el carrito de algun cliente, el carrito deja de
@@ -137,8 +188,17 @@ public class ServicioProductoImpl implements ServicioProducto {
     }
 
     // Guarda el producto y lo devuelve como en el listado, con sus categorias por nombre
-    private ProductoCatalogoDTO guardar(Producto producto) {
-        Producto guardado = repositorioProducto.save(producto);
+    private ProductoCatalogoDTO guardar(Producto producto, double precioAnterior, double precioAnteriorPremium,
+                                        PrecioProducto precioOriginal, Integer stockOriginal) {
+        Producto guardado = persistenciaModificacion == null ? repositorioProducto.save(producto)
+                : persistenciaModificacion.guardar(producto, precioOriginal, stockOriginal);
+        BajadaPrecioProducto cambio = new BajadaPrecioProducto(guardado.getId(), guardado.getNombre(),
+                precioAnterior, guardado.getPrecio().precioFinal(false),
+                precioAnteriorPremium, guardado.getPrecio().precioFinal(true),
+                Boolean.TRUE.equals(guardado.getVisible()), Boolean.TRUE.equals(guardado.getSoloPremium()));
+        if (eventos != null && (cambio.hayBajadaPara(false) || cambio.hayBajadaPara(true))) {
+            eventos.publishEvent(cambio);
+        }
         return aDTO(guardado, nombresDeCategorias(List.of(guardado)));
     }
 
@@ -169,7 +229,11 @@ public class ServicioProductoImpl implements ServicioProducto {
                 // Si el vendedor no lo indica, lo ven todos los clientes
                 .soloPremium(Boolean.TRUE.equals(datos.soloPremium()))
                 .build();
-        return guardar(producto);
+        Producto guardado = repositorioProducto.save(producto);
+        if (alertasNuevosProductos != null) {
+            alertasNuevosProductos.generar(guardado);
+        }
+        return aDTO(guardado, nombresDeCategorias(List.of(guardado)));
     }
 
     // Modificar producto: el vendedor cambia los datos de uno de sus productos (tambien el stock y el estado) con las
@@ -182,6 +246,10 @@ public class ServicioProductoImpl implements ServicioProducto {
         validarDatosProducto(datos);
         Producto producto = productoDelVendedor(idVendedor, idProducto);
         int stock = stockAGuardar(producto, datos.stock(), stockAnterior);
+        PrecioProducto precioOriginal = producto.getPrecio();
+        Integer stockOriginal = producto.getStock();
+        double precioAnterior = precioOriginal.precioFinal(false);
+        double precioAnteriorPremium = precioOriginal.precioFinal(true);
         producto.modificarDatos(datos.nombre().strip(), datos.descripcion().strip(), datos.idCategorias(),
                 datos.imagen(), datos.precio(), datos.descuento());
         producto.cambiarDescuentoPremium(datos.descuentoPremium());
@@ -192,12 +260,12 @@ public class ServicioProductoImpl implements ServicioProducto {
         if (datos.soloPremium() != null) {
             producto.cambiarSoloPremium(datos.soloPremium());
         }
-        return guardar(producto);
+        return guardar(producto, precioAnterior, precioAnteriorPremium, precioOriginal, stockOriginal);
     }
 
     // Cantidad que se guarda. stockAnterior es la que vio el vendedor al abrir la pantalla. Si mientras tanto ha
     // cambiado (p. ej. un cliente ha reservado unidades en su carrito), no se pisa la actual con una antigua:
-    //  - si el vendedor no ha tocado el stock, se conserva el actual;
+    //  - si el vendedor no ha tocado el stock, se conserva el actual,
     //  - si lo ha cambiado, 409 con la cantidad actual para que la revise.
     // Sin stockAnterior se guarda la cantidad indicada.
     private static int stockAGuardar(Producto producto, int stockNuevo, Integer stockAnterior) {
@@ -221,7 +289,8 @@ public class ServicioProductoImpl implements ServicioProducto {
         }
         validarNombreYDescripcion(datos.nombre().strip(), datos.descripcion().strip());
         if (datos.descuento() != null
-                && (datos.descuento() < DESCUENTO_MINIMO || datos.descuento() > DESCUENTO_MAXIMO)) {
+                && (!Double.isFinite(datos.descuento())
+                    || datos.descuento() < DESCUENTO_MINIMO || datos.descuento() > DESCUENTO_MAXIMO)) {
             throw new ProductoInvalidoException(MENSAJE_DESCUENTO_INVALIDO);
         }
         validarDescuentoPremium(datos.descuento(), datos.descuentoPremium());
@@ -231,7 +300,7 @@ public class ServicioProductoImpl implements ServicioProducto {
         if (datos.stock() > STOCK_MAXIMO) {
             throw new ProductoInvalidoException(MENSAJE_STOCK_MAXIMO);
         }
-        if (datos.precio() <= PRECIO_MINIMO || datos.stock() < STOCK_MINIMO
+        if (!Double.isFinite(datos.precio()) || datos.precio() <= PRECIO_MINIMO || datos.stock() < STOCK_MINIMO
                 || repositorioCategoria.findAllById(datos.idCategorias()).size() != datos.idCategorias().size()) {
             throw new ProductoInvalidoException(MENSAJE_VALORES_INCORRECTOS);
         }
@@ -243,7 +312,8 @@ public class ServicioProductoImpl implements ServicioProducto {
         if (descuentoPremium == null) {
             return;
         }
-        if (descuentoPremium < DESCUENTO_MINIMO || descuentoPremium > DESCUENTO_MAXIMO) {
+        if (!Double.isFinite(descuentoPremium)
+                || descuentoPremium < DESCUENTO_MINIMO || descuentoPremium > DESCUENTO_MAXIMO) {
             throw new ProductoInvalidoException(MENSAJE_DESCUENTO_PREMIUM_INVALIDO);
         }
         double descuentoGeneral = descuento == null ? 0 : descuento;

@@ -1,3 +1,4 @@
+import { API_URL } from '../api.config';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, switchMap } from 'rxjs';
@@ -32,8 +33,8 @@ export function validarCategoria(datos: Omit<Categoria, 'id'>): string {
 @Injectable({ providedIn: 'root' })
 export class CategoriaService {
   private http = inject(HttpClient);
-  private api = 'http://localhost:8080/api/admin/categorias';
-  private apiCsrf = 'http://localhost:8080/api/auth/csrf';
+  private api = `${API_URL}/admin/categorias`;
+  private apiCsrf = `${API_URL}/auth/csrf`;
 
   listar(): Observable<Categoria[]> {
     return this.http.get<Categoria[]>(this.api);

@@ -185,11 +185,12 @@ export class CrearProducto implements OnInit {
     }
     this.productoService.crear(datos).subscribe({
       // Vuelve al listado sin filtros (para que se vea el producto nuevo) y con un mensaje
-      next: (producto) =>
-        this.router.navigate(['/vendedor/productos'], {
+      next: (producto) => {
+        void this.router.navigate(['/vendedor/productos'], {
           state: { exito: mensajeProductoCreado(producto) },
         }).catch(() => {
-        }),
+        });
+      },
       error: (e: HttpErrorResponse) => this.mostrarErrorAlGuardar(e),
     });
   }
@@ -197,11 +198,12 @@ export class CrearProducto implements OnInit {
   // Modificar producto: tras guardar vuelve a la ficha, con los datos nuevos y la confirmación
   private guardarCambios(id: string, datos: ProductoAlta): void {
     this.productoService.modificar(id, datos, this.stockAnterior).subscribe({
-      next: (producto) =>
-        this.router.navigate(['/vendedor/productos', id], {
+      next: (producto) => {
+        void this.router.navigate(['/vendedor/productos', id], {
           state: { exito: mensajeProductoModificado(producto) },
         }).catch(() => {
-        }),
+        });
+      },
       error: (e: HttpErrorResponse) => {
         this.mostrarErrorAlGuardar(e);
         // El stock cambió mientras se editaba: el mensaje indica la cantidad actual y, si el vendedor

@@ -25,7 +25,7 @@ public class DosFactores {
     public static final int MAXIMO_CODIGOS = 20;
 
     // "version:base64url", el formato de CifradorSecretos
-    private static final Pattern FORMATO_SECRETO_CIFRADO = Pattern.compile("^[0-9]{1,9}:[A-Za-z0-9_-]+$");
+    private static final Pattern FORMATO_SECRETO_CIFRADO = Pattern.compile("^\\d{1,9}:[A-Za-z0-9_-]+$");
     // SHA-256 / HMAC-SHA-256 en hexadecimal minuscula
     private static final Pattern FORMATO_HASH = Pattern.compile("^[0-9a-f]{64}$");
 

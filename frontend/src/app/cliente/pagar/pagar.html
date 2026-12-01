@@ -8,7 +8,7 @@
       <dl class="datos-pedido">
         <dt>Pedido</dt><dd>{{ r.pedido.id }}</dd>
         <dt>Total</dt><dd>{{ precio(r.pedido.precioTotal) }}</dd>
-        <dt>Tarjeta</dt><dd>•••• {{ r.ultimosDigitos }}</dd>
+        <dt>Método</dt><dd>{{ r.descripcion ?? ('**** **** **** ' + r.ultimosDigitos) }}</dd>
         <dt>Envío a</dt>
         <dd>{{ r.pedido.direccionEnvio.calle }}, {{ r.pedido.direccionEnvio.codigoPostal }} {{ r.pedido.direccionEnvio.ciudad }}</dd>
       </dl>
@@ -98,28 +98,29 @@
             <div class="fila fila-calle">
               <label>
                 Calle
-                <input formControlName="calle" autocomplete="address-line1" maxlength="100" />
-                @if (invalido('calle')) { <span class="campo-error">Indica la calle.</span> }
+                <input type="text" formControlName="calle" autocomplete="address-line1" maxlength="100" />
+                @if (mensaje('calle'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
               <label>
                 Número
-                <input formControlName="numero" maxlength="10" />
-                @if (invalido('numero')) { <span class="campo-error">Indica el número.</span> }
+                <input formControlName="numero" maxlength="5" inputmode="numeric" />
+                @if (mensaje('numero'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
               <label>
                 Piso y puerta <span class="opcional">(opcional)</span>
-                <input formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30" />
+                <input type="text" formControlName="pisoPuerta" autocomplete="address-line2" maxlength="30" />
+                @if (mensaje('pisoPuerta'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
             </div>
             <div class="fila">
               <label>
                 Ciudad
-                <input formControlName="ciudad" autocomplete="address-level2" maxlength="80" />
-                @if (invalido('ciudad')) { <span class="campo-error">Indica la ciudad.</span> }
+                <input type="text" formControlName="ciudad" autocomplete="address-level2" maxlength="80" />
+                @if (mensaje('ciudad'); as texto) { <span class="campo-error">{{ texto }}</span> }
               </label>
               <label>
                 Código postal
-                <input formControlName="codigoPostal" autocomplete="postal-code" inputmode="numeric" maxlength="5" />
+                <input type="text" formControlName="codigoPostal" autocomplete="postal-code" inputmode="numeric" maxlength="5" />
                 @if (invalido('codigoPostal')) {
                   <span class="campo-error">{{ guardarDireccion() ? 'Código postal español (01000-52999).' : '5 números.' }}</span>
                 }
@@ -137,13 +138,13 @@
                 <div class="fila">
                   <label>
                     Destinatario
-                    <input formControlName="destinatario" autocomplete="name" maxlength="100" />
-                    @if (invalido('destinatario')) { <span class="campo-error">Indica quién recibe el pedido.</span> }
+                    <input type="text" formControlName="destinatario" autocomplete="name" maxlength="100" />
+                    @if (mensaje('destinatario'); as texto) { <span class="campo-error">{{ texto }}</span> }
                   </label>
                   <label>
                     Provincia
-                    <input formControlName="provincia" autocomplete="address-level1" maxlength="80" />
-                    @if (invalido('provincia')) { <span class="campo-error">Indica la provincia.</span> }
+                    <input type="text" formControlName="provincia" autocomplete="address-level1" maxlength="80" />
+                    @if (mensaje('provincia'); as texto) { <span class="campo-error">{{ texto }}</span> }
                   </label>
                 </div>
               }
@@ -153,20 +154,25 @@
           <!-- Tarjeta -->
           <div class="bloque">
             <h2>Método de pago</h2>
+            <a routerLink="/metodos-pago">Gestionar o volver a registrar tarjetas</a>
             @if (tarjetas().length === 0) {
-              <p class="estado">No tienes ninguna tarjeta guardada.</p>
-              <a routerLink="/metodos-pago" class="btn-secundario">Añadir una tarjeta</a>
+              <p class="estado">No tienes ningún método de pago guardado.</p>
+              <a routerLink="/metodos-pago" class="btn-secundario">Añadir un método</a>
             } @else {
               <ul class="tarjetas">
                 @for (t of tarjetas(); track t.id) {
                   <li>
                     <label class="tarjeta" [class.elegida]="tarjetaElegida() === t.id">
-                      <input type="radio" name="tarjeta" [checked]="tarjetaElegida() === t.id"
+                      <input type="radio" name="tarjeta" [disabled]="!!t.pendienteRegistro" [checked]="tarjetaElegida() === t.id"
                              (change)="elegirTarjeta(t.id)" />
                       <span class="icono" aria-hidden="true">💳</span>
                       <span class="datos">
-                        <span class="numero">•••• {{ t.ultimosDigitos }}</span>
-                        <span class="detalle">{{ t.titular }} · Caduca {{ t.caducidad }}</span>
+                        <span class="numero">{{ t.descripcion ?? ('**** **** **** ' + t.ultimosDigitos) }}</span>
+                        <span class="detalle">@if (!t.tipo || t.tipo === 'TARJETA') { {{ t.titular }} · Caduca {{ t.caducidad }} }</span>
+              <span class="detalle">Referencia: {{ t.id }}</span>
+              @if (t.pendienteRegistro) {
+                <span class="campo-error">Pendiente de volver a registrar. Añade de nuevo esta tarjeta.</span>
+              }
                       </span>
                     </label>
                   </li>

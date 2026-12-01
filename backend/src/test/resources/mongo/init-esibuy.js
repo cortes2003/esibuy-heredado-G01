@@ -12,6 +12,7 @@ db.tokens_recuperacion.drop();
 db.pagosSuscripcion.drop();
 db.direcciones.drop();
 db.listas.drop()
+db.alertas.drop();
 
 // ==========================================
 // 1. COLECCIÓN: USUARIOS (users)
@@ -24,7 +25,11 @@ db.createCollection("usuarios", {
          properties: {
             email: { bsonType: "string" },
             password: { bsonType: "string" },
-            estado: { enum: [ "ACTIVO", "BLOQUEADO", "DESACTIVADO" ] },
+            categoriasFavoritas: {
+               bsonType: "array",
+               items: { bsonType: "objectId" }
+            },
+            estado: { enum: [ "ACTIVO", "BLOQUEADO", "DESACTIVADO", "EN_REVISION" ] },
             rol: {
                bsonType: "array",
                items: { bsonType: "string", enum: [ "ADMIN", "VENDEDOR", "CLIENTE", "PREMIUM" ] },
@@ -92,6 +97,22 @@ db.createCollection("usuarios", {
                anyOf: [
                   { properties: { activo: { enum: [ false ] } } },
                   { required: [ "secretoCifrado", "activadoEn", "codigosRecuperacion" ], properties: { activo: { enum: [ true ] } } }
+               ]
+            },
+            // Tercer factor (3FA, código por correo, HU-14). Debe ser idéntico a la propiedad tercerFactor de
+            // scripts_auxiliares/migracion-factores-hu14.js (lo comprueba un test). Sin secretos: cada código es efímero.
+            tercerFactor: {
+               bsonType: "object",
+               required: [ "activo" ],
+               additionalProperties: false,
+               properties: {
+                  activo: { bsonType: "bool" },
+                  activadoEn: { bsonType: "date" }
+               },
+               // Un 3FA activo siempre tiene fecha de activación
+               anyOf: [
+                  { properties: { activo: { enum: [ false ] } } },
+                  { required: [ "activadoEn" ], properties: { activo: { enum: [ true ] } } }
                ]
             }
          }
@@ -298,3 +319,40 @@ db.pedidos.createIndex({ "idCliente": 1, "direccionEnvio.idDireccion": 1 });
 db.listas.createIndex({ "idUsuario": 1, "nombre": 1 }, { unique: true, collation: { locale: "es", strength: 2 } });
 // Como mucho una lista por defecto (Favoritos) por cliente, aunque dos peticiones lleguen a la vez
 db.listas.createIndex({ "idUsuario": 1 }, { unique: true, partialFilterExpression: { "porDefecto": true }, name: "favoritos_unica" });
+
+db.createCollection("alertas", {
+   validator: {
+      $jsonSchema: {
+         bsonType: "object",
+         required: [ "idCliente", "idProducto", "tipo", "mensaje", "fecha", "leida" ],
+         properties: {
+            _id: { bsonType: "objectId" },
+            idCliente: { bsonType: "objectId" },
+            idProducto: { bsonType: "objectId" },
+            tipo: { bsonType: "string", enum: [ "BAJADA_PRECIO", "NUEVO_PRODUCTO", "DISPONIBILIDAD" ] },
+            mensaje: { bsonType: "string", minLength: 1, maxLength: 500, pattern: "\\S" },
+            fecha: { bsonType: "date" },
+            leida: { bsonType: "bool" },
+            idCambioPrecio: { bsonType: "string", minLength: 36, maxLength: 36 },
+            precioAnterior: { bsonType: [ "double", "int", "long", "decimal" ], minimum: 0, maximum: Number.MAX_VALUE },
+            precioNuevo: { bsonType: [ "double", "int", "long", "decimal" ], minimum: 0, maximum: Number.MAX_VALUE }
+         },
+         dependencies: {
+            idCambioPrecio: [ "precioAnterior", "precioNuevo" ]
+         }
+      }
+   },
+   validationLevel: "strict",
+   validationAction: "error"
+});
+
+db.alertas.createIndex({ "idCliente": 1, "fecha": -1, "_id": -1 }, { name: "alertas_cliente_fecha" });
+db.alertas.createIndex({ "idCliente": 1, "leida": 1 }, { name: "alertas_cliente_leida" });
+db.alertas.createIndex({ "idCliente": 1, "idProducto": 1, "idCambioPrecio": 1 }, {
+   name: "alertas_cliente_producto_cambio", unique: true,
+   partialFilterExpression: { "idCambioPrecio": { $type: "string" } }
+});
+
+// HU-19: retencion de busquedas de 48 horas. La identidad determinista evita duplicados por cliente/terminos.
+db.busquedasCliente.createIndex({ fecha: 1 }, { name: 'busquedas_ttl_48h', expireAfterSeconds: 172800 });
+db.busquedasCliente.createIndex({ idCliente: 1, fecha: -1 }, { name: 'busquedas_cliente_fecha' });

@@ -1,0 +1,54 @@
+<!-- HU-20: navegación por categorías. Se pulsa una para verla y otra vez para quitarla (vuelven todas). -->
+@if (categorias().length > 0) {
+  <nav class="categorias-nav" aria-label="Categorías">
+    <span class="etiqueta">Categorías</span>
+    @for (c of categoriasVisibles(); track c.id) {
+      @let elegida = filtros().idCategoria === c.id;
+      <button type="button" class="chip" [class.elegida]="elegida" [attr.aria-pressed]="elegida"
+              [attr.title]="elegida ? 'Quitar esta categoría' : null" (click)="categoriaPulsada.emit(c.id)">
+        {{ c.nombre }}
+        @if (elegida) {
+          <span class="quitar" aria-hidden="true">✕</span>
+        }
+      </button>
+    }
+    @if (categoriasDesplegable().length > 0) {
+      <select class="mas-categorias" aria-label="Más categorías" (change)="desplegableCambiado.emit($event)">
+        <option value="">Más categorías…</option>
+        @for (c of categoriasDesplegable(); track c.id) {
+          <option [value]="c.id">{{ c.nombre }}</option>
+        }
+      </select>
+    }
+  </nav>
+}
+
+<!-- HU-20: filtros por precio, valoración y disponibilidad (se combinan entre sí y con la búsqueda) -->
+<div class="filtros">
+  <fieldset class="filtro precio sin-marco" aria-label="Precio">
+    <span class="etiqueta">Precio (€)</span>
+    <input type="number" min="0" step="0.01" placeholder="Mín." aria-label="Precio mínimo"
+           [ngModel]="filtros().precioMinimo" (input)="precioEscrito.emit({ campo: 'precioMinimo', evento: $event })"
+           (change)="precioConfirmado.emit({ campo: 'precioMinimo', evento: $event })">
+    <span aria-hidden="true">–</span>
+    <input type="number" min="0" step="0.01" placeholder="Máx." aria-label="Precio máximo"
+           [ngModel]="filtros().precioMaximo" (input)="precioEscrito.emit({ campo: 'precioMaximo', evento: $event })"
+           (change)="precioConfirmado.emit({ campo: 'precioMaximo', evento: $event })">
+  </fieldset>
+  <label class="filtro">
+    <span class="etiqueta">Valoración</span>
+    <select [ngModel]="filtros().valoracionMinima ?? ''" (ngModelChange)="valoracionElegida.emit($event)">
+      <option value="">Cualquiera</option>
+      @for (v of valoraciones; track v) {
+        <option [value]="v">{{ v }} ★ o más</option>
+      }
+    </select>
+  </label>
+  <label class="filtro disponibles">
+    <input type="checkbox" [ngModel]="filtros().soloDisponibles" (ngModelChange)="disponiblesCambiado.emit($event)">
+    Solo disponibles
+  </label>
+  @if (hayFiltros()) {
+    <button type="button" class="btn-secundario btn-sm" (click)="filtrosLimpiados.emit()">✕ Quitar filtros</button>
+  }
+</div>

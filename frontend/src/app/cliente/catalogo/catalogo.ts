@@ -4,6 +4,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 
+import { PanelFiltros } from '../../compartido/panel-filtros/panel-filtros';
+import { RecomendacionesService } from '../../home/recomendaciones.service';
 import { Categoria } from '../../admin/categoria.service';
 import { AuthService } from '../../core/auth.service';
 import { ProductoService } from '../../vendedor/producto.service';
@@ -14,7 +16,6 @@ import {
   FILTROS_VACIOS,
   FiltrosCatalogo,
   ProductoCliente,
-  VALORACIONES,
   filtrosAParametros,
   filtrosDeParametros,
   hayFiltros,
@@ -34,19 +35,18 @@ type CampoPrecio = 'precioMinimo' | 'precioMaximo';
 
 @Component({
   selector: 'app-catalogo',
-  imports: [FormsModule, TarjetaProducto],
+  imports: [FormsModule, PanelFiltros, TarjetaProducto],
   templateUrl: './catalogo.html',
   styleUrl: './catalogo.css',
 })
 export class Catalogo implements OnInit {
+  private readonly recomendaciones = inject(RecomendacionesService);
   private readonly catalogoService = inject(CatalogoService);
   private readonly productoService = inject(ProductoService);
   private readonly favoritos = inject(FavoritosService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-
-  readonly valoraciones = VALORACIONES;
 
   readonly premium = computed(() => this.auth.usuario()?.rol === 'PREMIUM');
 
@@ -82,7 +82,9 @@ export class Catalogo implements OnInit {
   readonly textoResumen = computed(() => {
     const total = this.totalElementos();
     const busqueda = this.filtros().busqueda;
-    return `${total} ${total === 1 ? 'producto' : 'productos'}${busqueda ? ` para «${busqueda}»` : ''}`;
+    const nombre = total === 1 ? 'producto' : 'productos';
+    const filtro = busqueda ? ` para «${busqueda}»` : '';
+    return `${total} ${nombre}${filtro}`;
   });
 
   // Mensaje cuando ningún producto cumple la búsqueda y los filtros
@@ -130,6 +132,10 @@ export class Catalogo implements OnInit {
 
   // Cada búsqueda o filtro nuevo vuelve a la primera página
   buscar(): void {
+    const texto = this.busqueda().trim();
+    if (texto && ['CLIENTE', 'PREMIUM'].includes(this.auth.usuario()?.rol ?? '')) {
+      this.recomendaciones.registrarBusqueda(texto).subscribe({ error: () => { /* No bloquear el catalogo. */ } });
+    }
     this.aplicar({ busqueda: this.busqueda().trim() });
   }
 
@@ -184,7 +190,7 @@ export class Catalogo implements OnInit {
     this.aplicar({ ...FILTROS_VACIOS, busqueda: this.filtros().busqueda });
   }
 
-  // Quita la búsqueda y los filtros: todo el catálogo
+  // Quita la búsqueda y los filtros: el catálogo completo
   verTodo(): void {
     this.busqueda.set('');
     this.aplicar(FILTROS_VACIOS);

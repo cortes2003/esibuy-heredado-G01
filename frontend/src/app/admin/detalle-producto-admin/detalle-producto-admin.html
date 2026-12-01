@@ -9,7 +9,7 @@
     } @else if (producto(); as p) {
       <article class="ficha">
         <div class="foto">
-          <img [src]="urlImagen(p.imagen) || imagenPorDefecto" [alt]="p.imagen ? p.nombre : 'Producto sin foto'"
+          <img [src]="urlImagen(p.imagen) || imagenPorDefecto" [alt]="textoAlternativo(p)"
                [class.sin-imagen]="!p.imagen">
         </div>
 

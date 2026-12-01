@@ -75,7 +75,23 @@ class ServicioSuscripcionTest {
 
     private void tieneTarjeta(String caducidad) {
         when(repositorioMetodoPago.buscarDelCliente(new ObjectId(TARJETA), new ObjectId(ID)))
-                .thenReturn(Optional.of(new MetodoPago(ID, "Ana Lopez", "4242", caducidad, Instant.EPOCH)));
+                .thenReturn(Optional.of(new MetodoPago(TARJETA, ID, "Ana Lopez", "4242", caducidad, Instant.EPOCH, "cifrado-de-prueba")));
+    }
+
+    @Test
+    void cpPag06_premiumAceptaPaypalYBizumPorId() {
+        for (var tipo : java.util.List.of(com.esibuy.esibuy_backend.modelo.TipoMetodoPago.PAYPAL,
+                com.esibuy.esibuy_backend.modelo.TipoMetodoPago.BIZUM)) {
+            existeUsuarioCon(Rol.CLIENTE);
+            var metodo = MetodoPago.contacto(TARJETA, ID, tipo, "cifrado", "contacto oculto", Instant.EPOCH);
+            when(repositorioMetodoPago.buscarDelCliente(new ObjectId(TARJETA), new ObjectId(ID)))
+                    .thenReturn(Optional.of(metodo));
+            when(repositorioUsuario.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
+            when(repositorioPago.save(any(PagoSuscripcion.class))).thenAnswer(i -> i.getArgument(0));
+            var resultado = servicio.pasarAPremium(ID, TARJETA);
+            assertThat(resultado.pago().getIdMetodoPago()).isEqualTo(TARJETA);
+            assertThat(resultado.pago().getTipo()).isEqualTo(tipo);
+        }
     }
 
     @Test
@@ -89,8 +105,20 @@ class ServicioSuscripcionTest {
 
         assertThat(resultado.usuario().getRoles()).containsExactly(Rol.PREMIUM);
         assertThat(resultado.pago().getUltimosDigitos()).isEqualTo("4242");
+        assertThat(resultado.pago().getIdMetodoPago()).isEqualTo(TARJETA);
         assertThat(resultado.pago().getImporte()).isEqualTo(PRECIO);
         assertThat(resultado.pago().getConcepto()).isEqualTo(PagoSuscripcion.CONCEPTO_PREMIUM);
+    }
+
+    @Test
+    void cpTar14_premiumRechazaTarjetaHeredada() {
+        existeUsuarioCon(Rol.CLIENTE);
+        when(repositorioMetodoPago.buscarDelCliente(new ObjectId(TARJETA), new ObjectId(ID)))
+                .thenReturn(Optional.of(new MetodoPago(ID, "Prueba", "4242", "12/99", Instant.EPOCH)));
+        assertThatThrownBy(() -> servicio.pasarAPremium(ID, TARJETA))
+                .isInstanceOf(MetodoPagoInvalidoException.class).hasMessageContaining("volver a registrar");
+        verify(repositorioUsuario, never()).save(any());
+        verifyNoInteractions(repositorioPago);
     }
 
     @Test

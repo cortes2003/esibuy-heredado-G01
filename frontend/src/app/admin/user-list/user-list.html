@@ -38,7 +38,7 @@
       <div class="aviso aviso-error" role="alert">{{ error() }}</div>
     }
     @if (exito()) {
-      <div class="aviso aviso-ok" role="status">{{ exito() }}</div>
+      <div class="aviso aviso-ok" aria-live="polite" aria-atomic="true">{{ exito() }}</div>
     }
 
     <div class="card">

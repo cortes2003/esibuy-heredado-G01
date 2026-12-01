@@ -32,10 +32,19 @@ class ConfiguracionCorreoPropiedadesTest {
 
     /** Carga application.properties (y application-prod.properties si se activa el perfil) como lo hace la app. */
     private ApplicationContextRunner arrancar(String... perfiles) {
-        return new ApplicationContextRunner()
+        ApplicationContextRunner runner = new ApplicationContextRunner()
                 .withUserConfiguration(SoloPropiedades.class)
                 .withInitializer(contexto -> contexto.getEnvironment().setActiveProfiles(perfiles))
                 .withInitializer(new ConfigDataApplicationContextInitializer());
+        if (perfiles.length == 0) {
+            runner = runner.withPropertyValues(
+                    "esibuy.correo.host=localhost",
+                    "esibuy.correo.puerto=1025",
+                    "esibuy.correo.tls=NINGUNO",
+                    "esibuy.correo.remitente=no-reply@esibuy.local",
+                    "esibuy.correo.url-base-frontend=http://localhost:43127");
+        }
+        return runner;
     }
 
     private static String[] propiedadesDeProduccion() {

@@ -38,6 +38,14 @@ export class MisPedidos implements OnInit {
   readonly sePuedeConfirmarRecepcion = sePuedeConfirmarRecepcion;
   readonly estrellas = [1, 2, 3, 4, 5];
 
+  readonly justificantes = signal<Record<string, string>>({});
+  verMetodo(id: string): void {
+    this.pedidoService.justificante(id).subscribe({
+      next: j => this.justificantes.update(actual => ({ ...actual, [id]: j.descripcion })),
+      error: () => this.justificantes.update(actual => ({ ...actual, [id]: 'Justificante no disponible para este pedido.' })),
+    });
+  }
+
   readonly historial = signal<HistorialPedidos | null>(null);
   readonly cargando = signal(true);
   readonly error = signal('');

@@ -3,6 +3,7 @@ package com.esibuy.esibuy_backend.servicio;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -23,9 +24,9 @@ import com.esibuy.esibuy_backend.dto.TipoCuenta;
 import com.esibuy.esibuy_backend.excepcion.CodigoError;
 import com.esibuy.esibuy_backend.excepcion.DatosRegistroInvalidosException;
 import com.esibuy.esibuy_backend.excepcion.RegistroNoCompletadoException;
-import com.esibuy.esibuy_backend.excepcion.ServicioNoDisponibleException;
 import com.esibuy.esibuy_backend.modelo.PerfilUsuario;
 import com.esibuy.esibuy_backend.modelo.Rol;
+import com.esibuy.esibuy_backend.modelo.TercerFactor;
 import com.esibuy.esibuy_backend.modelo.Usuario;
 import com.esibuy.esibuy_backend.repositorio.RepositorioCategoria;
 import com.esibuy.esibuy_backend.repositorio.RepositorioUsuario;
@@ -61,12 +62,11 @@ public class ServicioRegistro {
     private static final String CAMPO_EMAIL = "email";
     private static final String CAMPO_TELEFONO = "telefono";
     private static final String CAMPO_AVATAR = "avatar";
-    private static final String CAMPO_CONTRASENA = "contrasena";
-    private static final String CAMPO_REPETIR_CONTRASENA = "repetirContrasena";
     private static final String CAMPO_FECHA_NACIMIENTO = "fechaNacimiento";
     private static final String CAMPO_NOMBRE_COMERCIAL = "nombreComercial";
     private static final String CAMPO_CATEGORIA_PRINCIPAL = "categoriaPrincipalId";
     private static final String CAMPO_CODIGO_DOS_FACTORES = "codigoDosFactores";
+    private static final String CAMPO_CODIGO_TERCER_FACTOR = "codigoTercerFactor";
 
     private static final Logger log = LoggerFactory.getLogger(ServicioRegistro.class);
 
@@ -107,41 +107,62 @@ public class ServicioRegistro {
      */
     public RespuestaRegistroDosFactoresDTO registrarCliente(SolicitudRegistroClienteDTO solicitud,
             PendienteRegistroDosFactores pendiente, ContextoPeticion contexto) {
+        return registrarCliente(solicitud, pendiente, false, contexto);
+    }
+
+    /*
+     * HU-14: en un cliente el 2FA es opcional: sin codigoDosFactores la cuenta nace sin el. Si se envia, vale como siempre.
+     * tercerFactor indica que el codigo enviado al correo ya se ha comprobado (ServicioRegistroTercerFactor): la cuenta nace
+     * con el 3FA activo.
+     */
+    public RespuestaRegistroDosFactoresDTO registrarCliente(SolicitudRegistroClienteDTO solicitud,
+            PendienteRegistroDosFactores pendiente, boolean tercerFactor, ContextoPeticion contexto) {
         DatosComunes datos = DatosComunes.de(solicitud);
         String codigo = Normalizador.texto(solicitud.codigoDosFactores());
 
         ErroresValidacion errores = validarFormatoComun(datos, null);
+        ReglasCampos.validarDni(CAMPO_DNI, datos.dni(), errores);
         ReglasCampos.validarFechaNacimiento(CAMPO_FECHA_NACIMIENTO, solicitud.fechaNacimiento(), hoy(), errores);
-        exigirCodigo(codigo, errores);
         errores.lanzarSiHay();
-        exigirPendienteVigente(datos.email(), pendiente, contexto);
+        if (codigo != null) {
+            exigirPendienteVigente(datos.email(), pendiente, contexto);
+        }
 
         ErroresValidacion erroresExternos = new ErroresValidacion();
-        comprobarDominioEmail(datos.email(), erroresExternos);
+        ValidacionAlta.comprobarDominioEmail(validadorDominioEmail, datos.email(), erroresExternos);
         erroresExternos.lanzarSiHay();
 
         PerfilUsuario perfil = perfilComun(datos, catalogoAvatares::avatarPorDefectoCliente)
                 .fechaNacimiento(solicitud.fechaNacimiento())
                 .build();
-        return crearCuentaConDosFactores(datos, rolDeCliente(solicitud.tipoCuenta()), perfil, pendiente, codigo, contexto);
+        return crearCuentaConFactores(datos, rolDeCliente(solicitud.tipoCuenta()), perfil, pendiente, codigo, tercerFactor,
+                contexto);
     }
 
+    /*
+     * HU-14: en un vendedor el 2FA y el 3FA son obligatorios. El 3FA exige haber comprobado antes el codigo del correo
+     * (tercerFactor = true); sin el, 400 con codigoTercerFactor = OBLIGATORIO y no se crea nada.
+     */
     public RespuestaRegistroDosFactoresDTO registrarVendedor(SolicitudRegistroVendedorDTO solicitud,
-            PendienteRegistroDosFactores pendiente, ContextoPeticion contexto) {
+            PendienteRegistroDosFactores pendiente, boolean tercerFactor, ContextoPeticion contexto) {
         DatosComunes datos = DatosComunes.de(solicitud);
         String nombreComercial = Normalizador.nombreComercial(solicitud.nombreComercial());
         String categoriaId = Normalizador.texto(solicitud.categoriaPrincipalId());
         String codigo = Normalizador.texto(solicitud.codigoDosFactores());
 
         ErroresValidacion errores = validarFormatoComun(datos, nombreComercial);
+        ReglasCampos.validarDniOCif(CAMPO_DNI, datos.dni(), errores);
         ReglasCampos.validarTextoObligatorio(CAMPO_NOMBRE_COMERCIAL, nombreComercial, LONGITUD_MAXIMA_CAMPO_TEXTO, errores);
         ReglasCampos.validarCategoriaPrincipal(CAMPO_CATEGORIA_PRINCIPAL, categoriaId, errores);
         exigirCodigo(codigo, errores);
+        if (!tercerFactor) {
+            errores.anadir(CAMPO_CODIGO_TERCER_FACTOR, CodigoError.OBLIGATORIO);
+        }
         errores.lanzarSiHay();
         exigirPendienteVigente(datos.email(), pendiente, contexto);
 
         ErroresValidacion erroresExternos = new ErroresValidacion();
-        comprobarDominioEmail(datos.email(), erroresExternos);
+        ValidacionAlta.comprobarDominioEmail(validadorDominioEmail, datos.email(), erroresExternos);
         if (repositorioUsuario.existePorNombreComercial(Normalizador.claveNombreComercial(nombreComercial))) {
             erroresExternos.anadir(CAMPO_NOMBRE_COMERCIAL, CodigoError.NOMBRE_COMERCIAL_DUPLICADO);
         }
@@ -154,7 +175,7 @@ public class ServicioRegistro {
                 .nombreComercial(nombreComercial)
                 .categoriaPrincipalId(categoriaId)
                 .build();
-        return crearCuentaConDosFactores(datos, Rol.VENDEDOR, perfil, pendiente, codigo, contexto);
+        return crearCuentaConFactores(datos, Rol.VENDEDOR, perfil, pendiente, codigo, true, contexto);
     }
 
     private static void exigirCodigo(String codigo, ErroresValidacion errores) {
@@ -182,37 +203,15 @@ public class ServicioRegistro {
         ReglasCampos.validarTextoObligatorio(CAMPO_NOMBRE, datos.nombre(), LONGITUD_MAXIMA_CAMPO_TEXTO, errores);
         ReglasCampos.validarTextoObligatorio(CAMPO_APELLIDOS, datos.apellidos(), LONGITUD_MAXIMA_CAMPO_TEXTO,
                 errores);
-        ReglasCampos.validarTextoObligatorio(CAMPO_DNI, datos.dni(), LONGITUD_MAXIMA_CAMPO_TEXTO, errores);
         ReglasCampos.validarEmail(CAMPO_EMAIL, datos.email(), errores);
         ReglasCampos.validarTelefono(CAMPO_TELEFONO, datos.telefono(), errores);
         if (datos.avatar() != null && !catalogoAvatares.esAvatarValido(datos.avatar())) {
             errores.anadir(CAMPO_AVATAR, CodigoError.AVATAR_NO_PERMITIDO);
         }
-        validarContrasena(datos, nombreComercial, errores);
+        ValidacionAlta.validarContrasena(validadorContrasena,
+                new DatosPersonalesContrasena(datos.nombre(), datos.apellidos(), datos.email(), nombreComercial),
+                datos.contrasena(), datos.repetirContrasena(), errores);
         return errores;
-    }
-
-    private void validarContrasena(DatosComunes datos, String nombreComercial, ErroresValidacion errores) {
-        DatosPersonalesContrasena datosPersonales =
-                new DatosPersonalesContrasena(datos.nombre(), datos.apellidos(), datos.email(), nombreComercial);
-        errores.anadirTodos(CAMPO_CONTRASENA, validadorContrasena.validar(datos.contrasena(), datosPersonales));
-        // Comparacion exacta (tras NFC): una diferencia solo de mayusculas tambien cuenta (CP-PWD-14)
-        if (datos.contrasena() != null && !datos.contrasena().equals(datos.repetirContrasena())) {
-            errores.anadir(CAMPO_REPETIR_CONTRASENA, CodigoError.CONTRASENAS_NO_COINCIDEN);
-        }
-    }
-
-    /** Si el servicio de dominios falla, se aborta el registro con un error controlado (CP-REG-25). */
-    private void comprobarDominioEmail(String email, ErroresValidacion errores) {
-        boolean dominioValido;
-        try {
-            dominioValido = validadorDominioEmail.tieneDominioValido(email);
-        } catch (RuntimeException e) {
-            throw new ServicioNoDisponibleException(e);
-        }
-        if (!dominioValido) {
-            errores.anadir(CAMPO_EMAIL, CodigoError.DOMINIO_EMAIL_INEXISTENTE);
-        }
     }
 
     // ------------------------------------------------------------------ creacion de la cuenta
@@ -221,27 +220,32 @@ public class ServicioRegistro {
      * Cuenta con el 2FA activo, guardada de una vez. El id se asigna antes de guardar porque el secreto se cifra con el: asi la
      * cuenta nunca existe sin 2FA a medio crear. Se usa insert para que un id nunca sobrescriba un documento.
      */
-    private RespuestaRegistroDosFactoresDTO crearCuentaConDosFactores(DatosComunes datos, Rol rol, PerfilUsuario perfil,
-            PendienteRegistroDosFactores pendiente, String codigo, ContextoPeticion contexto) {
-        AltaDosFactores.Verificado verificado;
-        try {
-            verificado = altaDosFactores.verificar(pendiente, codigo);
-        } catch (DatosRegistroInvalidosException e) {
-            auditoria.registrarRegistroDosFactoresFallido(contexto, datos.email(), MotivoFalloDosFactores.CODIGO_INCORRECTO);
-            throw e;
+    private RespuestaRegistroDosFactoresDTO crearCuentaConFactores(DatosComunes datos, Rol rol, PerfilUsuario perfil,
+            PendienteRegistroDosFactores pendiente, String codigo, boolean tercerFactor, ContextoPeticion contexto) {
+        // Sin codigo (solo un cliente) la cuenta nace sin 2FA
+        AltaDosFactores.Verificado verificado = null;
+        if (codigo != null) {
+            try {
+                verificado = altaDosFactores.verificar(pendiente, codigo);
+            } catch (DatosRegistroInvalidosException e) {
+                auditoria.registrarRegistroDosFactoresFallido(contexto, datos.email(), MotivoFalloDosFactores.CODIGO_INCORRECTO);
+                throw e;
+            }
         }
         if (repositorioUsuario.existePorEmail(datos.email())) {
             log.info("Registro rechazado: el email ya pertenece a una cuenta");
             throw new RegistroNoCompletadoException();
         }
         String id = new ObjectId().toHexString();
-        AltaDosFactores.DosFactoresNuevos nuevos = altaDosFactores.crear(verificado, id);
+        AltaDosFactores.DosFactoresNuevos nuevos = verificado == null ? null : altaDosFactores.crear(verificado, id);
+        TercerFactor tercero = tercerFactor ? TercerFactor.activo(reloj.instant()) : null;
         String hash = codificadorContrasena.encode(datos.contrasena());
-        Usuario guardado = guardar(new Usuario(id, datos.email(), hash, rol, perfil, nuevos.dosFactores()));
-        log.info("Cuenta creada con 2FA: id={}, rol={}", guardado.getId(), rol);
+        Usuario guardado = guardar(new Usuario(id, datos.email(), hash, rol, perfil,
+                nuevos == null ? null : nuevos.dosFactores(), tercero));
+        log.info("Cuenta creada: id={}, rol={}, 2FA={}, 3FA={}", guardado.getId(), rol, nuevos != null, tercerFactor);
         auditoria.registrarRegistroDosFactoresCompletado(contexto, datos.email(), guardado.getId());
         return new RespuestaRegistroDosFactoresDTO(guardado.getId(), guardado.getEmail(), perfil.getNombre(),
-                MENSAJE_REGISTRO_CORRECTO, nuevos.codigosRecuperacion());
+                MENSAJE_REGISTRO_CORRECTO, nuevos == null ? List.of() : nuevos.codigosRecuperacion());
     }
 
     /** Un registro simultaneo con el mismo email puede ganar la carrera a la comprobacion previa (CP-REG-41). */

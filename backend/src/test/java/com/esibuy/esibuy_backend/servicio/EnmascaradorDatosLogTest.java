@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  *
  * Reglas que fijan estas pruebas:
  *  - correo(): conserva el primer carácter de la parte local y el primero del dominio, y de este último solo la
- *    terminación (.es, .com) si es puramente alfabética; todo lo demás se sustituye por ***. Lo que no es un correo
+ *    terminación (.es, .com) si es puramente alfabética; lo demás se sustituye por ***. Lo que no es un correo
  *    se reduce a su primer carácter más ***. Nunca sale un carácter de control.
  *  - texto(): para datos no secretos pero controlados por el cliente (user agent, IP); sustituye por _ cada carácter
  *    de control o separador de línea, de modo que no se pueda falsificar una línea de log.

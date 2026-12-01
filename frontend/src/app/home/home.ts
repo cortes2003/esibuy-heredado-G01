@@ -1,18 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { VentanaInfoService } from '../compartido/ventana-info/ventana-info.service';
 import { HomeApiService } from './home-api.service';
+import { Recomendaciones } from './recomendaciones/recomendaciones';
+import { AuthService } from '../core/auth.service';
 import { HomeInfo } from './home-info';
 
 // Página Home: el contenido se mueve aquí para poder enrutar login y registro.
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [RouterLink, Recomendaciones],
   templateUrl: './home.html',
   styleUrl: './home.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Home {
+  readonly auth = inject(AuthService);
+  readonly esCliente = computed(() => ['CLIENTE', 'PREMIUM'].includes(this.auth.usuario()?.rol ?? ''));
   private readonly homeApi = inject(HomeApiService);
   private readonly ventanas = inject(VentanaInfoService);
 

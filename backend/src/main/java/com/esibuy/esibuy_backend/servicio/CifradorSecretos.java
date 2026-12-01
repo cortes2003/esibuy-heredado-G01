@@ -33,7 +33,7 @@ public final class CifradorSecretos {
     private static final int LONGITUD_IV_BYTES = 12;
     private static final int LONGITUD_ETIQUETA_BITS = 128;
     private static final int LONGITUD_ETIQUETA_BYTES = LONGITUD_ETIQUETA_BITS / 8;
-    private static final Pattern VERSION = Pattern.compile("^[0-9]{1,9}$");
+    private static final Pattern VERSION = Pattern.compile("^\\d{1,9}$");
     private static final String MENSAJE_ILEGIBLE = "No se pudo descifrar el secreto";
 
     private final Map<Integer, SecretKeySpec> claves;

@@ -73,6 +73,10 @@ export const routes: Routes = [
     path: 'admin',
     canActivate: [rolGuard('ADMIN')],
     children: [
+      {
+        path: 'estadisticas',
+        loadComponent: () => import('./admin/estadisticas/estadisticas-admin').then((m) => m.EstadisticasAdmin),
+      },
       { path: 'usuarios', component: UserList },
       { path: 'administradores/nuevo', component: DarAltaAdmin },
       { path: 'categorias', component: VerCategorias },
@@ -93,6 +97,24 @@ export const routes: Routes = [
       { path: 'productos/:id', component: DetalleProducto },
       // Ver pedidos recibidos: los pedidos de los productos del vendedor y el detalle de cada uno
       { path: 'pedidos', component: PedidosRecibidos },
+      {
+        path: 'estadisticas',
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./vendedor/estadisticas/selector-estadisticas').then((m) => m.SelectorEstadisticas),
+          },
+          {
+            path: 'productos-vendidos',
+            loadComponent: () => import('./vendedor/estadisticas/estadisticas-vendedor').then((m) => m.EstadisticasVendedor),
+          },
+          {
+            path: 'valoraciones',
+            loadComponent: () => import('./vendedor/estadisticas/estadisticas-valoraciones').then((m) => m.EstadisticasValoraciones),
+          },
+        ],
+      },
       { path: 'pedidos/:id', component: DetallePedidoRecibido },
     ],
   },

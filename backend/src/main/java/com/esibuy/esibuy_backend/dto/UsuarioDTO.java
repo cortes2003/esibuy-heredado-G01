@@ -17,7 +17,7 @@ public record UsuarioDTO(String id, String email, String nombre, String apellido
     public static UsuarioDTO desde(Usuario usuario) {
         PerfilUsuario perfil = usuario.getPerfil();
         return new UsuarioDTO(usuario.getId(), usuario.getEmail(), perfil.getNombre(), perfil.getApellidos(),
-                perfil.getDni(), perfil.getTelefono(), perfil.getNombreComercial(), perfil.getCategoriaPrincipalId(),
+                DniProtegido.enmascarar(perfil.getDni()), perfil.getTelefono(), perfil.getNombreComercial(), perfil.getCategoriaPrincipalId(),
                 perfil.getFechaNacimiento(), perfil.getSede(), perfil.getAvatarUrl(), perfil.getFechaIncorporacion(),
                 usuario.getRoles(), usuario.getEstado());
     }

@@ -63,7 +63,8 @@ public class ServicioCatalogo {
     public PaginaDTO<ProductoClienteDTO> buscar(FiltroCatalogoCliente filtro, int pagina, boolean clientePremium) {
         filtro.validar();
         FiltroCatalogo porCategoria = new FiltroCatalogo(null, filtro.idCategoria(), null, null, null);
-        Map<String, Puntuacion> puntuaciones = puntuacionesPorProducto(repositorioValoracion.findAll());
+        Map<String, Puntuacion> puntuaciones = filtro.valoracionMinima() == null
+                ? new HashMap<>() : puntuacionesPorProducto(repositorioValoracion.findAll());
         // El id de MongoDB empieza por la fecha de creacion: ordenado al reves, los mas nuevos primero
         List<Producto> activos = repositorioProducto.buscarActivos();
         Map<String, String> tiendas = nombresDeTiendas(activos);
@@ -82,6 +83,12 @@ public class ServicioCatalogo {
         long desde = (long) numeroPagina * TAMANO_PAGINA;
         List<Producto> dePagina = encontrados.stream().skip(desde).limit(TAMANO_PAGINA).toList();
 
+        // HU-16: sin filtro por estrellas solo hacen falta las valoraciones de esta pagina.
+        if (filtro.valoracionMinima() == null && !dePagina.isEmpty()) {
+            puntuaciones.putAll(puntuacionesPorProducto(repositorioValoracion.buscarPorProductos(
+                    dePagina.stream().map(p -> new ObjectId(p.getId())).toList())));
+        }
+
         Map<String, String> imagenes = imagenesDe(dePagina);
         Map<String, String> nombresCategorias = nombresDeCategorias(dePagina);
         List<ProductoClienteDTO> contenido = dePagina.stream()
@@ -94,17 +101,28 @@ public class ServicioCatalogo {
     }
 
     public List<ProductoClienteDTO> productosActivos(List<String> idsProductos, boolean clientePremium) {
+        return proyectarProductos(idsProductos, clientePremium, false);
+    }
+
+    public List<ProductoClienteDTO> productosParaRecomendaciones(List<String> idsProductos, boolean clientePremium) {
+        return proyectarProductos(idsProductos, clientePremium, true);
+    }
+
+    private List<ProductoClienteDTO> proyectarProductos(List<String> idsProductos, boolean clientePremium, boolean recomendaciones) {
         if (idsProductos.isEmpty()) {
             return List.of();
         }
         Map<String, Producto> porId = repositorioProducto.findAllById(idsProductos).stream()
                 .filter(producto -> Boolean.TRUE.equals(producto.getVisible()))
+                .filter(producto -> !recomendaciones || clientePremium || !Boolean.TRUE.equals(producto.getSoloPremium()))
                 .collect(Collectors.toMap(Producto::getId, producto -> producto));
         List<Producto> productos = idsProductos.stream().map(porId::get).filter(Objects::nonNull).toList();
         Map<String, String> imagenes = productos.stream().filter(producto -> producto.getImagen() != null)
                 .collect(Collectors.toMap(Producto::getId, Producto::getImagen));
         Map<String, String> nombresCategorias = nombresDeCategorias(productos);
-        Map<String, Puntuacion> puntuaciones = puntuacionesPorProducto(repositorioValoracion.findAll());
+        Map<String, Puntuacion> puntuaciones = puntuacionesPorProducto(recomendaciones
+                ? repositorioValoracion.buscarPorProductos(idsProductos.stream().map(ObjectId::new).toList())
+                : repositorioValoracion.findAll());
         Map<String, String> tiendas = nombresDeTiendas(productos);
         return productos.stream()
                 .map(producto -> aDTO(producto, imagenes, nombresCategorias, clientePremium,
@@ -141,7 +159,7 @@ public class ServicioCatalogo {
                 .collect(Collectors.toMap(Producto::getId, Producto::getImagen));
     }
 
-    // Nombre comercial de cada vendedor, con una sola consulta para todos
+    // Nombre comercial de cada vendedor, con una sola consulta conjunta
     private Map<String, String> nombresDeTiendas(List<Producto> productos) {
         Set<String> ids = productos.stream().map(Producto::getIdVendedor).filter(Objects::nonNull)
                 .collect(Collectors.toSet());

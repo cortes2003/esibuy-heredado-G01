@@ -29,13 +29,13 @@ import jakarta.servlet.http.HttpSession;
 
 /*
  * Segundo factor (TOTP) de la cuenta de la sesion: consultar el estado, activarlo y regenerar los codigos de
- * recuperacion. Cuelga de /api/2fa y no de /api/auth: todo POST de /api/auth es publico y estas operaciones exigen sesion
+ * recuperacion. Cuelga de /api/2fa y no de /api/auth: cualquier POST de /api/auth es publico y estas operaciones exigen sesion
  * (401 sin ella) y token CSRF. La cuenta es siempre la de la sesion (el principal es su id): nunca se recibe por parametro,
  * asi que nadie puede tocar el 2FA de otro. Los errores los traduce {@link ManejadorExcepciones}. Tests:
  * ControladorDosFactoresTest.
  *
- * <p>Una vez activado, el 2FA queda fijo: no hay endpoint para desactivarlo ni restablecerlo (decision del PO para el
- * prototipo).
+ * <p>Desactivar (HU-14, POST /api/2fa/desactivar) solo es posible para CLIENTE y PREMIUM, con la contrasena y un codigo vigente: el
+ * 2FA es obligatorio para ADMIN y VENDEDOR (409). Antes de la HU-14 el 2FA quedaba fijo una vez activado.
  *
  * <p>Tras activar o regenerar con exito, la sesion se renueva: se invalida la actual y se crea otra con el mismo
  * usuario (nuevo identificador). El servicio ya ha marcado las credenciales como cambiadas, asi que las demas sesiones de la
@@ -91,6 +91,16 @@ public class ControladorDosFactores {
                 solicitud.contrasena(), solicitud.codigo(), contextoDe(peticion));
         renovarSesion(peticion);
         return ResponseEntity.ok(respuesta);
+    }
+
+    // HU-14: solo CLIENTE y PREMIUM (409 para ADMIN y VENDEDOR, lo comprueba el servicio). Contrasena y codigo vigente.
+    @PostMapping(path = "/desactivar", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> desactivar(@RequestBody SolicitudVerificacionDosFactoresDTO solicitud,
+                                           Authentication autenticacion, HttpServletRequest peticion) {
+        rechazarDatosEnLaUrl(peticion);
+        servicio.desactivar(autenticacion.getName(), solicitud.contrasena(), solicitud.codigo(), contextoDe(peticion));
+        renovarSesion(peticion);
+        return ResponseEntity.noContent().build();
     }
 
     // Una contrasena o un codigo en la URL acabarian en logs y en el historial: se rechaza aunque el cuerpo sea valido

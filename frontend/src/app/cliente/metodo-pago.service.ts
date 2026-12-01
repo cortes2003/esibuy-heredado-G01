@@ -4,19 +4,27 @@ import { Observable } from 'rxjs';
 
 import { API_URL } from '../core/api';
 
+export type TipoMetodoPago = 'TARJETA' | 'PAYPAL' | 'BIZUM';
+
 export interface MetodoPago {
+  tipo?: TipoMetodoPago;
+  descripcion?: string;
   id: string;
   titular: string;
   ultimosDigitos: string;
   caducidad: string; // MM/AA
+  pendienteRegistro: boolean;
 }
 
-// Lo que se envía al añadir. El número y el CVV no se guardan en el servidor (solo los 4 últimos dígitos).
+// Entrada transitoria: el backend cifra el número y nunca almacena el CVV.
 export interface NuevoMetodoPago {
-  titular: string;
-  numeroTarjeta: string;
-  caducidad: string;
-  cvv: string;
+  tipo?: TipoMetodoPago;
+  correo?: string;
+  telefono?: string;
+  titular?: string;
+  numeroTarjeta?: string;
+  caducidad?: string;
+  cvv?: string;
 }
 
 // Métodos de pago del cliente (HU-24.x). El token CSRF y la cookie de sesión los añade apiInterceptor.

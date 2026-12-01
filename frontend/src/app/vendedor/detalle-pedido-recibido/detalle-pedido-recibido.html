@@ -82,7 +82,7 @@
               <p class="muted sin-cambios">{{ textoSinMasCambios(p.estado) }}</p>
             }
             @if (exitoEstado()) {
-              <div class="aviso aviso-ok" role="status">{{ exitoEstado() }}</div>
+              <div class="aviso aviso-ok" aria-live="polite" aria-atomic="true">{{ exitoEstado() }}</div>
             }
             @if (errorEstado()) {
               <div class="aviso aviso-error" role="alert">{{ errorEstado() }}</div>

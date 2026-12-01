@@ -1,0 +1,4 @@
+AT,MU,SEC,SUC,ubicacion_observada,prueba_propuesta,estado_evidencia
+AT-01,MU-01,SEC-01,SUC-01,backend/src/main/java/com/esibuy/esibuy_backend/servicio/ServicioSeguimientoPedido.java:49-55,Test MockMvc: cliente B pide seguimiento de pedido de A -> 404,OBSERVADO EN CODIGO (filtro); controlador NO VERIFICADO
+AT-02,MU-02,SEC-02,SUC-02,backend/src/main/java/com/esibuy/esibuy_backend/servicio/LimitadorIntentosLogin.java:24-25,Test: 6 intentos fallidos en 5 min -> bloqueo y auditoria,OBSERVADO EN CODIGO (limitador); parametros de produccion NO VERIFICADO
+AT-03,MU-03,SEC-03,SUC-03,backend/src/main/java/com/esibuy/esibuy_backend/servicio/ServicioPedidoVendedor.java:167-173,Test: vendedor V2 cambia estado de pedido de V1 -> 404 y estado sin cambios,OBSERVADO EN CODIGO (filtro); transiciones de estado NO VERIFICADO

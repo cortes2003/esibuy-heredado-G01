@@ -29,7 +29,7 @@
         </header>
 
         @if (exito()) {
-          <div class="aviso aviso-ok" role="status">{{ exito() }}</div>
+          <div class="aviso aviso-ok" aria-live="polite" aria-atomic="true">{{ exito() }}</div>
         }
         @if (errorAccion()) {
           <div class="aviso aviso-error" role="alert">{{ errorAccion() }}</div>
@@ -40,7 +40,7 @@
           <div class="ficha-principal">
             <!-- Sin foto se muestra la imagen por defecto -->
             <img class="imagen" [src]="urlImagen(p.imagen) || imagenPorDefecto"
-                 [alt]="p.imagen ? p.nombre : 'Producto sin imagen'">
+                 [alt]="textoAlternativo(p)">
 
             <div class="ficha-info">
               <dl class="datos">
@@ -88,7 +88,8 @@
                   <dd class="con-insignia">
                     <!-- Solo premium: la misma estrella dorada con una P que en Mi catálogo -->
                     @if (p.soloPremium) {
-                      <span class="insignia-premium" title="Premium" role="img" aria-label="Premium">
+                      <span class="insignia-premium" title="Premium">
+                        <span class="solo-lectores">Premium</span>
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z" />
                           <text x="12" y="15.2" text-anchor="middle">P</text>
@@ -107,7 +108,7 @@
             </div>
           </div>
 
-          <!-- Debajo, a todo el ancho, solo la gestión de stock -->
+          <!-- Debajo, a lo ancho, solo la gestión de stock -->
           <section class="gestion-stock" aria-labelledby="titulo-stock">
             <h2 id="titulo-stock" class="seccion">Gestionar stock</h2>
             <p class="muted ayuda-stock">
@@ -133,7 +134,7 @@
               </button>
             </div>
             @if (exitoStock()) {
-              <div class="aviso aviso-ok" role="status">{{ exitoStock() }}</div>
+              <div class="aviso aviso-ok" aria-live="polite" aria-atomic="true">{{ exitoStock() }}</div>
             }
             @if (errorStock()) {
               <div class="aviso aviso-error" role="alert">{{ errorStock() }}</div>

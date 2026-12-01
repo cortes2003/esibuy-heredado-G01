@@ -194,4 +194,26 @@ class ServicioDireccionTest {
         assertThatThrownBy(() -> servicio.paraPedido(USUARIO, DIRECCION))
                 .isInstanceOf(RecursoNoEncontradoException.class);
     }
+
+    // ---------- HU-15 T15.1: el servicio valida los campos antes de guardar (CP-DIR-09, CP-DIR-10) ----------
+
+    @Test
+    void CP_DIR_09_crear_conCalleSoloNumeros_lanzaDatosInvalidosYNoGuarda() {
+        var invalida = new SolicitudDireccionDTO("Ana Lopez", "223", "5", null, "13001", "Ciudad Real",
+                "Ciudad Real", false);
+
+        assertThatThrownBy(() -> servicio.crear(USUARIO, invalida))
+                .isInstanceOf(com.esibuy.esibuy_backend.excepcion.DatosDireccionInvalidosException.class);
+        verify(repositorio, never()).save(any());
+    }
+
+    @Test
+    void CP_DIR_10_modificar_conCiudadSoloNumeros_lanzaDatosInvalidosYNoGuarda() {
+        var invalida = new SolicitudDireccionDTO("Ana Lopez", "Calle Mayor", "5", null, "13001", "232333",
+                "Ciudad Real", false);
+
+        assertThatThrownBy(() -> servicio.modificar(USUARIO, DIRECCION, invalida))
+                .isInstanceOf(com.esibuy.esibuy_backend.excepcion.DatosDireccionInvalidosException.class);
+        verify(repositorio, never()).save(any());
+    }
 }

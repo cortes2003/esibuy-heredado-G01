@@ -44,17 +44,20 @@ public class ServicioPago {
     public ResultadoPagoDTO pagar(String idCliente, boolean premium, PagarDTO datos) {
         // 1. La tarjeta se comprueba ANTES de crear el pedido: si no vale, no se toca nada
         MetodoPago tarjeta = tarjetaDelCliente(idCliente, datos == null ? null : datos.idMetodoPago());
-        if (estaCaducada(tarjeta.getCaducidad())) {
+        if (tarjeta.isPendienteRegistro()) {
+            throw new MetodoPagoInvalidoException("Debes volver a registrar esta tarjeta antes de pagar");
+        }
+        if (tarjeta.getTipo() == com.esibuy.esibuy_backend.modelo.TipoMetodoPago.TARJETA && estaCaducada(tarjeta.getCaducidad())) {
             throw new MetodoPagoInvalidoException("La tarjeta esta caducada. Elige otra");
         }
         // 2. El pedido lo crea ServicioPedido: valida la direccion, calcula el total y vacia el carrito
-            PedidoDTO pedido = servicioPedido.realizar(idCliente, premium, datos.direccionEnvio(), datos.idVendedor());
+        PedidoDTO pedido = servicioPedido.realizar(idCliente, premium, datos.direccionEnvio(), datos.idVendedor());
         // 3. Justificante del pago
-        repositorioPago.save(new Pago(pedido.id(), idCliente, tarjeta.getUltimosDigitos(), pedido.precioTotal(),
+        repositorioPago.save(new Pago(pedido.id(), idCliente, tarjeta, pedido.precioTotal(),
                 reloj.instant()));
         log.info("Pago realizado: cliente={} pedido={} importe={} ultimosDigitos={}", idCliente, pedido.id(),
                 pedido.precioTotal(), tarjeta.getUltimosDigitos());
-        return new ResultadoPagoDTO(pedido, tarjeta.getUltimosDigitos());
+        return new ResultadoPagoDTO(pedido, tarjeta.getUltimosDigitos(), tarjeta.getId(), tarjeta.getTipo(), tarjeta.getDescripcion());
     }
 
     // Solo una tarjeta del propio cliente: la de otro se trata igual que una que no existe (404)

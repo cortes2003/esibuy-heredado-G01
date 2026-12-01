@@ -45,7 +45,10 @@ const SIN_CARACTERES_PELIGROSOS = 'No uses los caracteres < > { } $.';
 const MENSAJES_POR_CAMPO: Record<string, Record<string, string>> = {
   nombre: { FORMATO_INVALIDO: SIN_CARACTERES_PELIGROSOS },
   apellidos: { FORMATO_INVALIDO: SIN_CARACTERES_PELIGROSOS },
-  dni: { FORMATO_INVALIDO: SIN_CARACTERES_PELIGROSOS },
+  dni: {
+  FORMATO_INVALIDO:
+    'Introduce un DNI válido: 8 números y una letra.',
+},
   nombreComercial: { FORMATO_INVALIDO: SIN_CARACTERES_PELIGROSOS },
   email: {
     FORMATO_INVALIDO: 'Introduce un correo válido, como nombre@correo.es.',
@@ -53,6 +56,11 @@ const MENSAJES_POR_CAMPO: Record<string, Record<string, string>> = {
   },
   fechaNacimiento: { FORMATO_INVALIDO: 'Introduce una fecha válida.' },
   categoriaPrincipalId: { FORMATO_INVALIDO: 'Elige una categoría de la lista.' },
+  // Código que llegó al correo (3FA, HU-14)
+  codigoTercerFactor: {
+    CODIGO_INCORRECTO: 'El código no es correcto. Revisa el último correo que te hemos enviado.',
+    ACTIVACION_NO_VIGENTE: 'El código ha caducado o se han agotado los intentos. Vuelve atrás y pide uno nuevo.',
+  },
 };
 
 const MENSAJE_DESCONOCIDO = 'El valor introducido no es válido.';

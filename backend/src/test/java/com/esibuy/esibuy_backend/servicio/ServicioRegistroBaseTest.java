@@ -136,7 +136,7 @@ abstract class ServicioRegistroBaseTest {
     }
 
     protected RespuestaRegistroDosFactoresDTO registrarVendedor(ServicioRegistro destino, SolicitudRegistroVendedorDTO solicitud) {
-        return destino.registrarVendedor(solicitud, pendienteDe(solicitud.email()), CONTEXTO);
+        return destino.registrarVendedor(solicitud, pendienteDe(solicitud.email()), true, CONTEXTO);
     }
 
     private static PendienteRegistroDosFactores pendienteDe(String email) {

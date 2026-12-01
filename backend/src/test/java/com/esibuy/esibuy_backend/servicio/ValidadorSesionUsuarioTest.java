@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.esibuy.esibuy_backend.modelo.EstadoUsuario;
 import com.esibuy.esibuy_backend.modelo.PerfilUsuario;
 import com.esibuy.esibuy_backend.modelo.Rol;
 import com.esibuy.esibuy_backend.modelo.Usuario;
@@ -63,6 +64,9 @@ class ValidadorSesionUsuarioTest {
                 PerfilUsuario.builder().nombre("Ana").build());
         ReflectionTestUtils.setField(usuario, "id", ID);
         ReflectionTestUtils.setField(usuario, "contrasenaCambiadaEn", cambio);
+        // Un usuario nuevo nace DESACTIVADO; estas pruebas hablan de una cuenta ya activa (el estado lo prueba
+        // ValidadorSesionUsuarioEstadoTest)
+        usuario.cambiarEstado(EstadoUsuario.ACTIVO);
         return usuario;
     }
 

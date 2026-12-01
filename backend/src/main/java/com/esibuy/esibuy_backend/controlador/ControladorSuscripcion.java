@@ -49,7 +49,8 @@ public class ControladorSuscripcion {
         ResultadoPremium resultado = servicio.pasarAPremium(autenticacion.getName(), solicitud.idMetodoPago());
         establecedorSesion.actualizar(peticion, resultado.usuario());
         return new RespuestaPremiumDTO(PerfilDTO.desde(resultado.usuario()), resultado.pago().getImporte(),
-                resultado.pago().getUltimosDigitos(), resultado.pago().getFecha());
+                resultado.pago().getUltimosDigitos(), resultado.pago().getFecha(), resultado.pago().getIdMetodoPago(),
+                resultado.pago().getTipo(), resultado.pago().getDescripcion());
     }
 
     // Volver al plan estandar

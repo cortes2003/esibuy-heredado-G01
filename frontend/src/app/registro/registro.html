@@ -2,14 +2,14 @@
 <section class="acceso">
   <div class="tarjeta">
     @if (confirmacion(); as cuenta) {
-      <div class="confirmacion" role="status">
+      <div class="confirmacion" aria-live="polite" aria-atomic="true">
         <span class="confirmacion-icono" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7" />
             <path d="m8 12.4 2.8 2.8L16.2 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </span>
-        <p class="ceja">Cuenta creada</p>
+        <p class="ceja">Cuenta creada pendiente de ser activada por un administrador</p>
         <!-- tabindex -1: al terminar el registro se le da el foco, para que se vea y se lea. -->
         <h2 tabindex="-1">¡Gracias por registrarte, {{ cuenta.nombre }}!</h2>
         <p class="intro">
@@ -32,12 +32,84 @@
           Continuar
         </button>
       </div>
+    } @else if (fase() === 'correo') {
+      <p class="ceja">Crear cuenta · Verifica tu correo</p>
+      <h2>Escribe el código que te hemos enviado</h2>
+      <p class="intro">
+        Te hemos enviado un código de 6 dígitos al correo que has indicado. Caduca a los 10 minutos y solo vale una vez.
+        Sirve para comprobar que el correo es tuyo y se pedirá cada vez que inicies sesión.
+      </p>
+      <form (submit)="finalizar($event)" novalidate>
+        <div class="campo-grupo">
+          <label class="campo">
+            Código recibido por correo
+            <span class="entrada">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M3 6.5 10 11l7-4.5M4 15h12V5H4v10Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+              </svg>
+              <input
+                id="codigoTercerFactor"
+                type="text"
+                [formControl]="codigoCorreo"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                maxlength="7"
+                spellcheck="false"
+                placeholder="123 456"
+                [attr.aria-invalid]="errorCodigoCorreo() ? 'true' : null"
+                [attr.aria-describedby]="errorCodigoCorreo() ? 'error-codigoTercerFactor' : null"
+              />
+            </span>
+          </label>
+          @if (errorCodigoCorreo(); as mensaje) {
+            <div class="errores-campo" id="error-codigoTercerFactor">
+              <p class="error-campo">{{ mensaje }}</p>
+            </div>
+          }
+        </div>
+
+        @if (codigoCorreoReenviado()) {
+          <p class="exito" aria-live="polite" aria-atomic="true">Te hemos enviado un código nuevo. El anterior ya no vale.</p>
+        }
+        @if (errorGeneral(); as error) {
+          <div class="error-general" role="alert">
+            <p>{{ error.texto }}</p>
+            @if (error.referencia) {
+              <p class="referencia">Código de referencia: <code>{{ error.referencia }}</code></p>
+            }
+          </div>
+        }
+
+        <button type="submit" class="btn btn-coral btn-ancho" [disabled]="enviando() || esperaSegundos() > 0">
+          @if (esperaSegundos() > 0) {
+            Espera {{ esperaSegundos() }} s
+          } @else if (enviando()) {
+            Creando cuenta…
+          } @else {
+            Crear cuenta
+          }
+        </button>
+        <button type="button" class="btn btn-ghost btn-ancho" [disabled]="enviando()" (click)="reenviarCodigoCorreo()">
+          No me ha llegado: enviar otro código
+        </button>
+        <button type="button" class="btn btn-ghost btn-ancho" (click)="volverALosDatos()">Volver a mis datos</button>
+      </form>
     } @else if (fase() === 'verificacion') {
       <p class="ceja">Crear cuenta · Paso 2 de 3</p>
       <h2>Activa la verificación en dos pasos</h2>
       <p class="intro">
-        Es obligatoria: además de tu contraseña, te pediremos un código de 6 dígitos que genera una aplicación
-        autenticadora en tu móvil, como Google Authenticator. Una vez creada la cuenta no se podrá cambiar.
+        @if (rol() === 'vendedor') {
+          Es obligatoria para las cuentas de vendedor:
+        } @else {
+          Has elegido activarla:
+        }
+        además de tu contraseña, te pediremos un código de 6 dígitos que genera una aplicación
+        autenticadora en tu móvil, como Google Authenticator.
+        @if (rol() === 'vendedor') {
+          Una vez creada la cuenta no se podrá desactivar.
+        } @else {
+          Podrás desactivarla después desde tu perfil.
+        }
       </p>
       <ol class="pasos-2fa">
         <li>Abre tu aplicación autenticadora (Google Authenticator, Microsoft Authenticator, Authy...).</li>
@@ -101,7 +173,7 @@
       <h2>¿Cómo usarás ESIBuy?</h2>
       <p class="intro">Selecciona un rol. El acceso y las herramientas disponibles dependerán de esta elección.</p>
 
-      <!-- Errores de un campo, todos a la vez. Se enlazan con el campo mediante aria-describedby. -->
+      <!-- Errores de un campo, mostrados a la vez. Se enlazan con el campo mediante aria-describedby. -->
       <ng-template #errorDe let-campo>
         @let mensajes = mensajesError(campo);
         @if (mensajes.length > 0) {
@@ -233,6 +305,7 @@
                   id="dni"
                   type="text"
                   formControlName="dni"
+                  maxlength="9"
                   autocomplete="off"
                   [placeholder]="rol() === 'vendedor' ? '12345678Z o B12345678' : '12345678Z'"
                   [attr.aria-invalid]="ariaInvalid('dni')"
@@ -460,6 +533,26 @@
           <input id="novedades" type="checkbox" formControlName="novedades" />
           Quiero recibir novedades y recomendaciones
         </label>
+
+        <!-- HU-14: factores de autenticación adicionales. Opcionales para clientes, obligatorios para vendedores. -->
+        @if (rol() === 'cliente') {
+          <fieldset class="factores">
+            <legend>Seguridad de la cuenta (opcional)</legend>
+            <label class="check">
+              <input id="activarDosFactores" type="checkbox" formControlName="activarDosFactores" />
+              Activar la verificación en dos pasos con una aplicación autenticadora (recomendado)
+            </label>
+            <label class="check">
+              <input id="activarTercerFactor" type="checkbox" formControlName="activarTercerFactor" />
+              Pedir también un código que te enviaremos al correo en cada inicio de sesión
+            </label>
+          </fieldset>
+        } @else {
+          <p class="aviso-factores" id="aviso-factores-vendedor">
+            Las cuentas de vendedor tienen obligatorias la verificación en dos pasos (aplicación autenticadora) y un código
+            que se envía a tu correo en cada inicio de sesión. Las configurarás al terminar este formulario.
+          </p>
+        }
 
         <!-- Junto al botón, que es donde mira el usuario justo después de enviar. -->
         @if (errorGeneral(); as error) {

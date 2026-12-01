@@ -1,0 +1,149 @@
+﻿<section class="admin-page">
+  <div class="bar">
+    <header class="page-head">
+      <div>
+        <h1>Estadísticas de la plataforma</h1>
+        <p class="sub">Consulta los productos más vendidos, los mejor valorados y los vendedores que destacan en ESIBuy.</p>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="card estado-pantalla">
+        <p class="aviso aviso-error" role="alert">{{ error() }}</p>
+        <button class="btn btn-ghost" type="button" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else if (datos(); as ranking) {
+      <dl class="resumen">
+        <div class="card dato dato-lider ventas">
+          <dt><span class="icono" aria-hidden="true">▥</span> Producto más vendido</dt>
+          @if (ranking.ventas.productosMasVendidos[0]; as lider) {
+            <dd>{{ lider.nombre }}<small>{{ lider.nombreVendedor }}</small>
+              <small>{{ lider.unidadesVendidas | number: '1.0-0' : 'es' }} unidades vendidas</small>
+            </dd>
+          } @else {
+            <dd>{{ opciones[0].vacio }}</dd>
+          }
+        </div>
+        <div class="card dato dato-lider valoraciones">
+          <dt>Producto mejor valorado</dt>
+          @if (ranking.valoraciones.productosMejorValorados[0]; as lider) {
+            <dd>{{ lider.nombre }}
+              <small>{{ lider.media | number: '1.1-2' : 'es' }} / 5
+                <span class="estrellas" aria-hidden="true">★★★★★<span [style.width.%]="20 * lider.media">★★★★★</span></span>
+              </small>
+              <small>{{ lider.numeroValoraciones | number: '1.0-0' : 'es' }} valoraciones</small>
+            </dd>
+          } @else {
+            <dd>{{ opciones[1].vacio }}</dd>
+          }
+        </div>
+        <div class="card dato dato-lider vendedores">
+          <dt><span class="icono" aria-hidden="true">⌂</span> Vendedor mejor valorado</dt>
+          @if (ranking.vendedores.vendedoresMejorValorados[0]; as lider) {
+            <dd>{{ lider.nombre }}<small>{{ lider.media | number: '1.1-2' : 'es' }} / 5</small></dd>
+          } @else {
+            <dd>{{ opciones[2].vacio }}</dd>
+          }
+        </div>
+      </dl>
+
+      <section class="card grafico" aria-labelledby="titulo-grafico">
+        <header class="cabecera-grafico">
+          <h2 id="titulo-grafico">Comparativa de rankings</h2>
+          <fieldset class="selector sin-marco" aria-label="Clasificación del gráfico">
+            @for (opcion of opciones; track opcion.clave) {
+              <button type="button" [attr.aria-pressed]="seleccion() === opcion"
+                (click)="seleccion.set(opcion)">{{ opcion.titulo }}</button>
+            }
+          </fieldset>
+        </header>
+        @if (barras().length) {
+          <p class="sub">{{ minimo() === 0 ? 'Unidades vendidas' : 'Puntuación media de 1 a 5' }}</p>
+          <ul class="barras" [class]="seleccion().clave" [attr.aria-label]="seleccion().titulo">
+            @for (barra of barras(); track barra.id) {
+              <li>
+                <span class="nombre-barra">{{ barra.nombre }}</span>
+                <span class="pista" aria-hidden="true">
+                  <span [style.width.%]="100 * (barra.valor - minimo()) / (maximo() - minimo())"></span>
+                </span>
+                <strong class="valor-barra">{{ barra.valor | number: (minimo() === 0 ? '1.0-0' : '1.1-2') : 'es' }}</strong>
+              </li>
+            }
+          </ul>
+          <div class="eje" aria-hidden="true">
+            <span></span>
+            <div><span>{{ minimo() }}</span><span>{{ maximo() | number: '1.0-0' : 'es' }}</span></div>
+          </div>
+        } @else {
+          <p class="sub" aria-live="polite" aria-atomic="true">{{ seleccion().vacio }}</p>
+        }
+      </section>
+
+      <div class="clasificaciones">
+        <div class="card clasificacion ventas">
+          <table>
+            <caption>Top 10 productos más vendidos</caption>
+            <thead><tr>
+              <th scope="col">Posición</th><th scope="col">Producto</th>
+              <th scope="col">Vendedor</th>
+              <th scope="col">Unidades vendidas</th>
+            </tr></thead>
+            <tbody>
+              @for (fila of ranking.ventas.productosMasVendidos; track fila.idProducto; let posicion = $index) {
+                <tr>
+                  <td>{{ posicion + 1 }}</td><th scope="row">{{ fila.nombre }}</th>
+                  <td>{{ fila.nombreVendedor }}</td>
+                  <td>{{ fila.unidadesVendidas | number: '1.0-0' : 'es' }}</td>
+                </tr>
+              } @empty {
+                <tr><td class="vacio" colspan="4">{{ opciones[0].vacio }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="card clasificacion valoraciones">
+          <table>
+            <caption>Top 10 productos mejor valorados</caption>
+            <thead><tr>
+              <th scope="col">Posición</th><th scope="col">Producto</th>
+              <th scope="col">Media</th>
+              <th scope="col">Valoraciones</th>
+            </tr></thead>
+            <tbody>
+              @for (fila of ranking.valoraciones.productosMejorValorados; track fila.idProducto; let posicion = $index) {
+                <tr>
+                  <td>{{ posicion + 1 }}</td><th scope="row">{{ fila.nombre }}</th>
+                  <td>{{ fila.media | number: '1.1-2' : 'es' }}</td>
+                  <td>{{ fila.numeroValoraciones | number: '1.0-0' : 'es' }}</td>
+                </tr>
+              } @empty {
+                <tr><td class="vacio" colspan="4">{{ opciones[1].vacio }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="card clasificacion vendedores">
+          <table>
+            <caption>Top 10 vendedores mejor valorados</caption>
+            <thead><tr>
+              <th scope="col">Posición</th><th scope="col">Vendedor</th>
+              <th scope="col">Media de sus productos</th>
+            </tr></thead>
+            <tbody>
+              @for (fila of ranking.vendedores.vendedoresMejorValorados; track fila.idVendedor; let posicion = $index) {
+                <tr>
+                  <td>{{ posicion + 1 }}</td><th scope="row">{{ fila.nombre }}</th>
+                  <td>{{ fila.media | number: '1.1-2' : 'es' }}</td>
+                </tr>
+              } @empty {
+                <tr><td class="vacio" colspan="3">{{ opciones[2].vacio }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    } @else {
+      <p class="card estado-pantalla" aria-live="polite" aria-atomic="true">Cargando estadísticas…</p>
+    }
+  </div>
+</section>

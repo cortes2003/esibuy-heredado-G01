@@ -8,7 +8,7 @@
     </div>
 
     @if (!s.disponible) {
-      <p class="aviso aviso-info" role="status">{{ textoSinSeguimiento(s) }}</p>
+      <p class="aviso aviso-info" aria-live="polite" aria-atomic="true">{{ textoSinSeguimiento(s) }}</p>
     } @else {
       @if (s.fechaEntrega) {
         <p class="entrega">Entregado el <strong>{{ formatearMomento(s.fechaEntrega) }}</strong></p>

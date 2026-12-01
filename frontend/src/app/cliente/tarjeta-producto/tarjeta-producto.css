@@ -21,11 +21,6 @@
   z-index: 2;
 }
 
-/* Hueco para que los óvalos no queden debajo del ⋯ */
-.ovalos {
-  padding-right: 2.4rem;
-}
-
 .enlace-ficha {
   display: flex;
   flex-direction: column;
@@ -106,6 +101,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+  /* Hueco para que los óvalos no queden debajo del ⋯ */
+  padding-right: 2.4rem;
 }
 
 .ovalo {

@@ -1,0 +1,87 @@
+.opciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.opcion {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: start;
+  gap: 0.7rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.opcion:hover,
+.opcion:focus-visible {
+  border-color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 9%);
+}
+
+.opcion:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.opcion h2,
+.opcion p {
+  margin: 0;
+}
+
+.opcion h2 {
+  font-size: 1.25rem;
+}
+
+.opcion p {
+  color: var(--muted);
+}
+
+.icono {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  background: var(--cream);
+}
+
+.icono-ventas {
+  align-items: flex-end;
+  gap: 0.2rem;
+  padding-bottom: 0.7rem;
+  color: var(--ok);
+}
+
+.icono-ventas i {
+  width: 0.24rem;
+  height: 0.55rem;
+  border-radius: 0.12rem;
+  background: currentColor;
+}
+
+.icono-ventas i:nth-child(2) {
+  height: 0.85rem;
+}
+
+.icono-ventas i:nth-child(3) {
+  height: 1.15rem;
+}
+
+.icono-estrella,
+.flecha {
+  font-size: 1.35rem;
+}
+
+.flecha {
+  justify-self: end;
+}
+
+@media (max-width: 760px) {
+  .opciones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
